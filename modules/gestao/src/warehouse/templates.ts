@@ -5,7 +5,7 @@ const work=(shift_id:string,notes=''):CycleCell=>({mode:'WORK',shift_id,notes});
 function week(shift:string,off:number,saturday:string|null,overrides:Record<number,string>={}):CycleCell[]{return Array.from({length:7},(_,i)=>i===6||i===off-1?rest():i===5?saturday?work(saturday):rest():work(overrides[i+1]||shift));}
 export function referenceCycle(name:string):PersonCycle|null{
  const key=normalized(name);
- if(key.startsWith('roberto '))return {base_shift:'CHECK_AM',weeks:[week('CHECK_AM',1,'CHECK_AM'),week('CHECK_AM',6,null,{5:'SPLIT'}),week('CHECK_AM',6,null,{5:'SPLIT'}),week('CHECK_AM',6,null)]};
+ if(key.startsWith('roberto '))return {base_shift:'CHECK_AM',weeks:[week('CHECK_AM',1,'CHECK_AM'),week('CHECK_AM',1,'CHECK_AM',{5:'SPLIT'}),week('CHECK_AM',1,'CHECK_AM',{5:'SPLIT'}),week('CHECK_AM',1,'CHECK_AM')]};
  if(key.startsWith('iago '))return {base_shift:'CHECK_PM',weeks:[week('CHECK_PM',6,null),week('CHECK_PM',5,'CHECK_AM'),week('CHECK_PM',6,null,{5:'NIGHT'}),week('CHECK_PM',6,null)]};
  if(key.startsWith('severino '))return {base_shift:'NIGHT',weeks:[week('NIGHT',6,null),week('NIGHT',6,null),week('NIGHT',5,'CHECK_AM'),week('NIGHT',5,'CHECK_AM')]};
  if(key.startsWith('alysson '))return {base_shift:'FORK_AM',weekend_fixed:true,weeks:[week('FORK_AM',6,null),week('FORK_AM',6,null),week('FORK_AM',6,null)]};

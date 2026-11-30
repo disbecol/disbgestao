@@ -5,7 +5,8 @@ Disponível em **Escala → Armazém**, com calendário, funcionários, configur
 ## Planejamento automático
 
 - O modo padrão é **Sorteio automático**. A imagem enviada é referência de turnos e coberturas; não é necessário preencher semanas de ciclo para gerar a escala.
-- Conferentes e empilhadores: o sistema distribui o trabalho de sábado pela manhã, a folga compensatória durante a semana e as coberturas de turno, usando os horários cadastrados e o histórico salvo. Alysson mantém sábado e domingo fixos conforme definido; essa opção pode ser alterada individualmente nas configurações.
+- O conferente cujo turno principal é o primeiro turno tem folga fixa **segunda e domingo** e trabalha no sábado quando há operação. A regra segue o turno cadastrado, independentemente do nome do colaborador, tanto no automático quanto nos ciclos manuais. Bloqueios, realizações e remanejamentos preservados não são sobrescritos; trabalhar na segunda gera uma pendência no rascunho.
+- O sistema organiza as coberturas dos conferentes e distribui o sábado dos empilhadores, a folga compensatória durante a semana e as coberturas de turno, usando os horários cadastrados e o histórico salvo. Alysson mantém sábado e domingo fixos conforme definido; essa opção pode ser alterada individualmente nas configurações.
 - Ajudantes de armazém: turno noturno inicial de 19h às 4h, editável. Domingo mais uma folga de segunda a sábado, com distribuição semanal e equilíbrio de segundas e sábados usando o histórico salvo.
 - A data inicial é escolhida pela gestão. Antes da segunda-feira cadastrada, o calendário mostra “Sem programação”. Se o mês aberto for anterior ao início, **Sortear escala** abre o mês inicial e gera o rascunho na semana correta.
 - O modo **Usar ciclos manuais** mantém as matrizes editáveis da referência como alternativa. O sorteio automático considera o turno principal de cada pessoa, sem depender dessas matrizes.
