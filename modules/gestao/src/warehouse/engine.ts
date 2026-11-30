@@ -1,3 +1,6 @@
+import {automaticWarehousePlanner} from './automatic.ts';
+import {minutes,shiftIntervals,shiftMinutes,shiftLabel} from './shifts.ts';
+export {minutes,shiftIntervals,shiftMinutes,shiftLabel} from './shifts.ts';
 import type {WarehouseAssignment,WarehouseConfig,WarehouseDay,WarehouseIssue,WarehousePerson,WarehousePlan,WarehouseRole,WarehouseState,Shift} from './model.ts';
 import {roleLabels,warehouseRoles} from './model.ts';
 import {monthDates,plusDays,weekday} from '../escala/engine.ts';
@@ -6,27 +9,25 @@ import {assignRest} from '../escala/rest-assignment.ts';
 const work=(p:WarehouseAssignment)=>p.mode==='WORK';
 const isoDate=(d:string)=>d.split('-').reverse().join('/');
 const hash=(s:string)=>{let n=2166136261;for(const c of s)n=Math.imul(n^c.charCodeAt(0),16777619);return n>>>0;};
-export const minutes=(time:string)=>Number(time.slice(0,2))*60+Number(time.slice(3));
-export function shiftIntervals(shift:Shift){let day=0,previous=-1;return shift.segments.map(s=>{let start=minutes(s.start)+day*1440;if(start<previous){day++;start+=1440;}let end=minutes(s.end)+day*1440;if(end<=start)end+=1440;previous=end;return {start,end};});}
-export const shiftMinutes=(shift:Shift)=>shiftIntervals(shift).reduce((sum,s)=>sum+s.end-s.start,0)-shift.break_minutes;
-export const shiftLabel=(shift:Shift|undefined)=>shift?shift.segments.map(s=>s.start+'–'+s.end+(s.end<s.start?' (+1 dia)':'')).join(' / ')+(shift.break_start&&shift.break_minutes?' · intervalo '+shift.break_start+'–'+String(Math.floor((minutes(shift.break_start)+shift.break_minutes)%1440/60)).padStart(2,'0')+':'+String((minutes(shift.break_start)+shift.break_minutes)%60).padStart(2,'0'):''):'Turno a definir';
 export const warehouseClosed=(state:Pick<WarehouseState,'holidays'>,date:string)=>weekday(date)===0||state.holidays.some(h=>h.date===date&&h.enabled&&h.kind!=='OPTIONAL'&&!h.operates);
 export const warehouseHoliday=(state:Pick<WarehouseState,'holidays'>,date:string)=>state.holidays.some(h=>h.date===date&&h.enabled&&h.kind!=='OPTIONAL'&&!h.operates);
 export function warehouseAvailable(person:WarehousePerson,date:string){return person.active&&!['INACTIVE','LEAVE'].includes(person.status)&&!(person.status==='VACATION'&&(!person.vacation_start||person.vacation_start<=date&&(!person.vacation_end||person.vacation_end>=date)));}
 export function warehouseGoal(config:WarehouseConfig,date:string,role:WarehouseRole){const value=config.qlp.dates[date]?.[role]??config.qlp.weekdays[String(weekday(date))]?.[role];return value==null?null:value;}
 export function cycleWeek(config:WarehouseConfig,date:string,length:number){if(!config.anchor_date||!length)return 0;const diff=Math.round((Date.parse(weekStart(date)+'T12:00:00Z')-Date.parse(config.anchor_date+'T12:00:00Z'))/604800000);return ((diff%length)+length)%length;}
 export function generateWarehouse(state:WarehouseState,month:string,seed:string,preserveManual=false):WarehousePlan{
- seed=seed.startsWith('wh2|')?seed:'wh2|'+seed;
+ seed=seed.startsWith('wh3|')?seed:'wh3|'+seed;
  const config=state.config;if(!config?.anchor_date)throw Error('Defina a segunda-feira de início do revezamento em Configurações.');if(state.plan&&state.plan.month===month&&state.plan.status!=='DRAFT')throw Error('A escala está protegida. Desbloqueie antes de gerar novamente.');
  const roster=state.staff.filter(p=>p.active&&p.status!=='INACTIVE'),original=new Map((state.plan?.month===month?state.plan.days:[]).map(d=>[d.date,d])),history=new Map(state.history.flatMap(p=>p.days).filter(d=>d.date<month).map(d=>[d.date,d])),stored=new Map<string,WarehouseDay>(history),dates=monthDates(month),last=dates.at(-1)!,all:WarehouseDay[]=[];
+ const automatic=config.planning_mode!=='CYCLE'?automaticWarehousePlanner(state,config,roster,month,seed,preserveManual):null;
  const ledger=new Map<string,{privileged:number;days:number[]}>();for(const day of [...history.values()].sort((a,b)=>a.date.localeCompare(b.date))){if(warehouseClosed(state,day.date))continue;for(const p of day.people)if(p.mode==='REST'){const score=ledger.get(p.person.id)||{privileged:0,days:Array(7).fill(0)},dow=weekday(day.date);score.days[dow]++;if(dow===1||dow===6)score.privileged++;ledger.set(p.person.id,score);}}
  for(let start=weekStart(month);start<=last;start=plusDays(start,7)){
   const week=weekDates(start),days=week.map(date=>{const saved=original.get(date),prior=date<month?history.get(date):null;if(prior)return structuredClone(prior);if(saved?.locked)return structuredClone(saved);
-   const people:WarehouseAssignment[]=roster.map(p=>{const old=saved?.people.find(a=>a.person.id===p.id),pattern=config.people[p.id],cell=pattern?.weeks[cycleWeek(config,date,pattern.weeks.length)]?.[(weekday(date)+6)%7];if(old&&(old.completed||preserveManual&&old.manual))return structuredClone(old);const mode=date<config.anchor_date!?'UNASSIGNED':warehouseClosed(state,date)?'REST':!warehouseAvailable(p,date)?'UNAVAILABLE':p.role==='HELPER'?'WORK':cell?.mode||'WORK';return {person:{id:p.id,name:p.name,job:p.job,role:p.role},mode,shift_id:mode==='WORK'?p.role==='HELPER'?config.helper_shift:cell?.shift_id||pattern?.base_shift||null:null,notes:cell?.notes||'',manual:false,completed:false};});for(const p of saved?.people||[])if(p.completed&&!people.some(a=>a.person.id===p.person.id))people.push(structuredClone(p));return {date,kind:weekday(date)===0?'SUNDAY':warehouseHoliday(state,date)?'HOLIDAY':'NORMAL',locked:false,people} as WarehouseDay;
+   const people:WarehouseAssignment[]=roster.map(p=>{const old=saved?.people.find(a=>a.person.id===p.id),pattern=config.people[p.id],cell=pattern?.weeks[cycleWeek(config,date,pattern.weeks.length)]?.[(weekday(date)+6)%7];if(old&&(old.completed||preserveManual&&old.manual))return structuredClone(old);const mode=date<config.anchor_date!?'UNASSIGNED':warehouseClosed(state,date)?'REST':!warehouseAvailable(p,date)?'UNAVAILABLE':p.role==='HELPER'?'WORK':automatic?weekday(date)===6?'REST':'WORK':cell?.mode||'WORK';return {person:{id:p.id,name:p.name,job:p.job,role:p.role},mode,shift_id:mode==='WORK'?p.role==='HELPER'?config.helper_shift:(automatic?pattern?.base_shift:cell?.shift_id||pattern?.base_shift)||null:null,notes:cell?.notes||'',manual:false,completed:false};});for(const p of saved?.people||[])if(p.completed&&!people.some(a=>a.person.id===p.person.id))people.push(structuredClone(p));return {date,kind:weekday(date)===0?'SUNDAY':warehouseHoliday(state,date)?'HOLIDAY':'NORMAL',locked:false,people} as WarehouseDay;
   });
+  if(automatic)automatic.week(days);
   // A weekday holiday does not consume the second weekly rest. Keep Saturday
   // coverage from the cycle and move the overlapping rest to an open weekday.
-  for(const person of roster.filter(p=>p.role!=='HELPER')){
+  for(const person of (automatic?[]:roster.filter(p=>p.role!=='HELPER'))){
    if(!days.slice(0,6).some(d=>warehouseHoliday(state,d.date)&&weekday(d.date)!==6&&config.people[person.id]?.weeks[cycleWeek(config,d.date,config.people[person.id].weeks.length)]?.[(weekday(d.date)+6)%7]?.mode==='REST'))continue;
    if(days.slice(0,6).some(d=>(!warehouseClosed(state,d.date)||weekday(d.date)===6)&&d.people.some(p=>p.person.id===person.id&&p.mode==='REST')))continue;
    const options=days.slice(0,5).filter(d=>{const row=d.people.find(p=>p.person.id===person.id);return d.date>=month&&d.date>=config.anchor_date!&&!warehouseClosed(state,d.date)&&!d.locked&&row?.mode==='WORK'&&!row.completed&&(!preserveManual||!row.manual);}).sort((a,b)=>Number(weekday(a.date)===1)-Number(weekday(b.date)===1)||b.people.filter(p=>p.person.role===person.role&&p.mode==='WORK').length-a.people.filter(p=>p.person.role===person.role&&p.mode==='WORK').length||b.date.localeCompare(a.date));

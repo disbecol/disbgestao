@@ -21,7 +21,7 @@ export function formsThemeHarness(options={}){
   return{data:null,error:{message:'Read-only visual fixture.'}};
  },storage:options.storage};
  context.client=client;
- const fakeWindow={DISB_FORMS:F,document,HTMLIFrameElement:window.HTMLIFrameElement||class{},HTMLElement:window.HTMLElement,
+ const fakeWindow={DISB_FORMS:F,PDFLib:options.pdfLibrary,document,HTMLIFrameElement:window.HTMLIFrameElement||class{},HTMLElement:window.HTMLElement,
   addEventListener(type,handler){if(!events.has(type))events.set(type,new Set());events.get(type).add(handler);},
   removeEventListener(type,handler){events.get(type)?.delete(handler);},
   get DISB_FORMS_UI(){return this._forms;},set DISB_FORMS_UI(v){this._forms=v;}};
@@ -29,6 +29,7 @@ export function formsThemeHarness(options={}){
  const ctx=vm.createContext({window:fakeWindow,document,navigator:online,Date:FixedDate,Intl,crypto:globalThis.crypto,performance,queueMicrotask,setImmediate,console,confirm:options.confirm||(()=>true),Blob,URL,TextEncoder,Uint8Array,ArrayBuffer,DataView,structuredClone,
   setTimeout:(fn,delay)=>{timerJobs.set(++timerId,{fn,delay});return timerId;},clearTimeout:id=>timerJobs.delete(id),setInterval:()=>1,clearInterval(){},
   localStorage:{getItem:key=>memory.get(key)||null,setItem:(key,v)=>memory.set(key,v),removeItem:key=>memory.delete(key)}});
+ if(options.pdfLibrary){vm.runInContext(read('vendor/pdf-lib.min.js'),ctx);fakeWindow.PDFLib=ctx.PDFLib;}
  vm.runInContext(read(options.sourceFile||'src/gestao-app/forms-react.js'),ctx);
  const api=fakeWindow.DISB_FORMS_UI[options.factory||'create']({context:()=>context,hasPermission:code=>options.permissions?options.permissions.includes(code):true,toast:(...args)=>messages.push(args),openView(view){options.openView?.(view);},
   modal({html,actions}){document.getElementById('modal').classList.add('open','forms-modal');document.getElementById('modalBody').innerHTML=html;document.getElementById('modalActions').innerHTML=actions||'';},

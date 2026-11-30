@@ -2,26 +2,29 @@
 
 Disponível em **Escala → Armazém**, com calendário, funcionários, configurações, relatórios e histórico. Usa os colaboradores e vínculos de unidade do Cadastro de Equipes, sem criar perfis de acesso. A escala da Entrega permanece independente.
 
-## Modelo da referência
+## Planejamento automático
 
-- Conferentes: Roberto, Iago e Severino, ciclo editável de quatro semanas, incluindo as coberturas divididas e mudanças de turno anotadas na imagem.
-- Empilhadores: ciclo de três semanas, sábado com Dantas, depois Samuel e Genilson; Alysson permanece de folga nos sábados.
+- O modo padrão é **Sorteio automático**. A imagem enviada é referência de turnos e coberturas; não é necessário preencher semanas de ciclo para gerar a escala.
+- Conferentes e empilhadores: o sistema distribui o trabalho de sábado pela manhã, a folga compensatória durante a semana e as coberturas de turno, usando os horários cadastrados e o histórico salvo. Alysson mantém sábado e domingo fixos conforme definido; essa opção pode ser alterada individualmente nas configurações.
 - Ajudantes de armazém: turno noturno inicial de 19h às 4h, editável. Domingo mais uma folga de segunda a sábado, com distribuição semanal e equilíbrio de segundas e sábados usando o histórico salvo.
-- A data inicial fica **a definir**. A indicação de uma possível segunda semana de dezembro não gera uma data confirmada. Antes da segunda-feira escolhida, o calendário mostra “Sem programação”.
+- A data inicial é escolhida pela gestão. Antes da segunda-feira cadastrada, o calendário mostra “Sem programação”. Se o mês aberto for anterior ao início, **Sortear escala** abre o mês inicial e gera o rascunho na semana correta.
+- O modo **Usar ciclos manuais** mantém as matrizes editáveis da referência como alternativa. O sorteio automático considera o turno principal de cada pessoa, sem depender dessas matrizes.
 
 ## Operação
 
-Escolha o início e revise os turnos em Configurações; salve e gere o mês no Calendário. Os sete dias da semana são exibidos juntos, inclusive na virada de mês, com opção mensal. Cada função abre e fecha separadamente e seu contador mostra as pessoas disponíveis. Disponíveis são verdes, folgas comuns vermelhas, domingos e feriados azuis.
+Escolha o início e revise os turnos principais em Configurações; use **Salvar e sortear escala** ou salve e use **Sortear escala** no Calendário. **Sortear novamente** refaz os três grupos. O rascunho gerado deve ser revisado e salvo para compartilhar; a geração não aprova nem publica o mês. Os sete dias da semana são exibidos juntos, inclusive na virada de mês, com opção mensal. Cada função abre e fecha separadamente e seu contador mostra as pessoas disponíveis. Disponíveis são verdes, folgas comuns vermelhas, domingos e feriados azuis.
 
 Arrastar ou editar um nome altera somente a situação daquela pessoa no dia de destino, sem trocar com um colega. Registros fora do mês, dias bloqueados, realizados, domingos e feriados sem operação são protegidos. Rascunhos com pendências podem ser salvos; a aprovação exige resolver os erros verificados no servidor. O Armazém não configura QLP: considera todos os colaboradores conforme seus turnos, folgas, férias e afastamentos. O QLP da Entrega permanece independente.
 
-Os horários são vinculados à data de entrada; saídas de madrugada recebem “+1 dia”. A validação usa os horários registrados, seus intervalos e os limites configurados para identificar jornadas longas, descanso curto entre turnos e menos de duas folgas semanais. O intervalo dos turnos diurnos de 06h–16h e 07h–17h foi confirmado como **12h–14h**, resultando em oito horas efetivas. Samuel inicia às 15h na sexta de cobertura após o noturno; na quarta semana, Severino folga sexta antes do sábado de manhã e Iago mantém o segundo turno na segunda. Quando a folga de ciclo coincide com feriado útil, a geração procura outro dia útil de folga, preservando a cobertura de sábado. As horas mostradas são duração efetiva dos turnos, sem cálculo de folha, adicional ou conversão de hora noturna.
+Os horários são vinculados à data de entrada; saídas de madrugada recebem “+1 dia”. A validação usa os horários registrados, seus intervalos e os limites configurados para identificar jornadas longas, descanso curto entre turnos e menos de duas folgas semanais. O intervalo dos turnos diurnos de 06h–16h e 07h–17h foi confirmado como **12h–14h**, resultando em oito horas efetivas. As coberturas usam os turnos cadastrados, incluindo a entrada às 15h quando necessária para o descanso após o noturno. Quando uma folga coincide com feriado útil, a geração procura outro dia de folga. As horas mostradas são duração efetiva dos turnos, sem cálculo de folha, adicional ou conversão de hora noturna.
 
-Configurações mostra início, horários e ciclos; os turnos e as regras avançadas ficam recolhidos. Rascunhos do primeiro modelo são recalculados ao carregar, mantendo remanejamentos manuais, bloqueios e realizações. A nova versão abre a semana inicial cadastrada e exige salvar o rascunho revisado. A migração corretiva registra sua identificação nas observações do modelo, sem alterar a autoria obrigatória do histórico ou os calendários já salvos.
+Configurações mostra início, turno principal e fins de semana fixos; os turnos detalhados e as regras avançadas ficam recolhidos. As matrizes de ciclos aparecem somente no modo manual. Rascunhos do modelo anterior são recalculados ao carregar, mantendo remanejamentos manuais, bloqueios e realizações. A nova versão abre a semana inicial cadastrada e exige salvar o rascunho revisado. Calendários aprovados permanecem protegidos. O modo automático usa os campos JSON das configurações existentes, sem nova migração ou redução das permissões e da autoria do histórico.
 
 ## PDFs para divulgação
 
 Os relatórios de Entrega e Armazém oferecem **PDF para compartilhar**, com mês completo ou semana selecionada. O PDF usa A4 horizontal, nomes completos agrupados por função, sete dias lado a lado, legenda, revisão, situação de aprovação e páginas numeradas. No Armazém inclui horários e intervalos; domingos e feriados de descanso são azuis. Usa a escala exibida, inclusive quando ainda está em rascunho, sem gravar dados ao exportar. Dias de outro mês não recebem disponibilidade inventada; turnos noturnos indicam a saída no dia seguinte. Quadros maiores continuam em páginas adicionais com os mesmos cabeçalhos.
+
+A opção adicional **Quadro mensal** coloca todos os dias do mês lado a lado em A3 horizontal. Mantém nomes agrupados por função, cores de situação, total de folgas por pessoa e contagem de disponíveis por dia. No Armazém, códigos H1, H2 etc. remetem à legenda com os horários e intervalos usados no mês. Listas extensas continuam em páginas adicionais, repetindo os cabeçalhos. Os modelos A4 por semana continuam disponíveis.
 
 Alterações de configuração não reescrevem horários históricos: cada calendário guarda a configuração usada. Novas gravações usam revisão otimista e identificador idempotente; ajustes mantêm responsável, justificativa e conteúdo anterior no histórico.
 
