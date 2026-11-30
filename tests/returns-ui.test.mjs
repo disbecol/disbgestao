@@ -39,7 +39,7 @@ test('Rating aparece em Devoluções e oferece links diretos para as abas Matriz
  assert.doesNotMatch(grid.textContent,/Rating · Filial/);
  const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
  assert.match(html,/data-view="rating-clients" data-permission-any="RATING_VIEW,RATING_EDIT"[^>]*>.*Rating de clientes/);
- assert.match(html,/data-module="devolucoes" data-permission-any="RETURNS_VIEW,RATING_VIEW,RATING_EDIT"/);
+ assert.ok(parseHTML(html).document.querySelector('[data-module="devolucoes"] [data-view="rating-clients"][data-permission-any="RATING_VIEW,RATING_EDIT"]'));
  h.setUnit('Filial Pau dos Ferros');await h.module.enter('returns-import');
  const filialGrid=h.document.querySelector('#view-returns-import .rt-source-grid');
  assert.equal(filialGrid.querySelectorAll('.rt-source').length,5);

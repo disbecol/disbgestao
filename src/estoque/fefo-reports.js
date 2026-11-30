@@ -42,6 +42,7 @@
     function render() {
       if (!$('tbodyFefoReports')) return;
       const rows = filtered();
+      if ($('fefoReportResultCount')) $('fefoReportResultCount').textContent = rows.length + ' contagem' + (rows.length === 1 ? '' : 's') + ' no filtro';
       $('tbodyFefoReports').innerHTML = rows.length ? rows.map(c => {
         const items = itemsByCount().get(c.id) || [], earliest = items.map(x => x.validity_date).filter(Boolean).sort()[0];
         return `<tr><td><strong>${adapter.escapeHtml(c.count_code)}</strong></td><td>${adapter.escapeHtml(c.unit)}</td><td>${adapter.escapeHtml(c.counter_name)}</td><td>${adapter.formatDateTime(c.started_at)}</td><td>${adapter.formatDateTime(c.completed_at)}</td><td>${items.length}</td><td>${earliest ? adapter.formatDate(earliest) : '—'}</td><td><div class="mini-actions"><button class="mini-btn" data-fefo-report="${c.id}">Visualizar</button><button class="mini-btn" data-fefo-csv="${c.id}">CSV</button></div></td></tr>`;

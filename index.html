@@ -40,6 +40,7 @@
   <link rel="stylesheet" href="src/shared/screen-warehouse.css?v=1.8.1">
   <link rel="stylesheet" href="src/shared/screen-delivery.css?v=1.8.1">
   <link rel="stylesheet" href="src/shared/screen-office.css?v=1.8.1">
+<link rel="stylesheet" href="src/estoque/warehouse-workspace.css?v=1.8.1-warehouse-workspace">
 </head>
 <body>
   <section id="loginScreen" class="login-screen">
@@ -349,56 +350,202 @@
       <section id="view-forms-fill" class="view" data-permission="FORMS_FILL"></section>
       <section id="view-forms-report" class="view" data-permission-any="FORMS_FILL,FORMS_REPORT,FORMS_MANAGE"></section>
       <section id="view-forms-schedule" class="view" data-permission-any="FORMS_FILL,FORMS_REPORT,FORMS_MANAGE"></section>
-      <section id="view-nri-cadastro" class="view role-nri" data-permission="NRI_CREATE">
-        <div class="page-head"><div><div class="breadcrumb">Armazém / NRI</div><h1>Cadastro por carreta</h1><p>Cadastre vários produtos, lotes e NRIs em uma única requisição.</p></div><span class="page-chip">NRI</span></div>
-        <div class="card">
-          <form id="formNriCadastro" novalidate>
+      <section id="view-nri-cadastro" class="view role-nri wh-module" data-permission="NRI_CREATE">
+        <div class="page-head">
+          <div>
+            <div class="breadcrumb">
+              Armazém / NRI
+            </div>
+            <h1>Cadastro por carreta</h1>
+            <p>Cadastre vários produtos, lotes e NRIs em uma única requisição.</p>
+          </div>
+          <span class="page-chip">NRI</span>
+        </div>
+        <nav class="wh-module-nav" aria-label="NRI">
+          <button type="button" data-wh-view="nri-cadastro" data-permission="NRI_CREATE" aria-current="page">Cadastrar carreta</button>
+          <button type="button" data-wh-view="nri-carretas" data-permission="NRI_PENDING_VIEW">Recebimentos</button>
+          <button type="button" data-wh-view="nri-pendentes" data-permission="NRI_PRINT">Impressões</button>
+          <button type="button" data-wh-view="nri-historico" data-permission="NRI_HISTORY">Histórico</button>
+          <button type="button" data-wh-view="nri-avarias-historico" data-permission="NRI_DAMAGE_HISTORY">Paletes avariados</button>
+        </nav>
+        <div class="card wh-nri-shell">
+          <form class="wh-nri-layout" id="formNriCadastro" novalidate>
             <input id="nriPullTripId" type="hidden">
             <input id="nriMarketplaceReceiptId" type="hidden">
             <div id="nriPullBanner" class="pull-nri-banner hidden"></div>
-            <div class="form-block">
-              <div class="block-head"><span class="step">1</span><div><strong>Dados da carreta</strong><small>Preencha uma vez para toda a requisição.</small></div></div>
-              <div class="grid grid-4">
-                <div class="field"><label>Unidade *</label><select id="nriUnidade" required></select></div>
-                <div class="field"><label>Tipo *</label><select id="nriTipo" required><option value="AMBEV">Ambev</option><option value="MARKETPLACE">Marketplace</option></select></div>
-                <div class="field"><label>Dia do recebimento *</label><input id="nriRecebimento" type="date" required></div>
-                <div class="field"><label>Conferente</label><input id="nriConferente" readonly></div>
-                <div class="field"><label>Hora *</label><input id="nriHora" type="time" required></div>
-                <div class="field"><label>Motorista da carreta *</label><select id="nriMotorista" required></select></div>
-                <div class="field"><label>Placa *</label><select id="nriPlaca" required><option value="">Selecione</option></select></div>
-                <div class="field"><label>Fábrica *</label><select id="nriFabrica" required></select></div>
-              </div>
-            </div>
-            <div id="nriProductEntryBlock" class="form-block accent">
-              <div class="block-head"><span class="step">2</span><div><strong>Adicionar produto / lote</strong><small>Você pode incluir produtos e lotes diferentes na mesma carreta.</small></div></div>
-              <div id="nriInvoiceDamageSummary" class="notice compact hidden"></div>
-              <div class="grid grid-3">
-                <div class="field span-2 sales-product-field"><label>Produto *</label><div id="nriProductPicker" class="sales-product-picker"><input id="nriCodigo" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="nriProductOptions" placeholder="Digite código ou descrição do produto"><button type="button" id="btnNriProductClear" class="sales-product-clear hidden" aria-label="Limpar produto">×</button><div id="nriProductOptions" class="sales-product-options hidden" role="listbox"></div></div><div id="nriProductSelected" class="sales-product-selected muted">Digite para pesquisar e selecione um produto da base.</div></div>
-                <div class="field"><label>Validade *</label><input id="nriValidade" inputmode="numeric" maxlength="8" autocomplete="off" placeholder="dd/mm/aa"><label class="check compact-check"><input id="nriSemValidade" type="checkbox"> Sem Validade</label></div>
-                <div class="field span-2 multi-lot-field nri-single-lot"><label>Lote *</label><div class="multi-lot-entry"><input id="nriLote" placeholder="Digite um lote" pattern="[A-Za-z0-9]+" title="Use apenas letras e números" autocapitalize="characters" autocomplete="off" spellcheck="false"><button type="button" id="btnNriAddLot" class="btn secondary">+ Adicionar lote</button></div><div id="nriLotList" class="multi-lot-list empty"><span>Nenhum lote adicionado.</span></div><small class="field-help"><strong>Você pode adicionar vários lotes.</strong> Use “+ Adicionar lote” para incluir um de cada vez. Quando houver mais de um lote, informe a mesma quantidade em “Paletes / NRIs”: cada lote será salvo como uma NRI distinta para permitir a conciliação correta das avarias.</small></div>
-                <div class="field"><label>Quantidade *</label><input id="nriQuantidade" type="number" min="1" value="1"></div>
-                <div class="field"><label>Quantidade de paletes (NRIs) *</label><input id="nriPaletes" type="number" min="1" max="99" value="1"></div>
-                <div class="field"><label>Bloqueio</label><input id="nriBloqueio" readonly placeholder="validade - 30 dias"></div>
-              </div>
-              <div class="nri-damage-box">
-                <div class="field"><label>Palete avariado?</label><div class="choice-toggle" id="nriDamageChoice"><button type="button" class="choice-btn danger-choice" data-nri-damage="YES">Sim</button><button type="button" class="choice-btn success-choice active" data-nri-damage="NO">Não</button></div></div>
-                <div id="nriDamageDetails" class="nri-damage-details hidden">
-                  <div class="grid grid-3"><div class="field"><label>Quantidade de paletes avariados *</label><input id="nriDamagePallets" type="number" min="1" value="1"></div><div class="field"><label>Motivo do avariado *</label><select id="nriDamageReason"><option value="">Selecione</option><option>Quebrado</option><option>Embalagem amassada/rasgada</option><option>Faltando na Grade</option><option>Não foi no caminhão</option><option>Furada</option><option>Sem Tampa</option><option>Mal cheia</option><option>Outros</option></select></div><div class="field"><label>Número da Nota Fiscal *</label><input id="nriDamageInvoice" maxlength="60" autocomplete="off" placeholder="Ex.: 123456"><small>Usado somente na rastreabilidade e no histórico de paletes avariados.</small></div></div>
-                  <div class="field"><label id="nriDamagePhotoRequirement">Fotos obrigatórias (1 a 5) *</label><div class="actions"><button id="btnNriDamageCamera" type="button" class="btn secondary">📷 Abrir câmera</button></div><input id="nriDamageCamera" class="hidden" type="file" accept="image/*" capture="environment"><div id="nriDamagePhotoGallery" class="photo-gallery"></div><small id="nriDamagePhotoStatus" class="field-help">Somente fotos tiradas pela câmera. Pelo menos 1 foto é obrigatória.</small></div>
+            <div class="wh-nri-fields wh-panel">
+              <div class="form-block">
+                <div class="block-head">
+                  <span class="step">1</span>
+                  <div>
+                    <strong>Dados da carreta</strong>
+                    <small>Preencha uma vez para toda a requisição.</small>
+                  </div>
+                </div>
+                <div class="grid grid-4">
+                  <div class="field">
+                    <label>Unidade *</label>
+                    <select id="nriUnidade" required></select>
+                  </div>
+                  <div class="field">
+                    <label>Tipo *</label>
+                    <select id="nriTipo" required><option value="AMBEV">Ambev</option><option value="MARKETPLACE">Marketplace</option></select>
+                  </div>
+                  <div class="field">
+                    <label>Dia do recebimento *</label>
+                    <input id="nriRecebimento" type="date" required>
+                  </div>
+                  <div class="field">
+                    <label>Conferente</label>
+                    <input id="nriConferente" readonly>
+                  </div>
+                  <div class="field">
+                    <label>Hora *</label>
+                    <input id="nriHora" type="time" required>
+                  </div>
+                  <div class="field">
+                    <label>Motorista da carreta *</label>
+                    <select id="nriMotorista" required></select>
+                  </div>
+                  <div class="field">
+                    <label>Placa *</label>
+                    <select id="nriPlaca" required><option value="">Selecione</option></select>
+                  </div>
+                  <div class="field">
+                    <label>Fábrica *</label>
+                    <select id="nriFabrica" required></select>
+                  </div>
                 </div>
               </div>
-              <div class="actions right"><button type="button" id="btnCancelarNriItem" class="btn secondary hidden">Cancelar edição</button><button type="button" id="btnAdicionarNriItem" class="btn primary">+ Adicionar à carreta</button></div>
+              <div id="nriProductEntryBlock" class="form-block accent">
+                <div class="block-head">
+                  <span class="step">2</span>
+                  <div>
+                    <strong>Adicionar produto / lote</strong>
+                    <small>Você pode incluir produtos e lotes diferentes na mesma carreta.</small>
+                  </div>
+                </div>
+                <div id="nriInvoiceDamageSummary" class="notice compact hidden"></div>
+                <div class="grid grid-3">
+                  <div class="field span-2 sales-product-field">
+                    <label>Produto *</label>
+                    <div id="nriProductPicker" class="sales-product-picker">
+                      <input id="nriCodigo" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="nriProductOptions" placeholder="Digite código ou descrição do produto">
+                      <button type="button" id="btnNriProductClear" class="sales-product-clear hidden" aria-label="Limpar produto">×</button>
+                      <div id="nriProductOptions" class="sales-product-options hidden" role="listbox"></div>
+                    </div>
+                    <div id="nriProductSelected" class="sales-product-selected muted">
+                      Digite para pesquisar e selecione um produto da base.
+                    </div>
+                  </div>
+                  <div class="field">
+                    <label>Validade *</label>
+                    <input id="nriValidade" inputmode="numeric" maxlength="8" autocomplete="off" placeholder="dd/mm/aa">
+                    <label class="check compact-check"><input id="nriSemValidade" type="checkbox"> Sem Validade</label>
+                  </div>
+                  <div class="field span-2 multi-lot-field nri-single-lot">
+                    <label>Lote *</label>
+                    <div class="multi-lot-entry">
+                      <input id="nriLote" placeholder="Digite um lote" pattern="[A-Za-z0-9]+" title="Use apenas letras e números" autocapitalize="characters" autocomplete="off" spellcheck="false">
+                      <button type="button" id="btnNriAddLot" class="btn secondary">+ Adicionar lote</button>
+                    </div>
+                    <div id="nriLotList" class="multi-lot-list empty">
+                      <span>Nenhum lote adicionado.</span>
+                    </div>
+                    <small class="field-help"><strong>Você pode adicionar vários lotes.</strong> Use “+ Adicionar lote” para incluir um de cada vez. Quando houver mais de um lote, informe a mesma quantidade em “Paletes / NRIs”: cada lote será salvo como uma NRI distinta para permitir a conciliação correta das avarias.</small>
+                  </div>
+                  <div class="field">
+                    <label>Quantidade *</label>
+                    <input id="nriQuantidade" type="number" min="1" value="1">
+                  </div>
+                  <div class="field">
+                    <label>Quantidade de paletes (NRIs) *</label>
+                    <input id="nriPaletes" type="number" min="1" max="99" value="1">
+                  </div>
+                  <div class="field">
+                    <label>Bloqueio</label>
+                    <input id="nriBloqueio" readonly placeholder="validade - 30 dias">
+                  </div>
+                </div>
+                <div class="nri-damage-box">
+                  <div class="field">
+                    <label>Palete avariado?</label>
+                    <div class="choice-toggle" id="nriDamageChoice">
+                      <button type="button" class="choice-btn danger-choice" data-nri-damage="YES">Sim</button>
+                      <button type="button" class="choice-btn success-choice active" data-nri-damage="NO">Não</button>
+                    </div>
+                  </div>
+                  <div id="nriDamageDetails" class="nri-damage-details hidden">
+                    <div class="grid grid-3">
+                      <div class="field">
+                        <label>Quantidade de paletes avariados *</label>
+                        <input id="nriDamagePallets" type="number" min="1" value="1">
+                      </div>
+                      <div class="field">
+                        <label>Motivo do avariado *</label>
+                        <select id="nriDamageReason"><option value="">Selecione</option><option>Quebrado</option><option>Embalagem amassada/rasgada</option><option>Faltando na Grade</option><option>Não foi no caminhão</option><option>Furada</option><option>Sem Tampa</option><option>Mal cheia</option><option>Outros</option></select>
+                      </div>
+                      <div class="field">
+                        <label>Número da Nota Fiscal *</label>
+                        <input id="nriDamageInvoice" maxlength="60" autocomplete="off" placeholder="Ex.: 123456">
+                        <small>Usado somente na rastreabilidade e no histórico de paletes avariados.</small>
+                      </div>
+                    </div>
+                    <div class="field">
+                      <label id="nriDamagePhotoRequirement">Fotos obrigatórias (1 a 5) *</label>
+                      <div class="actions">
+                        <button id="btnNriDamageCamera" type="button" class="btn secondary">📷 Abrir câmera</button>
+                      </div>
+                      <input id="nriDamageCamera" class="hidden" type="file" accept="image/*" capture="environment">
+                      <div id="nriDamagePhotoGallery" class="photo-gallery"></div>
+                      <small id="nriDamagePhotoStatus" class="field-help">Somente fotos tiradas pela câmera. Pelo menos 1 foto é obrigatória.</small>
+                    </div>
+                  </div>
+                </div>
+                <div class="actions right">
+                  <button type="button" id="btnCancelarNriItem" class="btn secondary hidden">Cancelar edição</button>
+                  <button type="button" id="btnAdicionarNriItem" class="btn primary">+ Adicionar à carreta</button>
+                </div>
+              </div>
             </div>
-            <div class="list-card"><div class="list-head"><div><strong id="nriItemsTitle">Produtos adicionados</strong><small id="nriItemsHint">Edite ou exclua antes de finalizar.</small></div><span id="nriItemCounter" class="counter">0 itens • 0 NRIs</span></div><div id="nriItemList" class="item-list empty-state">Nenhum produto adicionado.</div></div>
-            <div class="actions right"><button type="button" id="btnLimparNri" class="btn secondary">Limpar carreta</button><button type="submit" id="btnCadastrarCarreta" class="btn primary">Cadastrar carreta</button></div>
+            <aside class="wh-nri-review wh-panel"><div class="wh-section-head"><div><h2>Revisão da carreta</h2><p>Confira os produtos e finalize o cadastro.</p></div></div><div class="list-card"><div class="list-head"><div><strong id="nriItemsTitle">Produtos adicionados</strong><small id="nriItemsHint">Edite ou exclua antes de finalizar.</small></div><span id="nriItemCounter" class="counter">0 itens • 0 NRIs</span></div><div id="nriItemList" class="item-list empty-state">Nenhum produto adicionado.</div></div><div class="actions right wh-review-actions"><button type="button" id="btnLimparNri" class="btn secondary">Limpar carreta</button><button type="submit" id="btnCadastrarCarreta" class="btn primary">Cadastrar carreta</button></div></aside>
           </form>
         </div>
       </section>
 
       <!-- NRI - RECEBIMENTOS AGUARDANDO CADASTRO -->
-      <section id="view-nri-carretas" class="view role-nri" data-permission="NRI_PENDING_VIEW">
-        <div class="page-head"><div><div class="breadcrumb">Armazém / NRI</div><h1>Recebimentos pendentes</h1><p>Puxadas e recebimentos Marketplace finalizados que aguardam cadastro dos NRIs. Quando o veículo já chegar com NRI, descarte somente a pendência.</p></div><span class="page-chip">RECEBIMENTO → NRI</span></div>
-        <div class="card"><div class="actions right"><button id="btnAtualizarPullNri" class="btn secondary">Atualizar</button></div><div id="pullNriCards" class="pull-card-grid empty-state">Nenhum recebimento pendente.</div></div>
+      <section id="view-nri-carretas" class="view role-nri wh-module" data-permission="NRI_PENDING_VIEW">
+        <div class="page-head">
+          <div>
+            <div class="breadcrumb">
+              Armazém / NRI
+            </div>
+            <h1>Recebimentos pendentes</h1>
+            <p>Puxadas e recebimentos Marketplace finalizados que aguardam cadastro dos NRIs. Quando o veículo já chegar com NRI, descarte somente a pendência.</p>
+          </div>
+          <span class="page-chip">RECEBIMENTO → NRI</span>
+        </div>
+        <nav class="wh-module-nav" aria-label="NRI">
+          <button type="button" data-wh-view="nri-cadastro" data-permission="NRI_CREATE">Cadastrar carreta</button>
+          <button type="button" data-wh-view="nri-carretas" data-permission="NRI_PENDING_VIEW" aria-current="page">Recebimentos</button>
+          <button type="button" data-wh-view="nri-pendentes" data-permission="NRI_PRINT">Impressões</button>
+          <button type="button" data-wh-view="nri-historico" data-permission="NRI_HISTORY">Histórico</button>
+          <button type="button" data-wh-view="nri-avarias-historico" data-permission="NRI_DAMAGE_HISTORY">Paletes avariados</button>
+        </nav>
+        <div class="card">
+          <div class="wh-section-head">
+            <div>
+              <h2>Recebimentos para cadastrar</h2>
+              <p>Abra um recebimento para conferir os produtos e gerar os NRIs.</p>
+            </div>
+          </div>
+          <div class="actions right">
+            <button id="btnAtualizarPullNri" class="btn secondary">Atualizar</button>
+          </div>
+          <div id="pullNriCards" class="pull-card-grid empty-state">
+            Nenhum recebimento pendente.
+          </div>
+        </div>
       </section>
 
       <!-- MARKETPLACE - RECEBIMENTO -->
@@ -410,11 +557,52 @@
       </section>
 
       <!-- NRI PENDENTES -->
-      <section id="view-nri-pendentes" class="view role-nri" data-permission="NRI_PRINT">
-        <div class="page-head"><div><div class="breadcrumb">Armazém / NRI</div><h1>Impressões pendentes</h1><p>Abra uma carreta para ver seus NRIs. Produtos em ordem de código, do maior para o menor.</p></div><span class="page-chip">IMPRESSÃO</span></div>
+      <section id="view-nri-pendentes" class="view role-nri wh-module" data-permission="NRI_PRINT">
+        <div class="page-head">
+          <div>
+            <div class="breadcrumb">
+              Armazém / NRI
+            </div>
+            <h1>Impressões pendentes</h1>
+            <p>Abra uma carreta para ver seus NRIs. Produtos em ordem de código, do maior para o menor.</p>
+          </div>
+          <span class="page-chip">IMPRESSÃO</span>
+        </div>
+        <nav class="wh-module-nav" aria-label="NRI">
+          <button type="button" data-wh-view="nri-cadastro" data-permission="NRI_CREATE">Cadastrar carreta</button>
+          <button type="button" data-wh-view="nri-carretas" data-permission="NRI_PENDING_VIEW">Recebimentos</button>
+          <button type="button" data-wh-view="nri-pendentes" data-permission="NRI_PRINT" aria-current="page">Impressões</button>
+          <button type="button" data-wh-view="nri-historico" data-permission="NRI_HISTORY">Histórico</button>
+          <button type="button" data-wh-view="nri-avarias-historico" data-permission="NRI_DAMAGE_HISTORY">Paletes avariados</button>
+        </nav>
         <div class="card">
-          <div class="filters grid grid-3"><div class="field"><label>Produto, NRI, lote ou placa</label><input id="pendFiltro" placeholder="Pesquisar..."></div><div class="field"><label>Unidade</label><select id="pendUnidade"><option value="">Todas</option></select></div><div class="actions end"><button id="btnSelecionarPendentes" class="btn secondary">Selecionar visíveis</button></div></div>
-          <div class="toolbar"><button id="btnImprimirTudo" class="btn primary">Imprimir tudo</button><button id="btnImprimirSelecionadas" class="btn secondary">Imprimir selecionadas</button><button id="btnNriAndroidPrintQueue" type="button" class="btn secondary hidden">Fila de impressão do Android</button><button id="btnExcluirSelecionados" class="btn danger" type="button" disabled>Excluir selecionados</button><span id="pendSelectionStatus" class="counter" role="status" aria-live="polite">0 selecionadas</span></div>
+          <div class="wh-section-head">
+            <div>
+              <h2>Fila de impressão</h2>
+              <p>Abra a carreta para conferir e selecionar os produtos.</p>
+            </div>
+            <span id="nriQueueResultCount" class="wh-result-count" role="status" aria-live="polite"></span>
+          </div>
+          <div class="filters grid grid-3 wh-filters">
+            <div class="field">
+              <label>Produto, NRI, lote ou placa</label>
+              <input id="pendFiltro" placeholder="Pesquisar...">
+            </div>
+            <div class="field">
+              <label>Unidade</label>
+              <select id="pendUnidade"><option value="">Todas</option></select>
+            </div>
+            <div class="actions end">
+              <button id="btnSelecionarPendentes" class="btn secondary">Selecionar visíveis</button>
+            </div>
+          </div>
+          <div class="toolbar wh-print-actions">
+            <button id="btnImprimirTudo" class="btn secondary">Imprimir tudo</button>
+            <button id="btnImprimirSelecionadas" class="btn primary">Imprimir selecionadas</button>
+            <button id="btnNriAndroidPrintQueue" type="button" class="btn secondary hidden">Fila de impressão do Android</button>
+            <button id="btnExcluirSelecionados" class="btn danger" type="button" disabled>Excluir selecionados</button>
+            <span id="pendSelectionStatus" class="counter" role="status" aria-live="polite">0 selecionadas</span>
+          </div>
           <div id="tbodyPendentes" class="nri-pending-groups"></div>
         </div>
       </section>
@@ -657,11 +845,114 @@
       </section>
 
       <!-- HISTORICO DE PALETES AVARIADOS -->
-      <section id="view-nri-avarias-historico" class="view admin-only role-nri" data-permission="NRI_DAMAGE_HISTORY">
-        <div class="page-head dashboard-page-head"><div><div class="breadcrumb">Admin / NRI / Qualidade</div><h1>Histórico de paletes avariados</h1><p>Rastreabilidade separada das NRIs, com Nota Fiscal, produto, lote, origem, fotos e dados do recebimento.</p></div><span class="page-chip admin">AVARIAS DE RECEBIMENTO</span></div>
-        <div class="card dashboard-filter-card damage-history-filter"><div class="section-title">Filtros do histórico</div><div class="grid grid-4"><div class="field span-2"><label>Pesquisar</label><input id="damageHistSearch" placeholder="NF, NRI, produto, lote, fornecedor, placa, conferente..."></div><div class="field"><label>Tipo</label><select id="damageHistType"><option value="">Todos</option><option value="AMBEV">Ambev / Puxada</option><option value="MARKETPLACE">Marketplace</option></select></div><div class="field"><label>Unidade</label><select id="damageHistUnit"><option value="">Todas</option></select></div><div class="field"><label>De</label><input id="damageHistDe" type="date"></div><div class="field"><label>Até</label><input id="damageHistAte" type="date"></div><div class="actions end span-2"><button id="btnDamageHistRefresh" class="btn secondary">Atualizar</button><button id="btnDamageHistCsv" class="btn primary">Baixar CSV</button></div></div></div>
-        <div class="kpi-grid dashboard-kpi-grid damage-history-kpis"><div class="kpi"><span>Registros de avaria</span><strong id="damageHistKpiRecords">0</strong></div><div class="kpi negative"><span>Paletes avariados</span><strong id="damageHistKpiPallets">0</strong></div><div class="kpi"><span>Fotos registradas</span><strong id="damageHistKpiPhotos">0</strong></div><div class="kpi"><span>Notas fiscais</span><strong id="damageHistKpiInvoices">0</strong></div></div>
-        <div class="card dashboard-section-card"><div class="section-heading"><div><strong>Rastreabilidade completa</strong><span>Cada informação fica em uma coluna. Use o CSV para análise externa.</span></div></div><div class="table-wrap damage-history-table-wrap"><table class="damage-history-table"><thead><tr><th>Registro</th><th>Origem</th><th>Operação</th><th>Nota Fiscal</th><th>Unidade</th><th>Fornecedor / Fábrica</th><th>Recebimento</th><th>Conferente</th><th>Placa</th><th>Motorista</th><th>NRI(s)</th><th>Produto</th><th>Lote</th><th>Paletes recebidos</th><th>Paletes avariados</th><th>Motivo</th><th>Fotos</th><th>Ações</th></tr></thead><tbody id="tbodyDamageHistory"></tbody></table></div></div>
+      <section id="view-nri-avarias-historico" class="view admin-only role-nri wh-module" data-permission="NRI_DAMAGE_HISTORY">
+        <div class="page-head dashboard-page-head">
+          <div>
+            <div class="breadcrumb">
+              Admin / NRI / Qualidade
+            </div>
+            <h1>Histórico de paletes avariados</h1>
+            <p>Rastreabilidade separada das NRIs, com Nota Fiscal, produto, lote, origem, fotos e dados do recebimento.</p>
+          </div>
+          <span class="page-chip admin">AVARIAS DE RECEBIMENTO</span>
+        </div>
+        <nav class="wh-module-nav" aria-label="NRI">
+          <button type="button" data-wh-view="nri-cadastro" data-permission="NRI_CREATE">Cadastrar carreta</button>
+          <button type="button" data-wh-view="nri-carretas" data-permission="NRI_PENDING_VIEW">Recebimentos</button>
+          <button type="button" data-wh-view="nri-pendentes" data-permission="NRI_PRINT">Impressões</button>
+          <button type="button" data-wh-view="nri-historico" data-permission="NRI_HISTORY">Histórico</button>
+          <button type="button" data-wh-view="nri-avarias-historico" data-permission="NRI_DAMAGE_HISTORY" aria-current="page">Paletes avariados</button>
+        </nav>
+        <div class="card dashboard-filter-card damage-history-filter">
+          <div class="wh-section-head">
+            <div>
+              <h2>Rastreabilidade de avarias</h2>
+              <p>Notas, produtos e evidências do recebimento.</p>
+            </div>
+          </div>
+          <div class="section-title">
+            Filtros do histórico
+          </div>
+          <div class="grid grid-4">
+            <div class="field span-2">
+              <label>Pesquisar</label>
+              <input id="damageHistSearch" placeholder="NF, NRI, produto, lote, fornecedor, placa, conferente...">
+            </div>
+            <div class="field">
+              <label>Tipo</label>
+              <select id="damageHistType"><option value="">Todos</option><option value="AMBEV">Ambev / Puxada</option><option value="MARKETPLACE">Marketplace</option></select>
+            </div>
+            <div class="field">
+              <label>Unidade</label>
+              <select id="damageHistUnit"><option value="">Todas</option></select>
+            </div>
+            <div class="field">
+              <label>De</label>
+              <input id="damageHistDe" type="date">
+            </div>
+            <div class="field">
+              <label>Até</label>
+              <input id="damageHistAte" type="date">
+            </div>
+            <div class="actions end span-2">
+              <button id="btnDamageHistRefresh" class="btn secondary">Atualizar</button>
+              <button id="btnDamageHistCsv" class="btn primary">Baixar CSV</button>
+            </div>
+          </div>
+        </div>
+        <div class="kpi-grid dashboard-kpi-grid damage-history-kpis">
+          <div class="kpi">
+            <span>Registros de avaria</span>
+            <strong id="damageHistKpiRecords">0</strong>
+          </div>
+          <div class="kpi negative">
+            <span>Paletes avariados</span>
+            <strong id="damageHistKpiPallets">0</strong>
+          </div>
+          <div class="kpi">
+            <span>Fotos registradas</span>
+            <strong id="damageHistKpiPhotos">0</strong>
+          </div>
+          <div class="kpi">
+            <span>Notas fiscais</span>
+            <strong id="damageHistKpiInvoices">0</strong>
+          </div>
+        </div>
+        <div class="card dashboard-section-card">
+          <div class="section-heading">
+            <div>
+              <strong>Rastreabilidade completa</strong>
+              <span>Cada informação fica em uma coluna. Use o CSV para análise externa.</span>
+            </div>
+          </div>
+          <div class="table-wrap damage-history-table-wrap">
+            <table class="damage-history-table">
+              <thead>
+                <tr>
+                  <th>Registro</th>
+                  <th>Origem</th>
+                  <th>Operação</th>
+                  <th>Nota Fiscal</th>
+                  <th>Unidade</th>
+                  <th>Fornecedor / Fábrica</th>
+                  <th>Recebimento</th>
+                  <th>Conferente</th>
+                  <th>Placa</th>
+                  <th>Motorista</th>
+                  <th>NRI(s)</th>
+                  <th>Produto</th>
+                  <th>Lote</th>
+                  <th>Paletes recebidos</th>
+                  <th>Paletes avariados</th>
+                  <th>Motivo</th>
+                  <th>Fotos</th>
+                  <th>Ações</th>
+                </tr>
+              </thead>
+              <tbody id="tbodyDamageHistory"></tbody>
+            </table>
+          </div>
+        </div>
       </section>
 
       <!-- CONFERENCIA CADASTRO -->
@@ -685,55 +976,265 @@
       </section>
 
       <!-- CONTAGEM FEFO -->
-      <section id="view-fefo-contagem" class="view role-fefo" data-permission="FEFO_CREATE">
-        <div class="page-head"><div><div class="breadcrumb">Armazém / FEFO</div><h1>Contagem de FEFO</h1><p>Conte o estoque por produto, validade e posição, priorizando os vencimentos mais próximos.</p></div><span class="page-chip">FEFO</span></div>
-
+      <section id="view-fefo-contagem" class="view role-fefo wh-module" data-permission="FEFO_CREATE">
+        <div class="page-head">
+          <div>
+            <div class="breadcrumb">
+              Armazém / FEFO
+            </div>
+            <h1>Contagem de FEFO</h1>
+            <p>Conte o estoque por produto, validade e posição, priorizando os vencimentos mais próximos.</p>
+          </div>
+          <span class="page-chip">FEFO</span>
+        </div>
+        <nav class="wh-module-nav" aria-label="FEFO">
+          <button type="button" data-wh-view="fefo-contagem" data-permission="FEFO_CREATE" aria-current="page">Contagem</button>
+          <button type="button" data-wh-view="fefo-andamento" data-permission="FEFO_ACTIVE">Em andamento</button>
+          <button type="button" data-wh-view="fefo-relatorios" data-permission="FEFO_REPORT">Relatórios</button>
+        </nav>
         <div id="fefoStartCard" class="card">
           <div class="form-block accent">
-            <div class="block-head"><span class="step">1</span><div><strong>Nova Contagem</strong><small>Selecione a unidade para iniciar. Cada usuário mantém uma única contagem em andamento.</small></div></div>
-            <div class="grid grid-3"><div class="field"><label>Unidade *</label><select id="fefoStartUnit"><option value="">Selecione</option></select></div><div class="field span-2"><label>Responsável</label><input id="fefoStartCounter" readonly></div></div>
-            <div class="actions right"><button id="btnFefoStart" type="button" class="btn primary">Iniciar contagem</button></div>
-          </div>
-        </div>
-
-        <div id="fefoActiveArea" class="hidden">
-          <div class="fefo-hero card"><div><small>CONTAGEM EM ANDAMENTO</small><h2 id="fefoActiveCode">—</h2><span id="fefoActiveSummary">—</span></div><div class="fefo-hero-stats"><div><small>ITENS</small><strong id="fefoActiveItemsCount">0</strong></div><div><small>MENOR VALIDADE</small><strong id="fefoActiveEarliest">—</strong></div></div></div>
-
-          <div class="card">
-            <form id="formFefoItem" novalidate>
-              <input id="fefoItemId" type="hidden">
-              <div class="form-block accent">
-                <div class="block-head"><span class="step">2</span><div><strong id="fefoItemFormTitle">Adicionar produto</strong><small>Mesmos campos operacionais do DisbStock V1.6, integrados à base de produtos do Disb Gestão.</small></div></div>
-                <div class="grid grid-4 fefo-editor-grid">
-                  <div class="field span-2 sales-product-field"><label>Produto *</label><div id="fefoProductPicker" class="sales-product-picker"><input id="fefoCodigo" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="fefoProductOptions" placeholder="Digite código ou descrição do produto"><button type="button" id="btnFefoProductClear" class="sales-product-clear hidden" aria-label="Limpar produto">×</button><div id="fefoProductOptions" class="sales-product-options hidden" role="listbox"></div></div><div id="fefoProductSelected" class="sales-product-selected muted">Digite para pesquisar e selecione um produto da base.</div></div>
-                  <div class="field"><label>Validade *</label><input id="fefoValidade" inputmode="numeric" maxlength="10" placeholder="DD/MM/AAAA"><small id="fefoValidityHint" class="field-help">Informe a validade do produto.</small></div>
-                  <div class="field"><label>Rua</label><input id="fefoRua" maxlength="40" autocomplete="off" placeholder="Ex.: 03"></div>
-                  <div class="field"><label>Palete</label><input id="fefoPalete" type="number" min="0" step="1" value="0"></div>
-                  <div class="field"><label>Lastro</label><input id="fefoLastro" type="number" min="0" step="1" value="0"></div>
-                  <div class="field"><label>Caixa</label><input id="fefoCaixa" type="number" min="0" step="1" value="0"></div>
-                  <div class="field"><label>Unidade</label><input id="fefoUnidadeQtd" type="number" min="0" step="1" value="0"><small class="field-help">Quantidade avulsa, conforme o campo “Unidade” do DisbStock.</small></div>
-                </div>
-                <div class="actions right"><button id="btnFefoCancelEdit" type="button" class="btn secondary hidden">Cancelar edição</button><button id="btnFefoSaveItem" class="btn primary" type="submit">Salvar Produto</button></div>
+            <div class="block-head">
+              <span class="step">1</span>
+              <div>
+                <strong>Nova Contagem</strong>
+                <small>Selecione a unidade para iniciar. Cada usuário mantém uma única contagem em andamento.</small>
               </div>
-            </form>
+            </div>
+            <div class="grid grid-3">
+              <div class="field">
+                <label>Unidade *</label>
+                <select id="fefoStartUnit"><option value="">Selecione</option></select>
+              </div>
+              <div class="field span-2">
+                <label>Responsável</label>
+                <input id="fefoStartCounter" readonly>
+              </div>
+            </div>
+            <div class="actions right">
+              <button id="btnFefoStart" type="button" class="btn primary">Iniciar contagem</button>
+            </div>
           </div>
-
-          <div class="card">
-            <div class="section-heading"><div><strong>Itens da contagem</strong><span>Ordenados por validade para facilitar o FEFO. Itens vencidos são destacados.</span></div><div class="actions"><button id="btnFefoRefreshItems" type="button" class="btn secondary">Atualizar</button></div></div>
-            <div class="table-wrap"><table class="fefo-table"><thead><tr><th>Produto</th><th>Validade</th><th>Rua</th><th>Palete</th><th>Lastro</th><th>Caixa</th><th>Unidade</th><th>Ações</th></tr></thead><tbody id="tbodyFefoItems"></tbody></table></div>
-            <div class="fefo-final-actions"><button id="btnFefoCancelCount" type="button" class="btn secondary">Cancelar contagem</button><button id="btnFefoFinish" type="button" class="btn primary">Finalizar Contagem</button></div>
+        </div>
+        <div id="fefoActiveArea" class="hidden">
+          <div class="fefo-hero card">
+            <div>
+              <small>CONTAGEM EM ANDAMENTO</small>
+              <h2 id="fefoActiveCode">—</h2>
+              <span id="fefoActiveSummary">—</span>
+            </div>
+            <div class="fefo-hero-stats">
+              <div>
+                <small>ITENS</small>
+                <strong id="fefoActiveItemsCount">0</strong>
+              </div>
+              <div>
+                <small>MENOR VALIDADE</small>
+                <strong id="fefoActiveEarliest">—</strong>
+              </div>
+            </div>
+          </div>
+          <div class="wh-fefo-layout">
+            <div class="card wh-fefo-editor">
+              <form id="formFefoItem" novalidate>
+                <input id="fefoItemId" type="hidden">
+                <div class="form-block accent">
+                  <div class="block-head">
+                    <span class="step">2</span>
+                    <div>
+                      <strong id="fefoItemFormTitle">Adicionar produto</strong>
+                      <small>Selecione o produto, informe a validade e registre as quantidades.</small>
+                    </div>
+                  </div>
+                  <div class="grid grid-4 fefo-editor-grid">
+                    <div class="field span-2 sales-product-field">
+                      <label>Produto *</label>
+                      <div id="fefoProductPicker" class="sales-product-picker">
+                        <input id="fefoCodigo" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="fefoProductOptions" placeholder="Digite código ou descrição do produto">
+                        <button type="button" id="btnFefoProductClear" class="sales-product-clear hidden" aria-label="Limpar produto">×</button>
+                        <div id="fefoProductOptions" class="sales-product-options hidden" role="listbox"></div>
+                      </div>
+                      <div id="fefoProductSelected" class="sales-product-selected muted">
+                        Digite para pesquisar e selecione um produto da base.
+                      </div>
+                    </div>
+                    <div class="field">
+                      <label>Validade *</label>
+                      <input id="fefoValidade" inputmode="numeric" maxlength="10" placeholder="DD/MM/AAAA">
+                      <small id="fefoValidityHint" class="field-help">Informe a validade do produto.</small>
+                    </div>
+                    <div class="field">
+                      <label>Rua</label>
+                      <input id="fefoRua" maxlength="40" autocomplete="off" placeholder="Ex.: 03">
+                    </div>
+                    <div class="field">
+                      <label>Palete</label>
+                      <input id="fefoPalete" type="number" min="0" step="1" value="0">
+                    </div>
+                    <div class="field">
+                      <label>Lastro</label>
+                      <input id="fefoLastro" type="number" min="0" step="1" value="0">
+                    </div>
+                    <div class="field">
+                      <label>Caixa</label>
+                      <input id="fefoCaixa" type="number" min="0" step="1" value="0">
+                    </div>
+                    <div class="field">
+                      <label>Unidade</label>
+                      <input id="fefoUnidadeQtd" type="number" min="0" step="1" value="0">
+                      <small class="field-help">Quantidade avulsa, conforme o campo “Unidade” do DisbStock.</small>
+                    </div>
+                  </div>
+                  <div class="actions right">
+                    <button id="btnFefoCancelEdit" type="button" class="btn secondary hidden">Cancelar edição</button>
+                    <button id="btnFefoSaveItem" class="btn primary" type="submit">Adicionar à contagem</button>
+                  </div>
+                </div>
+              </form>
+            </div>
+            <div class="card wh-fefo-items">
+              <div class="section-heading">
+                <div>
+                  <strong>Itens da contagem</strong>
+                  <span>Ordenados por validade para facilitar o FEFO. Itens vencidos são destacados.</span>
+                </div>
+                <div class="actions">
+                  <button id="btnFefoRefreshItems" type="button" class="btn secondary">Atualizar</button>
+                </div>
+              </div>
+              <div class="table-wrap">
+                <table class="fefo-table">
+                  <thead>
+                    <tr>
+                      <th>Produto</th>
+                      <th>Validade</th>
+                      <th>Rua</th>
+                      <th>Palete</th>
+                      <th>Lastro</th>
+                      <th>Caixa</th>
+                      <th>Unidade</th>
+                      <th>Ações</th>
+                    </tr>
+                  </thead>
+                  <tbody id="tbodyFefoItems"></tbody>
+                </table>
+              </div>
+              <div class="fefo-final-actions">
+                <button id="btnFefoCancelCount" type="button" class="btn secondary">Cancelar contagem</button>
+                <button id="btnFefoFinish" type="button" class="btn primary">Finalizar Contagem</button>
+              </div>
+            </div>
           </div>
         </div>
       </section>
 
-      <section id="view-fefo-andamento" class="view role-fefo" data-permission="FEFO_ACTIVE">
-        <div class="page-head"><div><div class="breadcrumb">Armazém / FEFO</div><h1>Contagens em andamento</h1><p>Retome uma contagem ainda não finalizada.</p></div><span class="page-chip">EM ANDAMENTO</span></div>
-        <div class="card"><div class="toolbar"><button id="btnFefoActiveRefresh" type="button" class="btn secondary">Atualizar</button></div><div class="table-wrap"><table><thead><tr><th>Contagem</th><th>Unidade</th><th>Responsável</th><th>Início</th><th>Itens</th><th>Ações</th></tr></thead><tbody id="tbodyFefoActiveCounts"></tbody></table></div></div>
+      <section id="view-fefo-andamento" class="view role-fefo wh-module" data-permission="FEFO_ACTIVE">
+        <div class="page-head">
+          <div>
+            <div class="breadcrumb">
+              Armazém / FEFO
+            </div>
+            <h1>Contagens em andamento</h1>
+            <p>Retome uma contagem ainda não finalizada.</p>
+          </div>
+          <span class="page-chip">EM ANDAMENTO</span>
+        </div>
+        <nav class="wh-module-nav" aria-label="FEFO">
+          <button type="button" data-wh-view="fefo-contagem" data-permission="FEFO_CREATE">Contagem</button>
+          <button type="button" data-wh-view="fefo-andamento" data-permission="FEFO_ACTIVE" aria-current="page">Em andamento</button>
+          <button type="button" data-wh-view="fefo-relatorios" data-permission="FEFO_REPORT">Relatórios</button>
+        </nav>
+        <div class="card">
+          <div class="wh-section-head">
+            <div>
+              <h2>Contagens abertas</h2>
+              <p>Retome a contagem e continue de onde parou.</p>
+            </div>
+          </div>
+          <div class="toolbar">
+            <button id="btnFefoActiveRefresh" type="button" class="btn secondary">Atualizar</button>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Contagem</th>
+                  <th>Unidade</th>
+                  <th>Responsável</th>
+                  <th>Início</th>
+                  <th>Itens</th>
+                  <th>Ações</th>
+                </tr>
+              </thead>
+              <tbody id="tbodyFefoActiveCounts"></tbody>
+            </table>
+          </div>
+        </div>
       </section>
 
-      <section id="view-fefo-relatorios" class="view role-fefo" data-permission="FEFO_REPORT">
-        <div class="page-head"><div><div class="breadcrumb">Armazém / FEFO</div><h1>Relatórios FEFO</h1><p>Histórico das contagens finalizadas, consulta dos itens e exportação em CSV.</p></div><span class="page-chip">RELATÓRIOS</span></div>
-        <div class="card"><div class="filters grid grid-4"><div class="field span-2"><label>Pesquisar</label><input id="fefoReportSearch" placeholder="Contagem, responsável, produto ou código..."></div><div class="field"><label>Unidade</label><select id="fefoReportUnit"><option value="">Todas</option></select></div><div class="field"><label>De</label><input id="fefoReportFrom" type="date"></div><div class="field"><label>Até</label><input id="fefoReportTo" type="date"></div><div class="actions end span-2"><button id="btnFefoReportsRefresh" type="button" class="btn secondary">Atualizar</button></div></div><div class="table-wrap"><table><thead><tr><th>Contagem</th><th>Unidade</th><th>Responsável</th><th>Início</th><th>Finalização</th><th>Itens</th><th>Menor validade</th><th>Ações</th></tr></thead><tbody id="tbodyFefoReports"></tbody></table></div></div>
+      <section id="view-fefo-relatorios" class="view role-fefo wh-module" data-permission="FEFO_REPORT">
+        <div class="page-head">
+          <div>
+            <div class="breadcrumb">
+              Armazém / FEFO
+            </div>
+            <h1>Relatórios FEFO</h1>
+            <p>Histórico das contagens finalizadas, consulta dos itens e exportação em CSV.</p>
+          </div>
+          <span class="page-chip">RELATÓRIOS</span>
+        </div>
+        <nav class="wh-module-nav" aria-label="FEFO">
+          <button type="button" data-wh-view="fefo-contagem" data-permission="FEFO_CREATE">Contagem</button>
+          <button type="button" data-wh-view="fefo-andamento" data-permission="FEFO_ACTIVE">Em andamento</button>
+          <button type="button" data-wh-view="fefo-relatorios" data-permission="FEFO_REPORT" aria-current="page">Relatórios</button>
+        </nav>
+        <div class="card">
+          <div class="wh-section-head">
+            <div>
+              <h2>Contagens finalizadas</h2>
+              <p>Consulte os itens, exporte o relatório ou revise uma contagem.</p>
+            </div>
+            <span id="fefoReportResultCount" class="wh-result-count" role="status" aria-live="polite"></span>
+          </div>
+          <div class="filters grid grid-4 wh-filters">
+            <div class="field span-2">
+              <label>Pesquisar</label>
+              <input id="fefoReportSearch" placeholder="Contagem, responsável, produto ou código...">
+            </div>
+            <div class="field">
+              <label>Unidade</label>
+              <select id="fefoReportUnit"><option value="">Todas</option></select>
+            </div>
+            <div class="field">
+              <label>De</label>
+              <input id="fefoReportFrom" type="date">
+            </div>
+            <div class="field">
+              <label>Até</label>
+              <input id="fefoReportTo" type="date">
+            </div>
+            <div class="actions end span-2">
+              <button id="btnFefoReportsRefresh" type="button" class="btn secondary">Atualizar</button>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Contagem</th>
+                  <th>Unidade</th>
+                  <th>Responsável</th>
+                  <th>Início</th>
+                  <th>Finalização</th>
+                  <th>Itens</th>
+                  <th>Menor validade</th>
+                  <th>Ações</th>
+                </tr>
+              </thead>
+              <tbody id="tbodyFefoReports"></tbody>
+            </table>
+          </div>
+        </div>
       </section>
 
       <!-- ADMIN AVARIAS -->
@@ -743,9 +1244,82 @@
       </section>
 
       <!-- HISTORICO NRI -->
-      <section id="view-nri-historico" class="view admin-only" data-permission="NRI_HISTORY">
-        <div class="page-head"><div><div class="breadcrumb">Admin / NRI</div><h1>Histórico / rastreabilidade</h1><p>Consulte NRIs por lote, produto, placa, conferente, cadastro ou validade.</p></div><span class="page-chip admin">ADMIN</span></div>
-        <div class="card"><div class="filters grid grid-4"><div class="field span-2"><label>Pesquisar</label><input id="histNriBusca"></div><div class="field"><label>Status</label><select id="histNriStatus"><option value="">Todos</option><option>PENDENTE</option><option>IMPRESSO</option><option>REMOVIDO</option></select></div><div class="field"><label>Unidade</label><select id="histNriUnidade"><option value="">Todas</option></select></div><div class="field"><label for="histNriDe">Cadastro de</label><input id="histNriDe" type="date"></div><div class="field"><label for="histNriAte">Cadastro até</label><input id="histNriAte" type="date"></div><div class="field"><label for="histNriValidade">Validade</label><input id="histNriValidade" type="date"></div><div class="actions end"><button id="btnAtualizarHistNri" class="btn secondary">Atualizar</button></div></div><div class="table-wrap"><table><thead><tr><th>Cadastro</th><th>NRI / Produto</th><th>Lote / Validade</th><th>Unidade / Transporte</th><th>Avaria</th><th>Usuário / Conferente</th><th>Status</th><th>Ações</th></tr></thead><tbody id="tbodyHistNri"></tbody></table></div><div class="toolbar"><span id="histNriResultCount" class="counter"></span><button id="btnHistNriMore" type="button" class="btn secondary hidden">Mostrar mais</button></div></div>
+      <section id="view-nri-historico" class="view admin-only wh-module" data-permission="NRI_HISTORY">
+        <div class="page-head">
+          <div>
+            <div class="breadcrumb">
+              Admin / NRI
+            </div>
+            <h1>Histórico / rastreabilidade</h1>
+            <p>Consulte NRIs por lote, produto, placa, conferente, cadastro ou validade.</p>
+          </div>
+          <span class="page-chip admin">ADMIN</span>
+        </div>
+        <nav class="wh-module-nav" aria-label="NRI">
+          <button type="button" data-wh-view="nri-cadastro" data-permission="NRI_CREATE">Cadastrar carreta</button>
+          <button type="button" data-wh-view="nri-carretas" data-permission="NRI_PENDING_VIEW">Recebimentos</button>
+          <button type="button" data-wh-view="nri-pendentes" data-permission="NRI_PRINT">Impressões</button>
+          <button type="button" data-wh-view="nri-historico" data-permission="NRI_HISTORY" aria-current="page">Histórico</button>
+          <button type="button" data-wh-view="nri-avarias-historico" data-permission="NRI_DAMAGE_HISTORY">Paletes avariados</button>
+        </nav>
+        <div class="card">
+          <div class="wh-section-head">
+            <div>
+              <h2>Consultar NRIs</h2>
+              <p>Use os filtros para localizar uma requisição ou rastrear um lote.</p>
+            </div>
+          </div>
+          <div class="filters grid grid-4 wh-filters">
+            <div class="field span-2">
+              <label>Pesquisar</label>
+              <input id="histNriBusca">
+            </div>
+            <div class="field">
+              <label>Status</label>
+              <select id="histNriStatus"><option value="">Todos</option><option>PENDENTE</option><option>IMPRESSO</option><option>REMOVIDO</option></select>
+            </div>
+            <div class="field">
+              <label>Unidade</label>
+              <select id="histNriUnidade"><option value="">Todas</option></select>
+            </div>
+            <div class="field">
+              <label for="histNriDe">Cadastro de</label>
+              <input id="histNriDe" type="date">
+            </div>
+            <div class="field">
+              <label for="histNriAte">Cadastro até</label>
+              <input id="histNriAte" type="date">
+            </div>
+            <div class="field">
+              <label for="histNriValidade">Validade</label>
+              <input id="histNriValidade" type="date">
+            </div>
+            <div class="actions end">
+              <button id="btnAtualizarHistNri" class="btn secondary">Atualizar</button>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Cadastro</th>
+                  <th>NRI / Produto</th>
+                  <th>Lote / Validade</th>
+                  <th>Unidade / Transporte</th>
+                  <th>Avaria</th>
+                  <th>Usuário / Conferente</th>
+                  <th>Status</th>
+                  <th>Ações</th>
+                </tr>
+              </thead>
+              <tbody id="tbodyHistNri"></tbody>
+            </table>
+          </div>
+          <div class="toolbar">
+            <span id="histNriResultCount" class="counter"></span>
+            <button id="btnHistNriMore" type="button" class="btn secondary hidden">Mostrar mais</button>
+          </div>
+        </div>
       </section>
 
       <!-- HISTORICO CONFERENCIA -->
@@ -1003,55 +1577,177 @@
 
       <!-- USERS -->
       <!-- ATIVO DE GIRO -->
-      <section id="view-ativo-giro-contagem" class="view role-rotating-asset" data-permission="ROTATING_ASSET_CREATE">
-        <div class="page-head"><div><div class="breadcrumb">Armazém / Ativo de Giro</div><h1>Contagem de Ativo de Giro</h1><p>Registre os ativos conforme forem encontrados. O mesmo item pode receber várias adições ao longo da contagem.</p></div><span class="page-chip">ATIVO DE GIRO</span></div>
-
+      <section id="view-ativo-giro-contagem" class="view role-rotating-asset wh-module" data-permission="ROTATING_ASSET_CREATE">
+        <div class="page-head">
+          <div>
+            <div class="breadcrumb">
+              Armazém / Ativo de Giro
+            </div>
+            <h1>Contagem de Ativo de Giro</h1>
+            <p>Registre os ativos conforme forem encontrados. O mesmo item pode receber várias adições ao longo da contagem.</p>
+          </div>
+          <span class="page-chip">ATIVO DE GIRO</span>
+        </div>
+        <nav class="wh-module-nav" aria-label="Ativo de Giro">
+          <button type="button" data-wh-view="ativo-giro-contagem" data-permission="ROTATING_ASSET_CREATE" aria-current="page">Contagem</button>
+          <button type="button" data-wh-view="ativo-giro-historico" data-permission="ROTATING_ASSET_HISTORY">Histórico</button>
+        </nav>
         <div id="assetStartCard" class="card">
           <div class="form-block">
-            <div class="block-head"><span class="step">1</span><div><strong>Iniciar contagem do dia</strong><small>A contagem fica vinculada ao conferente, unidade e data.</small></div></div>
-            <div class="grid grid-3">
-              <div class="field"><label>Unidade *</label><select id="assetStartUnit"></select></div>
-              <div class="field"><label>Conferente</label><input id="assetStartCounter" readonly></div>
-              <div class="field"><label>Data</label><input id="assetStartDate" type="date" readonly></div>
+            <div class="block-head">
+              <span class="step">1</span>
+              <div>
+                <strong>Iniciar contagem do dia</strong>
+                <small>A contagem fica vinculada ao conferente, unidade e data.</small>
+              </div>
             </div>
-            <div class="actions right"><button id="btnAssetStart" type="button" class="btn primary">Iniciar contagem</button></div>
+            <div class="grid grid-3">
+              <div class="field">
+                <label>Unidade *</label>
+                <select id="assetStartUnit"></select>
+              </div>
+              <div class="field">
+                <label>Conferente</label>
+                <input id="assetStartCounter" readonly>
+              </div>
+              <div class="field">
+                <label>Data</label>
+                <input id="assetStartDate" type="date" readonly>
+              </div>
+            </div>
+            <div class="actions right">
+              <button id="btnAssetStart" type="button" class="btn primary">Iniciar contagem</button>
+            </div>
           </div>
         </div>
-
         <div id="assetActiveArea" class="hidden">
           <div class="asset-active-head card">
-            <div><span class="eyebrow">CONTAGEM EM ANDAMENTO</span><h2 id="assetActiveCode">AG-000000</h2><p id="assetActiveSummary">—</p></div>
-            <div class="asset-active-actions"><div class="asset-kpi"><small>Adições</small><strong id="assetActiveEntriesCount">0</strong></div><button id="btnAssetRefresh" class="btn secondary" type="button">Atualizar</button><button id="btnAssetCancelCount" class="btn danger" type="button">Cancelar</button><button id="btnAssetFinish" class="btn primary" type="button">Finalizar contagem</button></div>
-          </div>
-
-          <div class="card">
-            <div class="block-head"><span class="step">2</span><div><strong>Adicionar à contagem</strong><small>Preencha somente as colunas encontradas e clique em “Adicionar à contagem”. Você pode voltar ao mesmo item quantas vezes precisar.</small></div></div>
-            <div class="asset-count-table-wrap">
-              <div class="asset-count-row asset-count-header">
-                <div>COD. SAP</div><div>COD.</div><div>DESCRIÇÃO</div><div>LOCAL</div><div>PALET/GFA</div><div>LASTRO/GFA</div><div>CAIXA/GFA</div><div>AVULSO</div><div>UNIDADES</div><div>TOTAL ATUAL</div><div>AÇÃO</div>
+            <div>
+              <span class="eyebrow">CONTAGEM EM ANDAMENTO</span>
+              <h2 id="assetActiveCode">AG-000000</h2>
+              <p id="assetActiveSummary">—</p>
+            </div>
+            <div class="asset-active-actions">
+              <div class="asset-kpi">
+                <small>Adições</small>
+                <strong id="assetActiveEntriesCount">0</strong>
               </div>
-              <div id="assetProductGrid"></div>
+              <button id="btnAssetRefresh" class="btn secondary" type="button">Atualizar</button>
+              <button id="btnAssetCancelCount" class="btn danger" type="button">Cancelar</button>
+              <button id="btnAssetFinish" class="btn primary" type="button">Finalizar contagem</button>
             </div>
           </div>
-
           <div class="card">
-            <div class="list-head"><div><strong>Últimas adições</strong><small>Cada passagem é mantida separadamente para rastreabilidade. Os totais acima são a soma de todas as adições.</small></div><span id="assetEntryCounter" class="counter">0 adições</span></div>
-            <div class="table-wrap"><table class="asset-entry-table"><thead><tr><th>Hora</th><th>Ativo</th><th>Local</th><th>Palet/GFA</th><th>Lastro/GFA</th><th>Caixa/GFA</th><th>Avulso</th><th>Unidades</th><th>Ação</th></tr></thead><tbody id="tbodyAssetEntries"></tbody></table></div>
+            <div class="block-head">
+              <span class="step">2</span>
+              <div>
+                <strong>Adicionar à contagem</strong>
+                <small>Preencha somente as colunas encontradas e clique em “Adicionar à contagem”. Você pode voltar ao mesmo item quantas vezes precisar.</small>
+              </div>
+            </div>
+            <div class="wh-asset-search">
+              <label for="assetProductSearch">Buscar ativo<input id="assetProductSearch" type="search" autocomplete="off" placeholder="Descrição, código SAP ou código do ativo"></label>
+              <span id="assetProductResultCount" class="wh-result-count" role="status" aria-live="polite"></span>
+            </div>
+            <div class="asset-count-table-wrap wh-asset-products">
+              <div id="assetProductGrid"></div>
+              <div id="assetProductEmpty" class="wh-search-empty hidden">
+                Nenhum ativo encontrado. Tente outro nome ou código.
+              </div>
+            </div>
+          </div>
+          <div class="card">
+            <div class="list-head">
+              <div>
+                <strong>Últimas adições</strong>
+                <small>Cada passagem é mantida separadamente para rastreabilidade. Os totais acima são a soma de todas as adições.</small>
+              </div>
+              <span id="assetEntryCounter" class="counter">0 adições</span>
+            </div>
+            <div class="table-wrap">
+              <table class="asset-entry-table">
+                <thead>
+                  <tr>
+                    <th>Hora</th>
+                    <th>Ativo</th>
+                    <th>Local</th>
+                    <th>Palet/GFA</th>
+                    <th>Lastro/GFA</th>
+                    <th>Caixa/GFA</th>
+                    <th>Avulso</th>
+                    <th>Unidades</th>
+                    <th>Ação</th>
+                  </tr>
+                </thead>
+                <tbody id="tbodyAssetEntries"></tbody>
+              </table>
+            </div>
           </div>
         </div>
       </section>
 
-      <section id="view-ativo-giro-historico" class="view role-rotating-asset" data-permission="ROTATING_ASSET_HISTORY">
-        <div class="page-head"><div><div class="breadcrumb">Armazém / Ativo de Giro</div><h1>Histórico de Ativo de Giro</h1><p>Consulte as contagens finalizadas e os totais consolidados de cada ativo.</p></div><span class="page-chip">HISTÓRICO</span></div>
-        <div class="card">
-          <div class="grid grid-4 filters">
-            <div class="field span-2"><label>Pesquisar</label><input id="assetHistorySearch" placeholder="Código, ativo, conferente ou contagem"></div>
-            <div class="field"><label>Unidade</label><select id="assetHistoryUnit"><option value="">Todas</option></select></div>
-            <div class="field"><label>Data inicial</label><input id="assetHistoryFrom" type="date"></div>
-            <div class="field"><label>Data final</label><input id="assetHistoryTo" type="date"></div>
-            <div class="actions end"><button id="btnAssetHistoryRefresh" type="button" class="btn secondary">Atualizar</button></div>
+      <section id="view-ativo-giro-historico" class="view role-rotating-asset wh-module" data-permission="ROTATING_ASSET_HISTORY">
+        <div class="page-head">
+          <div>
+            <div class="breadcrumb">
+              Armazém / Ativo de Giro
+            </div>
+            <h1>Histórico de Ativo de Giro</h1>
+            <p>Consulte as contagens finalizadas e os totais consolidados de cada ativo.</p>
           </div>
-          <div class="table-wrap"><table class="asset-history-table"><thead><tr><th>Contagem</th><th>Data</th><th>Unidade</th><th>Conferente</th><th>Adições</th><th>Pátio</th><th>Refugo</th><th>Finalizada</th><th>Ação</th></tr></thead><tbody id="tbodyAssetHistory"></tbody></table></div>
+          <span class="page-chip">HISTÓRICO</span>
+        </div>
+        <nav class="wh-module-nav" aria-label="Ativo de Giro">
+          <button type="button" data-wh-view="ativo-giro-contagem" data-permission="ROTATING_ASSET_CREATE">Contagem</button>
+          <button type="button" data-wh-view="ativo-giro-historico" data-permission="ROTATING_ASSET_HISTORY" aria-current="page">Histórico</button>
+        </nav>
+        <div class="card">
+          <div class="wh-section-head">
+            <div>
+              <h2>Contagens finalizadas</h2>
+              <p>Consulte os totais de pátio e refugo e compartilhe o documento.</p>
+            </div>
+            <span id="assetHistoryResultCount" class="wh-result-count" role="status" aria-live="polite"></span>
+          </div>
+          <div class="grid grid-4 filters wh-filters">
+            <div class="field span-2">
+              <label>Pesquisar</label>
+              <input id="assetHistorySearch" placeholder="Código, ativo, conferente ou contagem">
+            </div>
+            <div class="field">
+              <label>Unidade</label>
+              <select id="assetHistoryUnit"><option value="">Todas</option></select>
+            </div>
+            <div class="field">
+              <label>Data inicial</label>
+              <input id="assetHistoryFrom" type="date">
+            </div>
+            <div class="field">
+              <label>Data final</label>
+              <input id="assetHistoryTo" type="date">
+            </div>
+            <div class="actions end">
+              <button id="btnAssetHistoryRefresh" type="button" class="btn secondary">Atualizar</button>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table class="asset-history-table">
+              <thead>
+                <tr>
+                  <th>Contagem</th>
+                  <th>Data</th>
+                  <th>Unidade</th>
+                  <th>Conferente</th>
+                  <th>Adições</th>
+                  <th>Pátio</th>
+                  <th>Refugo</th>
+                  <th>Finalizada</th>
+                  <th>Ação</th>
+                </tr>
+              </thead>
+              <tbody id="tbodyAssetHistory"></tbody>
+            </table>
+          </div>
         </div>
       </section>
 
@@ -1164,6 +1860,6 @@
 <script src="src/estoque/fefo-completed-edits.js?v=1.7.110-fefo-edits"></script>
 <script src="src/estoque/fefo-reports.js?v=1.8.1-fefo-reports"></script>
 <script src="src/puxada/pull-cycle-delete.js?v=1.7.110-pull-cycle-delete"></script>
-<script src="app.js?v=1.8.1-asset-date"></script>
+<script src="app.js?v=1.8.1-warehouse-workspace"></script>
 </body>
 </html>

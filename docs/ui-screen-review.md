@@ -100,3 +100,16 @@ Foram corrigidos os problemas encontrados de contraste em preços, Refugo, forne
 ## Validação
 
 553 testes do projeto e 27 do módulo React da Puxada passaram. Compilação TypeScript/Vite concluída. Fontes e estilos são locais e estão no precache. A prévia bloqueia mutações e acesso à produção. Não foi realizado teste em aparelho físico nem ensaio de todas as combinações de permissões.
+
+## Continuação — Armazém, 30/11/2026
+
+Nova organização de dez telas: cinco do NRI, três do FEFO e duas do Ativo de Giro. A rodada usa os controladores existentes e preserva IDs de campos, formulários, consultas, permissões e ações de gravação.
+
+- NRI: navegação interna entre cadastro, recebimentos, impressões, histórico e paletes avariados; dados e inclusão de produtos separados da revisão da carreta no computador. A fila mantém expansão por carreta, seleção e ordenação decrescente por código do produto, com contagem dos resultados filtrados.
+- FEFO: formulário e itens lado a lado em telas largas; campos e quantidades agrupados; históricos e relatórios com filtros compactos e navegação interna.
+- Ativo de Giro: cartões por ativo com identificação, localização, cinco quantidades, totais de pátio/refugo e ação de adicionar. A busca por nome ou código oculta os cartões sem remontá-los, preservando quantidades e localização já selecionadas. O local selecionado possui destaque e `aria-pressed`.
+- Nos três módulos: espaços, bordas, fontes e superfícies seguem o tema compartilhado; no celular, as áreas se empilham e as tabelas mantêm sua própria rolagem.
+
+A prévia usa renderizadores reais com dados fictícios e conexão/gravações em produção bloqueadas. A conferência abrange os dez destinos em duas larguras (1600 e 390 px) e dois temas escolhidos pelo controle real do aplicativo, além de início de contagem, busca, seleção, detalhes e relatórios. A revisão preservou todos os IDs existentes e verificou ausência de IDs duplicados. Os conflitos da antiga grade móvel do Ativo de Giro foram tratados no estilo específico dos cartões.
+
+A regressão geral executou 743 cenários. Os pontos encontrados de ordem/precache de estilos e fixtures antigas de Rating e jornada de teste foram corrigidos; as suítes afetadas passaram na reexecução. Os testes específicos também verificam que filtrar ativos mantém as quantidades e que a localização selecionada permanece coerente com o estado acessível. A cópia web inclui a folha de estilos nova para o uso offline e o APK.
