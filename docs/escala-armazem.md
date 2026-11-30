@@ -23,9 +23,9 @@ Configurações mostra início, turno principal e fins de semana fixos; os turno
 
 ## PDFs para divulgação
 
-Os relatórios de Entrega e Armazém oferecem **PDF para compartilhar**, com mês completo ou semana selecionada. O PDF usa A4 horizontal, nomes completos agrupados por função, sete dias lado a lado, legenda, revisão, situação de aprovação e páginas numeradas. No Armazém inclui horários e intervalos; domingos e feriados de descanso são azuis. Usa a escala exibida, inclusive quando ainda está em rascunho, sem gravar dados ao exportar. Dias de outro mês não recebem disponibilidade inventada; turnos noturnos indicam a saída no dia seguinte. Quadros maiores continuam em páginas adicionais com os mesmos cabeçalhos.
+Os relatórios de Entrega e Armazém oferecem **PDF para compartilhar**, com mês completo ou semana selecionada. O PDF usa A4 horizontal, nomes completos agrupados por função, sete dias lado a lado, legenda, revisão, situação de aprovação e páginas numeradas. No Armazém mostra disponibilidade e folgas, sem horários de entrada, saída ou intervalos; domingos e feriados de descanso são azuis. Usa a escala exibida, inclusive quando ainda está em rascunho, sem gravar dados ao exportar. Dias de outro mês não recebem disponibilidade inventada; os horários cadastrados continuam sendo usados internamente para planejar e validar a escala. Quadros maiores continuam em páginas adicionais com os mesmos cabeçalhos.
 
-A opção adicional **Quadro mensal** coloca todos os dias do mês lado a lado em A3 horizontal. Mantém nomes agrupados por função, cores de situação, total de folgas por pessoa e contagem de disponíveis por dia. No Armazém, códigos H1, H2 etc. remetem à legenda com os horários e intervalos usados no mês. Listas extensas continuam em páginas adicionais, repetindo os cabeçalhos. Os modelos A4 por semana continuam disponíveis.
+A opção adicional **Quadro mensal** coloca todos os dias do mês lado a lado em A3 horizontal. Mantém nomes agrupados por função, cores de situação, total de folgas por pessoa e contagem de disponíveis por dia. No Armazém, D identifica os disponíveis, sem códigos ou legendas de horários. Listas extensas continuam em páginas adicionais, repetindo os cabeçalhos. Os modelos A4 por semana continuam disponíveis.
 
 Alterações de configuração não reescrevem horários históricos: cada calendário guarda a configuração usada. Novas gravações usam revisão otimista e identificador idempotente; ajustes mantêm responsável, justificativa e conteúdo anterior no histórico.
 
@@ -37,3 +37,5 @@ Alterações de configuração não reescrevem horários históricos: cada calen
 - Revisão visual com navegador em tema claro/escuro e celular, usando dados fictícios.
 
 Migrações: `20261127182813_escala_warehouse_schedules.sql` cria as tabelas e funções do Armazém; `20261127194737_warehouse_rest_and_breaks_fix.sql` corrige valores reconhecidos do primeiro modelo e retira a validação de QLP do Armazém. Não escolhem uma data inicial nem alteram calendários existentes.
+
+As exportações Excel/CSV do Armazém mostram data, função, colaborador, situação e observação, sem colunas de turno e horário. A impressão do calendário também oculta os horários dos colaboradores.
