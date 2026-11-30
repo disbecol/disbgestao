@@ -5798,8 +5798,8 @@ async function shareAssetReportPdf(count,entries){
     await ensurePullPdfLibrary();
     const images=assetReportImages(count,entries);
     const bytes=await window.DISB_REPORT_IMAGES.assetPdf(images,window.PDFLib);
-    const code=String(count.count_code||'contagem').replace(/[^A-Za-z0-9_-]+/g,'-');
-    await savePdfDocument(`ativo-giro-${code}.pdf`,bytes,{title:`Ativo de Giro ${count.count_code||''}`,dialogTitle:'Compartilhar PDF do Ativo de Giro',successMessage:'PDF do Ativo de Giro baixado. Anexe-o à conversa desejada.',webShare:true});
+    const verificationDate=fmtDate(count.count_date).replaceAll('/','-');
+    await savePdfDocument(`Ativo-giro-${verificationDate}.pdf`,bytes,{title:`Ativo de Giro ${count.count_code||''}`,dialogTitle:'Compartilhar PDF do Ativo de Giro',successMessage:'PDF do Ativo de Giro baixado. Anexe-o à conversa desejada.',webShare:true});
   }catch(error){if(error?.name!=='AbortError')toast(`Não foi possível compartilhar o PDF: ${humanError(error)}`,'error');}
   finally{assetPdfBusy.delete(count.id);}
 }
