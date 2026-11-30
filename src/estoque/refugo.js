@@ -71,9 +71,17 @@
       refugoCatalog = await refugoFetchAll(() => sb.from('refugo_catalog').select('id,kind,unit,name,active,map_field').in('kind', ['TYPE', 'REASON']).order('id'));
       renderRefugoCatalog();
     }
+    function renderRefugoOpenSessions() {
+      const count = $('refugoOpenCount');
+      if (count) count.textContent = String(refugoSessions.length);
+      $('refugoOpenSessions').innerHTML = refugoSessions.length ? refugoSessions.map(s => {
+        const current = s.id === refugoCurrentSession?.id;
+        return '<div class="refugo-open-card' + (current ? ' current' : '') + '"><div><strong>Mapa ' + esc(s.map_number) + '</strong><small>' + esc(s.created_by_name) + '</small><small>Início: ' + esc(fmtDateTime(s.started_at)) + '</small></div><button type="button" class="btn secondary" data-refugo-resume="' + esc(s.id) + '" ' + (current ? 'disabled' : '') + '>' + (current ? 'Em aferição' : 'Retomar mapa') + '</button></div>';
+      }).join('') : '<div class="refugo-empty">Nenhum mapa em andamento.<small>Inicie uma aferição informando o mapa.</small></div>';
+    }
     async function loadRefugoOpenSessions() {
       refugoSessions = await refugoFetchAll(() => sb.from('refugo_sessions').select('*').eq('unit', unit()).eq('status', 'OPEN').order('started_at', { ascending: false }).order('id', { ascending: false }));
-      $('refugoOpenSessions').innerHTML = refugoSessions.length ? refugoSessions.map(s => `<div class="refugo-open-card"><div><strong>Mapa ${esc(s.map_number)}</strong><small>Aferido por ${esc(s.created_by_name)} • ${esc(fmtDateTime(s.started_at))}</small></div><div class="refugo-inline-actions"><button type="button" class="btn secondary" data-refugo-resume="${esc(s.id)}">Retomar</button></div></div>`).join('') : '<div class="refugo-empty">Nenhum mapa em andamento nesta unidade.</div>';
+      renderRefugoOpenSessions();
     }
     async function refugoItemsFor(sessionId) {
       return refugoFetchAll(() => sb.from('refugo_items').select('*,refugo_item_reasons(reason_id,reason_name,quantity)').eq('session_id', sessionId).order('started_at').order('id'));
@@ -84,25 +92,41 @@
       refugoItems = await refugoItemsFor(session.id);
       renderRefugoCurrent();
     }
+    function refugoNumber(value) { return Number(value || 0).toLocaleString('pt-BR'); }
+    function refugoMetricHtml(label, value, tone = '') {
+      return '<div class="refugo-metric ' + tone + '"><small>' + esc(label) + '</small><strong>' + refugoNumber(value) + '</strong></div>';
+    }
+    function refugoStatsHtml(completed) {
+      const checked = completed.reduce((sum, item) => sum + Number(item.quantity_checked || 0), 0);
+      const rejected = completed.reduce((sum, item) => sum + Number(item.quantity_rejected || 0), 0);
+      return '<div class="refugo-session-stats">' + refugoMetricHtml('Etapas concluídas', completed.length) + refugoMetricHtml('Unidades aferidas', checked) + refugoMetricHtml('Refugadas', rejected, 'rejected') + refugoMetricHtml('Aproveitadas', checked - rejected, 'accepted') + '</div>';
+    }
+    function refugoItemHtml(item) {
+      const checked = Number(item.quantity_checked || 0), rejected = Number(item.quantity_rejected || 0);
+      const reasons = (item.refugo_item_reasons || []).filter(reason => Number(reason.quantity) > 0);
+      return '<article class="refugo-item-card"><div class="refugo-item-heading"><strong>' + esc(item.type_name || 'Vasilhame') + '</strong><span class="refugo-duration">' + refugoDuration(item.started_at, item.ended_at) + '</span></div><small>' + esc(fmtDateTime(item.started_at)) + ' → ' + esc(fmtDateTime(item.ended_at)) + '</small><div class="refugo-item-numbers">' + refugoMetricHtml('Aferidos', checked) + refugoMetricHtml('Refugados', rejected, 'rejected') + refugoMetricHtml('Aproveitados', checked - rejected, 'accepted') + '</div><details class="refugo-item-details"><summary>Motivos e observação</summary><div>' + (reasons.length ? '<ul>' + reasons.map(reason => '<li><span>' + esc(reason.reason_name) + '</span><strong>' + refugoNumber(reason.quantity) + '</strong></li>').join('') + '</ul>' : '<p>Sem refugo registrado.</p>') + '<p>' + esc(item.note || 'Sem observação.') + '</p></div></details></article>';
+    }
     function refugoStartHtml() {
-      return `<div class="card refugo-start-card"><div class="list-head"><div><strong>Iniciar aferição do mapa</strong><small>O mapa precisa constar na base MAPAS importada da planilha.</small></div></div><div class="grid grid-3"><div class="field"><label>Unidade</label><input value="${esc(unit())}" readonly></div><div class="field"><label>Aferido por</label><input value="${esc(context().profile?.name || 'Usuário atual')}" readonly></div><div class="field"><label>Número do mapa *</label><input id="refugoMap" inputmode="numeric" pattern="[0-9]*" maxlength="30" placeholder="Ex.: 122117"></div></div><div class="actions right"><button type="button" class="btn primary" data-refugo-action="start">Iniciar aferição</button></div></div>`;
+      return '<div class="card refugo-start-card"><div class="refugo-stage-head"><span class="refugo-step" aria-hidden="true">1</span><div><h2>Iniciar uma aferição</h2><p>Informe o mapa para conferir seus vasilhames.</p></div></div><dl class="refugo-start-meta"><div><dt>Unidade</dt><dd>' + esc(unit()) + '</dd></div><div><dt>Aferido por</dt><dd>' + esc(context().profile?.name || 'Usuário atual') + '</dd></div></dl><div class="field"><label for="refugoMap">Número do mapa *</label><input id="refugoMap" inputmode="numeric" pattern="[0-9]*" maxlength="30" placeholder="Ex.: 122117" aria-describedby="refugoMapHelp"><small id="refugoMapHelp">O mapa deve constar na base MAPAS da unidade.</small></div><div class="actions right"><button type="button" class="btn primary" data-refugo-action="start">Iniciar aferição</button></div></div>';
     }
     function renderRefugoCurrent() {
       clearInterval(refugoTimer); refugoTimer = null;
       const box = $('refugoCurrent'); if (!box) return;
       const session = refugoCurrentSession;
-      if (!session || session.unit !== unit()) { box.innerHTML = refugoStartHtml(); return; }
-      const running = refugoItems.find(x => x.status === 'RUNNING');
-      const completed = refugoItems.filter(x => x.status === 'COMPLETED');
-      const checked = completed.reduce((n, x) => n + Number(x.quantity_checked || 0), 0);
-      const rejected = completed.reduce((n, x) => n + Number(x.quantity_rejected || 0), 0);
+      const active = !!session && session.unit === unit();
+      $('view-refugo-afericao')?.classList.toggle('refugo-has-session', active);
+      const openPanel = $('refugoOpenPanel'); if (openPanel) openPanel.open = !active;
+      renderRefugoOpenSessions();
+      if (!active) { box.innerHTML = refugoStartHtml(); return; }
+      const running = refugoItems.find(item => item.status === 'RUNNING');
+      const completed = refugoItems.filter(item => item.status === 'COMPLETED');
       const types = refugoCatalogFor('TYPE'), reasons = refugoCatalogFor('REASON');
       const availableTypes = session.map_limits ? types.filter(type => type.map_field && refugoRemaining(type.map_field) > 0) : [];
-      const typeOptions = availableTypes.map(type => `<option value="${esc(type.id)}">${esc(type.name)}</option>`).join('');
-      box.innerHTML = `<div class="card"><div class="refugo-session-head"><div><span class="refugo-kicker">Aferição em andamento</span><h2>Mapa ${esc(session.map_number)}</h2><p>${esc(session.unit)} • Aferido por: ${esc(session.created_by_name)} • Início: ${esc(fmtDateTime(session.started_at))}</p></div><button type="button" class="btn secondary" data-refugo-action="leave">Voltar aos mapas</button></div><div class="refugo-session-stats"><span><b>${completed.length}</b> vasilhame${completed.length === 1 ? '' : 's'}</span><span><b>${checked}</b> aferidos</span><span><b>${rejected}</b> refugados</span><span><b>${checked - rejected}</b> aproveitados</span></div>${refugoMapLimitSummary(session)}</div>
-      <div class="card"><div class="list-head"><div><strong>${running ? 'Aferindo ' + esc(running.type_name) : 'Novo vasilhame'}</strong><small>${running ? 'O início já foi salvo. Você pode retomar esta etapa depois.' : 'Selecione o tipo e a quantidade em unidades para iniciar o cronômetro.'}</small></div></div>${running ? `<div class="refugo-timer"><div><small>Tempo deste vasilhame</small><strong id="refugoClock">${refugoDuration(running.started_at)}</strong><span>Iniciado em ${esc(fmtDateTime(running.started_at))}</span></div><button type="button" class="btn secondary" data-refugo-action="cancel-item">Cancelar este vasilhame</button></div><div class="grid grid-2"><div class="field"><label>Quantidade aferida *</label><input id="refugoQuantity" type="number" min="1" step="1" inputmode="numeric" value="${esc(running.planned_quantity ?? '')}" placeholder="Ex.: 10"></div><div class="field"><label>Observação</label><textarea id="refugoNote" maxlength="1000" placeholder="Opcional"></textarea></div></div><span class="refugo-kicker">Quantidade refugada por motivo</span>${reasons.length ? `<div class="refugo-reasons">${reasons.map(r => `<label class="refugo-reason"><span>${esc(r.name)}</span><input type="number" min="0" step="1" inputmode="numeric" value="0" data-refugo-reason="${esc(r.id)}"></label>`).join('')}</div>` : '<div class="notice">Nenhum motivo cadastrado. Você pode finalizar com zero refugo.</div>'}<div class="refugo-total" id="refugoLiveTotals"></div><div class="actions right"><button type="button" class="btn primary" data-refugo-action="finish-item">Finalizar este vasilhame</button></div>` : `<div class="grid grid-2"><div class="field"><label>Tipo de vasilhame *</label><select id="refugoType"><option value="">Selecione</option>${typeOptions}</select></div><div class="field"><label>Quantidade a aferir (unidades) *</label><input id="refugoStartQuantity" type="number" min="1" step="1" inputmode="numeric" placeholder="Ex.: 10"></div></div><div class="refugo-total" id="refugoStartLimit"></div>${availableTypes.length ? '' : `<div class="notice">Nenhum tipo disponível para aferição neste mapa.</div>`}<div class="actions right"><button type="button" class="btn primary" data-refugo-action="start-item" ${availableTypes.length ? '' : 'disabled'}>Iniciar este vasilhame</button></div>`}</div>
-      <div class="card"><div class="list-head"><div><strong>Vasilhames registrados</strong><small>Cada passagem fica separada no histórico do mapa.</small></div><span class="counter">${completed.length} item${completed.length === 1 ? '' : 's'}</span></div><div class="refugo-item-list">${completed.length ? completed.map(x => `<div class="refugo-item-card"><div><strong>${esc(x.type_name)}</strong><small>${esc(fmtDateTime(x.started_at))} → ${esc(fmtDateTime(x.ended_at))} • ${refugoDuration(x.started_at, x.ended_at)}</small><p>${(x.refugo_item_reasons || []).map(r => `${esc(r.reason_name)}: ${Number(r.quantity)}`).join(' • ') || 'Sem refugo'}${x.note ? ` • ${esc(x.note)}` : ''}</p></div><span class="refugo-pill">${Number(x.quantity_checked)} aferidos · ${Number(x.quantity_rejected)} refugados</span></div>`).join('') : '<div class="refugo-empty">Nenhum vasilhame concluído neste mapa.</div>'}</div><div class="actions right"><button type="button" class="btn primary" data-refugo-action="complete" ${running || !completed.length ? 'disabled' : ''}>Finalizar mapa</button></div></div>`;
-      box.querySelector('[data-refugo-action="complete"]')?.insertAdjacentHTML('beforebegin', `<button type="button" class="btn secondary" data-refugo-action="cancel-session" ${running ? 'disabled' : ''}>Cancelar mapa</button>`);
+      const typeOptions = availableTypes.map(type => '<option value="' + esc(type.id) + '">' + esc(type.name) + '</option>').join('');
+      const editor = running ?
+        '<div class="refugo-timer"><div><small>Tempo desta aferição</small><strong id="refugoClock">' + refugoDuration(running.started_at) + '</strong></div><span>Início: ' + esc(fmtDateTime(running.started_at)) + '</span></div><div class="grid grid-2 refugo-check-fields"><div class="field"><label for="refugoQuantity">Quantidade aferida *</label><input id="refugoQuantity" type="number" min="1" step="1" inputmode="numeric" value="' + esc(running.planned_quantity ?? '') + '" placeholder="Ex.: 10"></div><div class="field"><label for="refugoNote">Observação</label><textarea id="refugoNote" rows="2" maxlength="1000" placeholder="Opcional"></textarea></div></div><h3 class="refugo-section-title">Refugados por motivo</h3><p class="refugo-help">Informe somente as unidades que serão refugadas.</p>' + (reasons.length ? '<div class="refugo-reasons">' + reasons.map(reason => '<label class="refugo-reason"><span>' + esc(reason.name) + '</span><input type="number" min="0" step="1" inputmode="numeric" value="0" data-refugo-reason="' + esc(reason.id) + '"></label>').join('') + '</div>' : '<div class="notice">Nenhum motivo cadastrado. É possível concluir sem refugo.</div>') + '<div class="refugo-total" id="refugoLiveTotals" aria-live="polite"></div><div class="refugo-stage-actions"><button type="button" class="btn secondary" data-refugo-action="cancel-item">Cancelar vasilhame</button><button type="button" class="btn primary" data-refugo-action="finish-item">Salvar vasilhame</button></div>' :
+        '<div class="grid grid-2 refugo-check-fields"><div class="field"><label for="refugoType">Tipo de vasilhame *</label><select id="refugoType"><option value="">Selecione</option>' + typeOptions + '</select></div><div class="field"><label for="refugoStartQuantity">Quantidade a aferir *</label><input id="refugoStartQuantity" type="number" min="1" step="1" inputmode="numeric" placeholder="Em unidades" aria-describedby="refugoStartLimit"></div></div><div class="refugo-start-limit" id="refugoStartLimit" aria-live="polite"></div>' + (availableTypes.length ? '' : '<div class="notice">Nenhum tipo disponível para aferição neste mapa.</div>') + '<div class="actions right"><button type="button" class="btn primary" data-refugo-action="start-item" ' + (availableTypes.length ? '' : 'disabled') + '>Iniciar vasilhame</button></div>';
+      box.innerHTML = '<div class="card refugo-overview"><div class="refugo-session-head"><div><span class="refugo-kicker">Aferição em andamento</span><h2>Mapa ' + esc(session.map_number) + '</h2><p>' + esc(session.unit) + ' · ' + esc(session.created_by_name) + '</p><small>Início: ' + esc(fmtDateTime(session.started_at)) + '</small></div><button type="button" class="btn secondary" data-refugo-action="leave">Voltar aos mapas</button></div>' + refugoStatsHtml(completed) + refugoMapLimitSummary(session) + '</div><div class="refugo-count-layout"><section class="card refugo-count-editor"><div class="refugo-stage-head"><span class="refugo-step" aria-hidden="true">2</span><div><h2>' + (running ? esc(running.type_name) : 'Conferir vasilhame') + '</h2><p>' + (running ? 'Registre as quantidades e salve esta etapa.' : 'Selecione o tipo para iniciar a próxima aferição.') + '</p></div></div>' + editor + '</section><section class="card refugo-count-results"><div class="list-head"><div><strong>Vasilhames salvos</strong><small>Resultados das etapas concluídas.</small></div><span class="counter">' + completed.length + '</span></div><div class="refugo-item-list">' + (completed.length ? completed.map(refugoItemHtml).join('') : '<div class="refugo-empty">Nenhuma etapa concluída.<small>Os resultados aparecerão aqui após salvar um vasilhame.</small></div>') + '</div></section></div><div class="card refugo-map-actions"><div><span class="refugo-kicker">Conclusão do mapa</span><h2>Revisar e finalizar</h2><p>' + (running ? 'Salve ou cancele o vasilhame em andamento antes de finalizar.' : !completed.length ? 'Conclua a aferição de pelo menos um vasilhame.' : 'Confira os resultados acima. O CSV ficará disponível no histórico.') + '</p></div><div class="refugo-inline-actions"><button type="button" class="btn secondary" data-refugo-action="cancel-session" ' + (running ? 'disabled' : '') + '>Cancelar mapa</button><button type="button" class="btn primary" data-refugo-action="complete" ' + (running || !completed.length ? 'disabled' : '') + '>Finalizar mapa</button></div></div>';
       if (!session.map_limits) { const finish = box.querySelector('[data-refugo-action="finish-item"]'); if (finish) finish.disabled = true; }
       if (running) {
         refugoTimer = setInterval(() => { const clock = $('refugoClock'); if (clock) clock.textContent = refugoDuration(running.started_at); else clearInterval(refugoTimer); }, 1000);
@@ -114,15 +138,15 @@
       const type = refugoCatalog.find(row => row.id === $('refugoType')?.value);
       const available = type ? refugoRemaining(type.map_field) : null;
       const quantity = Number($('refugoStartQuantity')?.value || 0);
-      el.innerHTML = available !== null && quantity > available ? '<span class="refugo-rejected">Quantidade acima do permitido para este mapa.</span>' : '';
+      el.innerHTML = available === null ? '<span>Selecione o tipo para consultar o saldo do mapa.</span>' : '<span>Saldo disponível: <strong>' + refugoNumber(available) + ' unidades</strong></span>' + (quantity > available ? '<span class="refugo-validation">Quantidade acima do permitido para este mapa.</span>' : '');
     }
     function refugoUpdateTotals() {
       const el = $('refugoLiveTotals'); if (!el) return;
       const checked = Number($('refugoQuantity')?.value || 0);
-      const rejected = [...document.querySelectorAll('[data-refugo-reason]')].reduce((n, input) => n + Number(input.value || 0), 0);
+      const rejected = [...document.querySelectorAll('[data-refugo-reason]')].reduce((sum, input) => sum + Number(input.value || 0), 0);
       const running = refugoItems.find(item => item.status === 'RUNNING');
       const available = running ? refugoRemaining(running.map_field) : null;
-      el.innerHTML = `<span>Aferidos: ${checked}</span><span class="refugo-rejected">Refugados: ${rejected}</span><span>Aproveitados: ${Math.max(0, checked - rejected)}</span>${checked > available && available !== null ? '<span class="refugo-rejected">Quantidade acima do permitido para este mapa.</span>' : ''}${rejected > checked ? '<span class="refugo-rejected">Refugados excedem aferidos</span>' : ''}`;
+      el.innerHTML = '<div class="refugo-live-metrics">' + refugoMetricHtml('Aferidos', checked) + refugoMetricHtml('Refugados', rejected, 'rejected') + refugoMetricHtml('Aproveitados', Math.max(0, checked - rejected), 'accepted') + '</div>' + (checked > available && available !== null ? '<p class="refugo-validation">Quantidade acima do permitido para este mapa.</p>' : '') + (rejected > checked ? '<p class="refugo-validation">Refugados excedem aferidos.</p>' : '');
     }
     async function refugoRun(work) {
       if (refugoBusy) return;
@@ -200,17 +224,16 @@
     }
     function renderRefugoHistory() {
       const tbody = $('refugoHistoryRows'); if (!tbody) return;
-      const q = norm($('refugoHistorySearch')?.value || '');
-      const rows = refugoHistory.filter(s => !q || norm(`${s.map_number} ${s.created_by_name}`).includes(q));
-      tbody.innerHTML = rows.length ? rows.map(s => `<tr><td><strong>${esc(s.map_number)}</strong><small>${esc(s.unit)}</small></td><td>${esc(fmtDateTime(s.started_at))}</td><td>${esc(s.created_by_name)}</td><td>${s.status === 'COMPLETED' ? 'Finalizada' : s.status === 'OPEN' ? 'Em andamento' : 'Cancelada'}</td><td><div class="refugo-inline-actions"><button type="button" class="mini-btn" data-refugo-view="${esc(s.id)}">Detalhes</button><button type="button" class="mini-btn" data-refugo-csv="${esc(s.id)}">Baixar CSV</button></div></td></tr>`).join('') : '<tr><td colspan="5">Nenhuma aferição encontrada.</td></tr>';
+      const q = norm($('refugoHistorySearch')?.value || ''), status = $('refugoHistoryStatus')?.value || '';
+      const rows = refugoHistory.filter(session => (!q || norm(session.map_number + ' ' + session.created_by_name).includes(q)) && (!status || session.status === status));
+      const counter = $('refugoHistoryResultCount'); if (counter) counter.textContent = rows.length + ' mapa' + (rows.length === 1 ? '' : 's') + ' no filtro';
+      tbody.innerHTML = rows.length ? rows.map(session => '<tr><td><strong>' + esc(session.map_number) + '</strong><small>' + esc(session.unit) + '</small></td><td>' + esc(fmtDateTime(session.started_at)) + '</td><td>' + esc(session.created_by_name) + '</td><td><span class="refugo-status ' + (session.status === 'COMPLETED' ? 'completed' : session.status === 'OPEN' ? 'running' : 'cancelled') + '">' + (session.status === 'COMPLETED' ? 'Finalizada' : session.status === 'OPEN' ? 'Em andamento' : 'Cancelada') + '</span></td><td><div class="refugo-inline-actions"><button type="button" class="mini-btn" data-refugo-view="' + esc(session.id) + '">Detalhes</button><button type="button" class="mini-btn" data-refugo-csv="' + esc(session.id) + '">Baixar CSV</button></div></td></tr>').join('') : '<tr><td colspan="5"><div class="refugo-empty">Nenhuma aferição encontrada.<small>Confira o mapa, o nome ou a situação escolhida.</small></div></td></tr>';
     }
     async function openRefugoHistory(session) {
       const items = await refugoItemsFor(session.id);
-      const completed = items.filter(x => x.status === 'COMPLETED');
-      const checked = completed.reduce((n, x) => n + Number(x.quantity_checked || 0), 0);
-      const rejected = completed.reduce((n, x) => n + Number(x.quantity_rejected || 0), 0);
-      const body = `<div class="refugo-history-detail"><div class="refugo-count-summary">${completed.length} vasilhame${completed.length === 1 ? '' : 's'} · ${checked} aferidos · ${rejected} refugados · ${checked - rejected} aproveitados</div><div class="detail-grid"><div class="detail-card"><small>Unidade</small><strong>${esc(session.unit)}</strong></div><div class="detail-card"><small>Aferido por</small><strong>${esc(session.created_by_name)}</strong></div><div class="detail-card"><small>Início</small><strong>${esc(fmtDateTime(session.started_at))}</strong></div><div class="detail-card"><small>Fim</small><strong>${session.completed_at || session.cancelled_at ? esc(fmtDateTime(session.completed_at || session.cancelled_at)) : 'Em andamento'}</strong></div></div>${completed.map(x => `<div class="refugo-item-card"><strong>${esc(x.type_name)}</strong><small>${esc(fmtDateTime(x.started_at))} → ${esc(fmtDateTime(x.ended_at))} · ${refugoDuration(x.started_at, x.ended_at)}</small><p>Aferidos: ${Number(x.quantity_checked)} · Refugados: ${Number(x.quantity_rejected)} · Aproveitados: ${Number(x.quantity_checked) - Number(x.quantity_rejected)}</p><p>${(x.refugo_item_reasons || []).map(r => `${esc(r.reason_name)}: ${Number(r.quantity)}`).join(' · ') || 'Sem refugo'}</p><p>${esc(x.note || 'Sem observação')}</p></div>`).join('') || '<div class="refugo-empty">Nenhum vasilhame concluído.</div>'}</div>`;
-      openModal(`Refugo · Mapa ${session.map_number}`, `${session.unit} · ${session.created_by_name}`, body, [{ label: 'Baixar CSV', class: 'primary', onClick: () => void refugoRun(() => downloadRefugoCsv(session, completed)) }, { label: 'Fechar', class: 'secondary', onClick: closeModal }]);
+      const completed = items.filter(item => item.status === 'COMPLETED');
+      const body = '<div class="refugo-history-detail">' + refugoStatsHtml(completed) + '<div class="detail-grid"><div class="detail-card"><small>Unidade</small><strong>' + esc(session.unit) + '</strong></div><div class="detail-card"><small>Aferido por</small><strong>' + esc(session.created_by_name) + '</strong></div><div class="detail-card"><small>Início</small><strong>' + esc(fmtDateTime(session.started_at)) + '</strong></div><div class="detail-card"><small>Fim</small><strong>' + (session.completed_at || session.cancelled_at ? esc(fmtDateTime(session.completed_at || session.cancelled_at)) : 'Em andamento') + '</strong></div></div><div class="refugo-item-list">' + (completed.length ? completed.map(refugoItemHtml).join('') : '<div class="refugo-empty">Nenhum vasilhame concluído.</div>') + '</div></div>';
+      openModal('Refugo · Mapa ' + session.map_number, session.unit + ' · ' + session.created_by_name, body, [{ label: 'Baixar CSV', class: 'primary', onClick: () => void refugoRun(() => downloadRefugoCsv(session, completed)) }, { label: 'Fechar', class: 'secondary', onClick: closeModal }]);
     }
     function refugoCsvText(value) { const text = String(value ?? ''); return /^[\s\t\r\n]*[=+@-]/.test(text) ? `'${text}` : text; }
     async function saveCsvDocument(name, matrix, title = 'Aferição de Refugo') {
@@ -260,9 +283,12 @@
     }
     function renderRefugoCatalog() {
       const box = $('refugoCatalogRows'); if (!box) return;
+      const q = norm($('refugoCatalogSearch')?.value || '');
+      const filtered = refugoCatalog.filter(row => ['TYPE', 'REASON'].includes(row.kind) && (!q || norm(row.name).includes(q)));
+      const count = $('refugoCatalogResultCount'); if (count) count.textContent = filtered.length + ' cadastro' + (filtered.length === 1 ? '' : 's') + ' no filtro';
       box.innerHTML = Object.entries(REFUGO_KIND_LABEL).map(([kind, label]) => {
-        const rows = refugoCatalogFor(kind, false);
-        return `<div><h3 class="refugo-catalog-group">${label}</h3>${rows.length ? rows.map(row => `<div class="refugo-catalog-card"><div><strong>${esc(row.name)}</strong><small>${kind === 'TYPE' ? (row.map_field ? `Base MAPAS: ${esc(REFUGO_MAP_FIELDS[row.map_field] || row.map_field)}` : 'Associe este tipo à base MAPAS para aferir') : 'Todas as unidades'}</small></div><div class="refugo-inline-actions"><span class="refugo-pill ${row.active ? '' : 'inactive'}">${row.active ? 'Ativo' : 'Inativo'}</span><button type="button" class="mini-btn" data-refugo-edit="${esc(row.id)}">Editar</button></div></div>`).join('') : '<div class="refugo-empty">Nenhum cadastro.</div>'}</div>`;
+        const rows = refugoCatalogFor(kind, false).filter(row => filtered.includes(row));
+        return '<section><h3 class="refugo-catalog-group">' + label + '<span>' + rows.length + '</span></h3>' + (rows.length ? rows.map(row => '<div class="refugo-catalog-card"><div><strong>' + esc(row.name) + '</strong><small>' + (kind === 'TYPE' ? (row.map_field ? 'Base MAPAS: ' + esc(REFUGO_MAP_FIELDS[row.map_field] || row.map_field) : 'Associe este tipo à base MAPAS para aferir') : 'Todas as unidades') + '</small></div><div class="refugo-inline-actions"><span class="refugo-pill ' + (row.active ? '' : 'inactive') + '">' + (row.active ? 'Ativo' : 'Inativo') + '</span><button type="button" class="mini-btn" data-refugo-edit="' + esc(row.id) + '">Editar</button></div></div>').join('') : '<div class="refugo-empty">' + (q ? 'Nenhum resultado nesta categoria.' : 'Nenhum cadastro nesta categoria.') + '</div>') + '</section>';
       }).join('');
     }
     function refugoClearCatalog() {
@@ -295,6 +321,8 @@
       $('refugoRefresh').addEventListener('click', () => void enter('refugo-afericao'));
       $('refugoHistoryRefresh').addEventListener('click', () => void enter('refugo-historico'));
       $('refugoHistorySearch').addEventListener('input', renderRefugoHistory);
+      $('refugoHistoryStatus')?.addEventListener('change', renderRefugoHistory);
+      $('refugoCatalogSearch')?.addEventListener('input', renderRefugoCatalog);
       $('refugoDailyCsv').addEventListener('click', () => void refugoRun(() => downloadRefugoDailyCsv($('refugoHistoryDate')?.value || '')));
       $('refugoHistoryRows').addEventListener('click', event => {
         const view = event.target.closest('[data-refugo-view]'), csv = event.target.closest('[data-refugo-csv]'), id = view?.dataset.refugoView || csv?.dataset.refugoCsv;
@@ -311,6 +339,7 @@
         const button = event.target.closest('[data-refugo-edit]'); if (!button) return;
         const row = refugoCatalog.find(x => x.id === button.dataset.refugoEdit); if (!row) return;
         $('refugoCatalogId').value = row.id; $('refugoCatalogKind').value = row.kind; $('refugoCatalogName').value = row.name; $('refugoCatalogActive').value = String(row.active); $('refugoMapField').value = row.map_field || '';
+        if ($('refugoCatalogTitle')) $('refugoCatalogTitle').textContent = row.kind === 'TYPE' ? 'Editar tipo de vasilhame' : 'Editar motivo de refugo';
         refugoToggleMapField(); $('refugoCatalogForm').scrollIntoView({ behavior: 'smooth', block: 'start' });
       });
     }

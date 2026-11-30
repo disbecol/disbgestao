@@ -41,6 +41,7 @@
   <link rel="stylesheet" href="src/shared/screen-delivery.css?v=1.8.1">
   <link rel="stylesheet" href="src/shared/screen-office.css?v=1.8.1">
 <link rel="stylesheet" href="src/forms/form-results.css?v=1.8.1-process-cards">
+<link rel="stylesheet" href="src/estoque/refugo-workspace.css?v=1.8.1-refugo-workspace">
 <link rel="stylesheet" href="src/estoque/warehouse-workspace.css?v=1.8.1-warehouse-workspace">
 </head>
 <body>
@@ -1752,27 +1753,37 @@
         </div>
       </section>
 
-      <section id="view-refugo-afericao" class="view" data-permission="REFUGO_AFERIR">
-        <div class="page-head"><div><div class="breadcrumb">Armazém / Refugo</div><h1>Aferição de Refugo</h1><p>Registre cada tipo de vasilhame do mapa com tempo individual e quantidades por motivo.</p></div><span class="page-chip">REFUGO</span></div>
-        <div id="refugoCurrent" class="refugo-workspace">
-          <div class="card">Carregando aferições...</div>
-        </div>
-        <div class="card"><div class="list-head"><div><strong>Mapas em andamento</strong><small>Retome um mapa já iniciado nesta unidade.</small></div><button id="refugoRefresh" type="button" class="btn secondary">Atualizar</button></div><div id="refugoOpenSessions" class="refugo-open-list"></div></div>
-      </section>
-
-      <section id="view-refugo-historico" class="view" data-permission="REFUGO_HISTORICO">
-        <div class="page-head"><div><div class="breadcrumb">Armazém / Refugo</div><h1>Histórico de aferições</h1><p>Consulte os mapas e baixe um CSV por mapa ou por dia.</p></div><span class="page-chip">HISTÓRICO</span></div>
-        <div class="card"><div class="list-head"><div><strong>Aferições da unidade</strong><small>Pesquise por mapa ou usuário responsável.</small></div><button id="refugoHistoryRefresh" type="button" class="btn secondary">Atualizar</button></div>
-          <div class="grid grid-2"><div class="field"><label for="refugoHistorySearch">Pesquisar</label><input id="refugoHistorySearch" placeholder="Mapa ou usuário"></div><div class="field"><label for="refugoHistoryDate">Data da aferição para o CSV</label><input id="refugoHistoryDate" type="date"></div></div>
-          <div class="actions right"><span class="muted-text">Inclui todos os mapas da unidade iniciados nessa data.</span><button id="refugoDailyCsv" type="button" class="btn secondary">Baixar CSV do dia</button></div>
-          <div class="table-wrap"><table><thead><tr><th>Mapa</th><th>Início</th><th>Aferido por</th><th>Situação</th><th>Ações</th></tr></thead><tbody id="refugoHistoryRows"></tbody></table></div>
+      <section id="view-refugo-afericao" class="view wh-module refugo-module" data-permission="REFUGO_AFERIR">
+        <div class="page-head"><div><div class="breadcrumb">Armazém / Refugo</div><h1>Aferição de Refugo</h1><p>Confira os vasilhames do mapa e registre o refugo por motivo.</p></div></div>
+        <nav class="wh-module-nav" aria-label="Refugo"><button type="button" data-wh-view="refugo-afericao" data-permission="REFUGO_AFERIR" aria-current="page">Aferição</button><button type="button" data-wh-view="refugo-historico" data-permission="REFUGO_HISTORICO">Histórico</button><button type="button" data-wh-view="refugo-cadastros" data-permission="REFUGO_CONFIG">Cadastros</button></nav>
+        <div class="refugo-intake-layout">
+          <div id="refugoCurrent" class="refugo-workspace"><div class="card">Carregando aferições...</div></div>
+          <details id="refugoOpenPanel" class="card refugo-open-panel" open>
+            <summary><span><strong>Mapas em andamento</strong><small>Retome uma aferição desta unidade.</small></span><span id="refugoOpenCount" class="counter">0</span></summary>
+            <div class="refugo-open-body"><div class="refugo-panel-actions"><button id="refugoRefresh" type="button" class="btn secondary">Atualizar mapas</button></div><div id="refugoOpenSessions" class="refugo-open-list"></div></div>
+          </details>
         </div>
       </section>
 
-      <section id="view-refugo-cadastros" class="view" data-permission="REFUGO_CONFIG">
-        <div class="page-head"><div><div class="breadcrumb">Armazém / Refugo</div><h1>Cadastros de Refugo</h1><p>Defina os tipos de vasilhame e os motivos de refugo.</p></div><span class="page-chip">CADASTROS</span></div>
-        <div class="card"><form id="refugoCatalogForm"><input id="refugoCatalogId" type="hidden"><div class="grid grid-3"><div class="field"><label>Categoria *</label><select id="refugoCatalogKind"><option value="TYPE">Tipo de vasilhame</option><option value="REASON">Motivo de refugo</option></select></div><div class="field"><label>Nome *</label><input id="refugoCatalogName" maxlength="100" required placeholder="Nome do cadastro"></div><div class="field"><label>Situação</label><select id="refugoCatalogActive"><option value="true">Ativo</option><option value="false">Inativo</option></select></div><div class="field" id="refugoMapFieldWrap"><label>Coluna correspondente na base MAPAS *</label><select id="refugoMapField"><option value="">Selecione</option><option value="g300">300ml · 23 unidades por grade</option><option value="g600_green">600ml Verde · 24 unidades por grade</option><option value="g600_brown">600ml Âmbar / Marrom · 24 unidades por grade</option><option value="g_litrao">1L / Litrão · 12 unidades por grade</option><option value="keg30">Barril 30L · 1 unidade</option><option value="keg50">Barril 50L · 1 unidade</option></select></div></div><div class="actions right"><button id="refugoCatalogClear" type="button" class="btn secondary">Novo</button><button type="submit" class="btn primary">Salvar cadastro</button></div></form></div>
-        <div class="card"><div class="list-head"><div><strong>Itens cadastrados</strong><small>Tipos e motivos são usados por todas as unidades.</small></div><button id="refugoCatalogRefresh" type="button" class="btn secondary">Atualizar</button></div><div id="refugoCatalogRows" class="refugo-catalog-list"></div></div>
+      <section id="view-refugo-historico" class="view wh-module refugo-module" data-permission="REFUGO_HISTORICO">
+        <div class="page-head"><div><div class="breadcrumb">Armazém / Refugo</div><h1>Histórico de aferições</h1><p>Encontre um mapa, consulte os resultados e exporte as aferições.</p></div><button id="refugoHistoryRefresh" type="button" class="btn secondary">Atualizar</button></div>
+        <nav class="wh-module-nav" aria-label="Refugo"><button type="button" data-wh-view="refugo-afericao" data-permission="REFUGO_AFERIR">Aferição</button><button type="button" data-wh-view="refugo-historico" data-permission="REFUGO_HISTORICO" aria-current="page">Histórico</button><button type="button" data-wh-view="refugo-cadastros" data-permission="REFUGO_CONFIG">Cadastros</button></nav>
+        <div class="refugo-history-layout">
+          <div class="card refugo-history-list"><div class="list-head"><div><strong>Aferições da unidade</strong><small id="refugoHistoryResultCount" aria-live="polite">Carregando mapas...</small></div></div>
+            <div class="refugo-filterbar"><div class="field"><label for="refugoHistorySearch">Buscar mapa ou responsável</label><input id="refugoHistorySearch" type="search" placeholder="Número do mapa ou nome"></div><div class="field"><label for="refugoHistoryStatus">Situação</label><select id="refugoHistoryStatus"><option value="">Todas</option><option value="OPEN">Em andamento</option><option value="COMPLETED">Finalizada</option><option value="CANCELLED">Cancelada</option></select></div></div>
+            <div class="table-wrap"><table><thead><tr><th>Mapa</th><th>Início</th><th>Aferido por</th><th>Situação</th><th>Ações</th></tr></thead><tbody id="refugoHistoryRows"></tbody></table></div>
+          </div>
+          <aside class="card refugo-export-card"><span class="refugo-kicker">Exportação</span><h2>CSV do dia</h2><p>Inclui os vasilhames concluídos dos mapas iniciados na data escolhida, em toda a unidade.</p><div class="field"><label for="refugoHistoryDate">Data de início dos mapas</label><input id="refugoHistoryDate" type="date"></div><button id="refugoDailyCsv" type="button" class="btn secondary">Baixar CSV do dia</button></aside>
+        </div>
+      </section>
+
+      <section id="view-refugo-cadastros" class="view wh-module refugo-module" data-permission="REFUGO_CONFIG">
+        <div class="page-head"><div><div class="breadcrumb">Armazém / Refugo</div><h1>Cadastros de Refugo</h1><p>Organize os tipos de vasilhame e os motivos usados nas aferições.</p></div><button id="refugoCatalogRefresh" type="button" class="btn secondary">Atualizar</button></div>
+        <nav class="wh-module-nav" aria-label="Refugo"><button type="button" data-wh-view="refugo-afericao" data-permission="REFUGO_AFERIR">Aferição</button><button type="button" data-wh-view="refugo-historico" data-permission="REFUGO_HISTORICO">Histórico</button><button type="button" data-wh-view="refugo-cadastros" data-permission="REFUGO_CONFIG" aria-current="page">Cadastros</button></nav>
+        <div class="refugo-catalog-layout">
+          <div class="card refugo-catalog-editor"><div class="list-head"><div><strong id="refugoCatalogTitle">Novo cadastro</strong><small>Tipos e motivos são compartilhados entre as unidades.</small></div></div><form id="refugoCatalogForm"><input id="refugoCatalogId" type="hidden"><div class="refugo-catalog-fields"><div class="field"><label for="refugoCatalogKind">Categoria *</label><select id="refugoCatalogKind"><option value="TYPE">Tipo de vasilhame</option><option value="REASON">Motivo de refugo</option></select></div><div class="field"><label for="refugoCatalogName">Nome *</label><input id="refugoCatalogName" maxlength="100" required placeholder="Nome do cadastro"></div><div class="field" id="refugoMapFieldWrap"><label for="refugoMapField">Vasilhame na base MAPAS *</label><select id="refugoMapField"><option value="">Selecione</option><option value="g300">300ml · 23 unidades por grade</option><option value="g600_green">600ml Verde · 24 unidades por grade</option><option value="g600_brown">600ml Âmbar / Marrom · 24 unidades por grade</option><option value="g_litrao">1L / Litrão · 12 unidades por grade</option><option value="keg30">Barril 30L · 1 unidade</option><option value="keg50">Barril 50L · 1 unidade</option></select></div><div class="field"><label for="refugoCatalogActive">Situação</label><select id="refugoCatalogActive"><option value="true">Ativo</option><option value="false">Inativo</option></select></div></div><div class="actions right"><button id="refugoCatalogClear" type="button" class="btn secondary">Limpar</button><button type="submit" class="btn primary">Salvar cadastro</button></div></form></div>
+          <div class="card refugo-catalog-results"><div class="list-head"><div><strong>Itens cadastrados</strong><small id="refugoCatalogResultCount" aria-live="polite">Carregando cadastros...</small></div></div><div class="field"><label for="refugoCatalogSearch">Buscar tipo ou motivo</label><input id="refugoCatalogSearch" type="search" placeholder="Nome do cadastro"></div><div id="refugoCatalogRows" class="refugo-catalog-list"></div></div>
+        </div>
       </section>
 
       <section id="view-usuarios" class="view admin-only" data-permission="ADMIN_USERS">
@@ -1857,7 +1868,7 @@
   <script src="src/puxada/app-analytics.js?v=1.8.1"></script>
 <script src="src/puxada/app-bridge.js?v=1.8.1"></script>
   <script src="src/shared/screen-design.js?v=1.8.1-queixas"></script>
-<script src="src/estoque/refugo.js?v=1.8.1-refugo-module"></script>
+<script src="src/estoque/refugo.js?v=1.8.1-refugo-workspace"></script>
 <script src="src/estoque/fefo-completed-edits.js?v=1.7.110-fefo-edits"></script>
 <script src="src/estoque/fefo-reports.js?v=1.8.1-fefo-reports"></script>
 <script src="src/puxada/pull-cycle-delete.js?v=1.7.110-pull-cycle-delete"></script>

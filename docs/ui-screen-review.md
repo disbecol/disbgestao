@@ -121,3 +121,15 @@ O acompanhamento de Formulários ganhou a visualização inicial **Ícones**, in
 Os cartões usam o mesmo conjunto autorizado de aplicações filtradas e a mesma função de resumo da lista. Ausência de pontuação aparece como traço, distinta de conformidade zero. As consultas, permissões, regras de pontuação e exportações permanecem nos controladores existentes. Ícones e estilos são locais, incluídos no precache e na distribuição Android.
 
 A prévia conferiu 28 formulários fictícios nas quatro áreas, em 1600 e 390 px, nos temas claro e escuro escolhidos pelo controle real do aplicativo. Foram verificados ícones, largura da página, alternância de visualização, preservação do filtro de área e abertura do formulário correto. Os testes automatizados verificam agrupamento sem perda de registros, resultados zero e sem pontuação, filtros e Excel restrito ao formulário escolhido. Nenhuma conexão ou gravação em produção foi usada na prévia.
+
+## Continuação — Refugo, 30/11/2026
+
+As três páginas de Refugo receberam navegação interna e uma organização própria, seguindo as superfícies, cores e fontes compartilhadas do Armazém.
+
+- Aferição: início pelo mapa, dados do responsável e lista de mapas abertos; ao retomar, a lista fica recolhida. O mapa mostra etapas concluídas e unidades aferidas, refugadas e aproveitadas. O formulário do vasilhame fica ao lado dos resultados salvos em telas largas. Motivos e observação dos itens salvos são expansíveis; a conclusão do mapa tem uma área separada e explica os bloqueios enquanto há um vasilhame em andamento.
+- Histórico: busca por mapa/responsável, filtro por situação, quantidade de resultados e detalhes com totais. O CSV diário fica numa área própria, com o escopo explicado: itens concluídos dos mapas iniciados naquela data, em toda a unidade, independentemente dos filtros da lista.
+- Cadastros: editor ao lado das listas de tipos e motivos; busca que mantém os campos em edição; título diferencia cadastro novo de edição. O vínculo com a base MAPAS, situação e salvamento continuam usando os contratos existentes.
+
+Os IDs existentes, permissões, consultas e RPCs foram preservados. Saldo do mapa e limites de refugo continuam validados antes da gravação. Testes do fluxo completo cobrem iniciar mapa, iniciar e concluir vasilhame, finalizar mapa, filtros, preservação da edição e CSV. A prévia real, com dados fictícios e produção bloqueada, cobriu as três páginas e a aferição em andamento nas larguras 1600/390 px e nos temas claro/escuro, sem erros de JavaScript ou rolagem lateral da página. A folha de estilos é local e participa do precache e da cópia Android.
+
+A rodada final passou 26 testes e a compilação TypeScript/Vite. A conferência dos textos do editor encontrou contraste mínimo de 5,11:1; os campos por motivo usam 48 px de altura e fonte de 16 px no celular. O APK 1.8.1, código 302, foi gerado e comparado com os 903 arquivos da cópia web. Não houve ensaio em aparelho físico.
