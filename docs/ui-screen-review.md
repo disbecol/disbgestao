@@ -113,3 +113,11 @@ Nova organização de dez telas: cinco do NRI, três do FEFO e duas do Ativo de 
 A prévia usa renderizadores reais com dados fictícios e conexão/gravações em produção bloqueadas. A conferência abrange os dez destinos em duas larguras (1600 e 390 px) e dois temas escolhidos pelo controle real do aplicativo, além de início de contagem, busca, seleção, detalhes e relatórios. A revisão preservou todos os IDs existentes e verificou ausência de IDs duplicados. Os conflitos da antiga grade móvel do Ativo de Giro foram tratados no estilo específico dos cartões.
 
 A regressão geral executou 743 cenários. Os pontos encontrados de ordem/precache de estilos e fixtures antigas de Rating e jornada de teste foram corrigidos; as suítes afetadas passaram na reexecução. Os testes específicos também verificam que filtrar ativos mantém as quantidades e que a localização selecionada permanece coerente com o estado acessível. A cópia web inclui a folha de estilos nova para o uso offline e o APK.
+
+## Continuação — DTOs por ícones, 30/11/2026
+
+O acompanhamento de Formulários ganhou a visualização inicial **Ícones**, inspirada no painel de DTOs enviado pelo usuário. Os cartões são agrupados por Armazém, Entrega, Frota e Segurança; áreas adicionais continuam disponíveis. Cada processo recebe um ícone vetorial local, contagens de aplicações, conformidade, acesso às aplicações e exportação Excel. A opção **Lista** mantém a tabela anterior e persiste ao aplicar filtros durante a sessão do módulo.
+
+Os cartões usam o mesmo conjunto autorizado de aplicações filtradas e a mesma função de resumo da lista. Ausência de pontuação aparece como traço, distinta de conformidade zero. As consultas, permissões, regras de pontuação e exportações permanecem nos controladores existentes. Ícones e estilos são locais, incluídos no precache e na distribuição Android.
+
+A prévia conferiu 28 formulários fictícios nas quatro áreas, em 1600 e 390 px, nos temas claro e escuro escolhidos pelo controle real do aplicativo. Foram verificados ícones, largura da página, alternância de visualização, preservação do filtro de área e abertura do formulário correto. Os testes automatizados verificam agrupamento sem perda de registros, resultados zero e sem pontuação, filtros e Excel restrito ao formulário escolhido. Nenhuma conexão ou gravação em produção foi usada na prévia.

@@ -1,3 +1,4 @@
+import {FormReportSummary,type SummaryLayout} from './report-summary';
 import { Fragment } from "react";
 import type { ReactNode } from "react";
 import type { PDFPage } from "pdf-lib";
@@ -154,6 +155,7 @@ function create(adapter: ReactFormsAdapter): FormsModule {
     answers: Answers = {},
     sectionIndex = 0,
     reportTab: ReportTab = "summary",
+    summaryLayout: SummaryLayout = "cards",
     reportPage = 0,
     reportFilter: ReportFilter = {},
     busy = false,
@@ -2844,76 +2846,11 @@ function create(adapter: ReactFormsAdapter): FormsModule {
     return [...map.values()].sort((a, b) => b.rows.length - a.rows.length);
   }
   function summaryHtml(rows: FormReadRow[]) {
-    const groups = groupForms(rows);
-    return (
-      <div className={"card"}>
-        <div className={"fm-card-title"}>
-          <div>
-            <h2>{"Resultados por formulário"}</h2>
-            <p>
-              {groups.length}
-              {" formulários no filtro"}
-            </p>
-          </div>
-        </div>
-        {groups.length ? (
-          <div className={"fm-table-wrap"}>
-            <table className={"fm-table"}>
-              <thead>
-                <tr>
-                  <th>{"Formulário"}</th>
-                  <th>{"Área"}</th>
-                  <th>{"Finalizados"}</th>
-                  <th>{"Em andamento"}</th>
-                  <th>{"Conformidade"}</th>
-                  <th>{"Exportar"}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {groups.map((g, rowIndex) => {
-                  const s = F.summarize(g.rows);
-                  return (
-                    <tr key={rowKey(g, rowIndex)}>
-                      <td>
-                        <button
-                          className={"fm-text-button"}
-                          type={"button"}
-                          data-fm-action={"report-form"}
-                          data-id={g.id}
-                        >
-                          {g.name}
-                        </button>
-                      </td>
-                      <td>{g.area}</td>
-                      <td>{s.completed}</td>
-                      <td>{s.drafts}</td>
-                      <td>
-                        {badge(pct(s.percent), tone(s.percent))}
-                        <div className={"fm-progress " + tone(s.percent)}>
-                          <i
-                            style={styleProps(
-                              "width:" + (s.percent ?? 0) + "%",
-                            )}
-                          ></i>
-                        </div>
-                      </td>
-                      <td>
-                        {btn("export-form", "Excel", { "data-id": g.id })}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        ) : (
-          empty(
-            "Nenhuma aplicação neste período",
-            "Altere os filtros ou preencha um formulário publicado.",
-          )
-        )}
-      </div>
-    );
+    const items=groupForms(rows).map(group=>{const summary=F.summarize(group.rows);return {id:group.id,name:group.name,area:group.area,summary,percentLabel:pct(summary.percent),tone:tone(summary.percent)};});
+    return <FormReportSummary items={items} layout={summaryLayout} onLayoutChange={layout=>{summaryLayout=layout;renderReport();}}
+      empty={empty("Nenhuma aplicação neste período","Altere os filtros ou preencha um formulário publicado.")}
+      table={<div className="fm-table-wrap"><table className="fm-table"><thead><tr><th>Formulário</th><th>Área</th><th>Finalizados</th><th>Em andamento</th><th>Conformidade</th><th>Exportar</th></tr></thead><tbody>{items.map(item=><tr key={item.id}><td><button className="fm-text-button" type="button" data-fm-action="report-form" data-id={item.id}>{item.name}</button></td><td>{item.area}</td><td>{item.summary.completed}</td><td>{item.summary.drafts}</td><td>{badge(item.percentLabel,item.tone)}<div className={"fm-progress "+item.tone}><i style={{width:(item.summary.percent??0)+'%'}}/></div></td><td>{btn("export-form","Excel",{"data-id":item.id})}</td></tr>)}</tbody></table></div>}
+    />;
   }
   function pager(total: number, size = 25) {
     return (

@@ -1,0 +1,44 @@
+@media screen {
+ #appShell .fm-process-results{--process-good:#087443;--process-good-soft:#e9f6ef;--process-warn:#8e5b08;--process-warn-soft:#fff5df;--process-bad:#ad303b;--process-bad-soft:#fbecef;--process-neutral:var(--screen-muted)}
+ :root[data-theme=dark] #appShell .fm-process-results{--process-good:#91dfb8;--process-good-soft:#1c392f;--process-warn:#f3d18a;--process-warn-soft:#3b3323;--process-bad:#ffb5c0;--process-bad-soft:#402832}
+ #appShell .fm-process-toolbar{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:22px}
+ #appShell .fm-process-toolbar>div:first-child{flex:1;min-width:180px}
+ #appShell .fm-process-toolbar h2{font-size:16px;margin:0 0 5px}
+ #appShell .fm-process-toolbar p{font-size:12px;color:var(--screen-muted);margin:0}
+ #appShell .fm-process-view{display:flex;align-items:center;gap:4px;background:var(--screen-soft);border:1px solid var(--screen-border);padding:4px;border-radius:9px}
+ #appShell .fm-process-view button{display:flex;align-items:center;justify-content:center;gap:7px;min-height:34px;padding:7px 12px;border:1px solid transparent;border-radius:6px;background:transparent;color:var(--screen-muted);font:500 11px/1.5 Inter,system-ui,sans-serif;cursor:pointer}
+ #appShell .fm-process-view button[aria-pressed=true]{background:var(--screen-surface);border-color:var(--screen-border);color:var(--screen-accent);font-weight:600}
+ #appShell .fm-process-view svg{height:15px;width:15px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linejoin:round;stroke-linecap:round;pointer-events:none}
+ #appShell .fm-process-areas{display:grid;gap:27px}
+ #appShell .fm-process-area{min-width:0}
+ #appShell .fm-process-area-head{display:flex;justify-content:space-between;align-items:center;gap:12px;border-bottom:1px solid var(--screen-border);padding:0 0 12px;margin-bottom:14px}
+ #appShell .fm-process-area-head>div{display:flex;align-items:center;gap:10px}
+ #appShell .fm-process-area-head h3{font-size:14px;line-height:1.5;font-weight:650;margin:0}
+ #appShell .fm-process-area-head>small{font-size:11px;color:var(--screen-muted)}
+ #appShell .fm-process-area-icon{display:grid;place-items:center;width:30px;height:30px;border-radius:8px;background:var(--screen-selected);color:var(--screen-accent)}
+ #appShell .fm-process-area-icon svg{height:19px;width:19px;pointer-events:none}
+ #appShell .fm-process-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,170px),1fr));gap:14px;align-items:stretch}
+ #appShell .fm-process-card{--tile-signal:var(--process-neutral);--tile-soft:var(--screen-soft);min-width:0;display:flex;flex-direction:column;border:1px solid var(--screen-border);border-radius:11px;background:var(--screen-surface);overflow:hidden;transition:border-color .15s,box-shadow .15s}
+ #appShell .fm-process-card.good{--tile-signal:var(--process-good);--tile-soft:var(--process-good-soft)}
+ #appShell .fm-process-card.warn{--tile-signal:var(--process-warn);--tile-soft:var(--process-warn-soft)}
+ #appShell .fm-process-card.bad{--tile-signal:var(--process-bad);--tile-soft:var(--process-bad-soft)}
+ #appShell .fm-process-card:hover,#appShell .fm-process-card:focus-within{border-color:var(--screen-ring);box-shadow:0 3px 14px #10182a0a}
+ #appShell .fm-process-open{display:flex;flex:1;flex-direction:column;align-items:center;width:100%;padding:18px 13px 14px;border:0;background:transparent;color:var(--screen-text);font:inherit;text-align:center;cursor:pointer;min-width:0}
+ #appShell .fm-process-open:focus-visible{outline:2px solid var(--screen-ring);outline-offset:-3px;border-radius:9px}
+ #appShell .fm-process-icon{display:grid;place-items:center;height:68px;width:68px;border-radius:15px;background:var(--screen-soft);color:var(--screen-muted);margin-bottom:13px}
+ #appShell .fm-process-icon svg{height:39px;width:39px;pointer-events:none}
+ #appShell .fm-process-name{display:flex;align-items:center;justify-content:center;min-height:40px;width:100%;font-size:12px;font-weight:600;line-height:1.55;overflow-wrap:anywhere;color:var(--screen-text);margin-bottom:12px}
+ #appShell .fm-process-counts{display:grid;gap:3px;font-size:10px;line-height:1.5;color:var(--screen-muted);margin:auto 0 15px}
+ #appShell .fm-process-score{font-size:23px;font-weight:650;line-height:1.2;color:var(--tile-signal);font-variant-numeric:tabular-nums;letter-spacing:-.5px}
+ #appShell .fm-process-score-label{font-size:10px;line-height:1.5;color:var(--screen-muted);margin:5px 0 10px}
+ #appShell .fm-process-meter{display:block;width:100%;height:5px;border-radius:99px;background:var(--tile-soft);overflow:hidden}
+ #appShell .fm-process-meter>i{display:block;height:100%;border-radius:inherit;background:var(--tile-signal)}
+ #appShell .fm-process-cta{display:flex;align-items:center;justify-content:center;gap:6px;color:var(--screen-accent);font-size:10px;font-weight:550;line-height:1.5;margin-top:13px}
+ #appShell .fm-process-card-actions{padding:0 12px 12px}
+ #appShell .fm-process-card-actions button{width:100%;min-height:34px;border:1px solid var(--screen-border);border-radius:7px;background:var(--screen-soft);color:var(--screen-text);font:500 10px/1.5 Inter,system-ui,sans-serif;cursor:pointer}
+ #appShell .fm-process-card-actions button:hover{background:var(--screen-selected);color:var(--screen-accent)}
+ #appShell .fm-process-view button:focus-visible,#appShell .fm-process-card-actions button:focus-visible{outline:2px solid var(--screen-ring);outline-offset:2px}
+ @media(max-width:600px){#appShell .fm-process-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}#appShell .fm-process-open{padding:15px 10px 12px}#appShell .fm-process-icon{height:56px;width:56px;border-radius:12px}#appShell .fm-process-icon svg{height:32px;width:32px}#appShell .fm-process-name{font-size:11px;min-height:48px}#appShell .fm-process-score{font-size:21px}#appShell .fm-process-card-actions button{min-height:42px;font-size:10px}#appShell .fm-process-view button{min-height:40px}#appShell .fm-process-areas{gap:24px}}
+ @media(prefers-reduced-motion:reduce){#appShell .fm-process-card{transition:none}}
+}
+@media print{.fm-process-view,.fm-process-card-actions,.fm-process-cta{display:none!important}.fm-process-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}.fm-process-card{break-inside:avoid;border:1px solid #ccd3dc;padding:12px}.fm-process-icon svg{width:30px;height:30px}}
