@@ -205,7 +205,7 @@ const viewMeta = {
   'avaria-minhas':['Minhas avarias','Acompanhe o status de cada produto que você registrou'],
   'conf-cadastro':['Conferência de vasilhames','Registro físico de retorno'],
   'conf-minhas':['Minhas conferências','Histórico do usuário atual'],
-  'avaria-admin':['Todas as avarias','Análise e aprovação'],
+  'avaria-admin':['Todas as avarias','Análise, lançamento e entrega'],
   'sales-avaria-cadastro':['Avarias de Vendas','Nova solicitação com foto por produto'],
   'sales-avaria-minhas':['Minhas avarias de vendas','Acompanhe suas solicitações'],
   'sales-avaria-gestao':['Gestão de avarias de vendas','Aprovação, reprovação e auditoria'],
@@ -2118,7 +2118,13 @@ function itemEvidencePhotos(i){
   if(photos.length)return photos;
   return i.photo_path?[{photo_order:1,photo_path:i.photo_path,latitude:i.latitude,longitude:i.longitude,gps_accuracy:i.gps_accuracy,gps_captured_at:i.gps_captured_at}]:[];
 }
-function filteredAdminAvarias(){const raw=$('avAdminBusca').value,q=norm(raw),s=$('avAdminStatus').value;if(window.DisbReceiptValidation?.isCodeSearch(raw))return damageReceiptSearch?.unit===activeUnit&&damageReceiptSearch.code===window.DisbReceiptValidation.normalizeCode(raw)?adminAvarias.filter(r=>r.id===damageReceiptSearch.request_id&&(!s||r.status===s)):[];return adminAvarias.filter(r=>(!s||r.status===s)&&(!q||norm([r.customer_code,r.customer_name,r.city,r.delivery_name,r.map_number,...(r.damage_items||[]).flatMap(i=>[i.product_text,i.lot,i.reason])].join(' ')).includes(q)));}
+function filteredAdminAvarias(includeStage=true){
+  const raw=$('avAdminBusca').value,q=norm(raw),s=$('avAdminStatus').value;
+  const rows=window.DisbReceiptValidation?.isCodeSearch(raw)
+    ?damageReceiptSearch?.unit===activeUnit&&damageReceiptSearch.code===window.DisbReceiptValidation.normalizeCode(raw)?adminAvarias.filter(r=>r.id===damageReceiptSearch.request_id&&(!s||r.status===s)):[]
+    :adminAvarias.filter(r=>(!s||r.status===s)&&(!q||norm([r.customer_code,r.customer_name,r.city,r.delivery_name,r.map_number,...(r.damage_items||[]).flatMap(i=>[i.product_text,i.lot,i.reason])].join(' ')).includes(q)));
+  return includeStage&&window.DISB_DAMAGE_WORKSPACE?.filterRows?window.DISB_DAMAGE_WORKSPACE.filterRows(rows,activeUnit):rows;
+}
 function renderAdminAvarias(){
   const arr=filteredAdminAvarias();
   $('tbodyAvariasAdmin').innerHTML=arr.length?arr.map(r=>{const items=r.damage_items||[],matches=items.filter(i=>lotNriMap.has(deliveryDamageLotKey(i))).length,photos=items.reduce((n,i)=>n+itemEvidencePhotos(i).length,0);return `<tr><td>${fmtDate(r.occurrence_date)}<strong>PDV ${esc(r.customer_code)} • ${esc(r.customer_name)}</strong><small>${esc(r.city)} • Mapa ${esc(r.map_number)}</small></td><td>${esc(r.delivery_name)}</td><td><strong>${items.length} produto(s)</strong><small>${photos} foto(s)</small></td><td>${matches===items.length&&items.length?'<span class="status ok">Todos compatíveis</span>':matches?'<span class="status partial">Parcial</span>':'<span class="status bad">Não encontrados</span>'}</td><td>${statusBadge(r.status)}</td><td><button class="mini-btn" data-id="${r.id}">Visualizar</button></td></tr>`;}).join(''):'<tr><td colspan="6">Nenhuma avaria.</td></tr>';
@@ -5194,7 +5200,7 @@ function showDamageDecisionPanel({status,count,label,onConfirm,onError}){
   panel.setAttribute('role','region');
   panel.setAttribute('aria-label',`${verb} ${count} produto${count===1?'':'s'}`);
   panel.innerHTML=`<div class="damage-decision-head"><div><small>${esc(label)}</small><strong>${verb} ${count} produto${count===1?'':'s'}</strong></div><button type="button" class="damage-decision-close" data-decision-cancel aria-label="Fechar justificativa">×</button></div><label for="damageDecisionNote">Justificativa ${mandatory?'*':'(opcional)'}</label><textarea id="damageDecisionNote" rows="3" maxlength="500" placeholder="${cancel?'Informe por que a avaria será cancelada.':reject?'Informe o motivo da reprovação.':'Se desejar, informe o motivo da aprovação.'}"></textarea><small class="damage-decision-help">${cancel?'O cancelamento fica registrado no histórico. Se o produto já foi lançado em outro sistema, corrija-o também lá.':'A decisão e a justificativa ficam registradas na auditoria.'}</small><div class="damage-decision-actions"><button type="button" class="btn secondary" data-decision-cancel>Voltar</button><button type="button" class="btn ${mandatory?'danger':'success'}" data-decision-confirm>Confirmar ${cancel?'cancelamento':reject?'reprovação':'aprovação'}</button></div>`;
-  const target=body.querySelector('.damage-v2-information:not([hidden])')||body;
+  const target=body.querySelector('.damage-v2-panel:not([hidden])')||body;
   const anchor=target.querySelector('.damage-selection-bar');
   if(anchor)anchor.after(panel);else target.prepend(panel);
   panel.querySelectorAll('[data-decision-cancel]').forEach(button=>button.addEventListener('click',()=>{panel.remove();trigger?.focus?.();}));
@@ -6165,6 +6171,7 @@ async function loadAdminAvarias(silent=false){
   }catch(e){if(!silent)toast(humanDeliveryDamageError(e),'error');}
 }
 function renderAdminAvarias(){
+  if(window.DISB_DAMAGE_WORKSPACE?.renderList){window.DISB_DAMAGE_WORKSPACE.renderList(filteredAdminAvarias(false),{unit:activeUnit,onChange:renderAdminAvarias,formatDate:fmtDate});return;}
   const arr=filteredAdminAvarias();
   $('tbodyAvariasAdmin').innerHTML=arr.length?arr.map(r=>{const items=r.damage_items||[],matches=items.filter(i=>lotNriMap.has(deliveryDamageLotKey(i))).length,photos=items.reduce((n,i)=>n+itemEvidencePhotos(i).length,0);return `<tr><td>${fmtDate(r.occurrence_date)}<strong>PDV ${esc(r.customer_code)} • ${esc(r.customer_name)}</strong><small>${esc(r.city)} • Mapa ${esc(r.map_number)}</small></td><td>${esc(r.delivery_name)}</td><td><strong>${items.length} produto(s)</strong><small>${photos} foto(s)</small></td><td>${matches===items.length&&items.length?'<span class="status approved">Todos compatíveis</span>':matches?'<span class="status partial">Parcial</span>':'<span class="status rejected">Não encontrados</span>'}</td><td>${statusBadge(r.status)}</td><td><button class="mini-btn" data-id="${r.id}">Visualizar</button></td></tr>`;}).join(''):'<tr><td colspan="6">Nenhuma avaria.</td></tr>';
 }

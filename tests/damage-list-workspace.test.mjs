@@ -1,0 +1,28 @@
+import test from 'node:test';import assert from 'node:assert/strict';import fs from 'node:fs';import vm from 'node:vm';import {parseHTML} from 'linkedom';
+const read=path=>fs.readFileSync(new URL('../'+path,import.meta.url),'utf8');
+function harness(){
+ const {document}=parseHTML(read('index.html')),downloads=[];Object.defineProperty(document,'readyState',{value:'loading'});document.addEventListener=()=>{};
+ const context=vm.createContext({document,window:{addEventListener(){}},navigator:{onLine:true},console:{log(){},warn(){},error(){},info(){}},setTimeout,clearTimeout,setInterval(){},clearInterval(){},URL});
+ vm.runInContext(read('src/avarias/damage-workspace.js'),context);
+ vm.runInContext(read('app.js').replace(/\}\)\(\);\s*$/,`window.listTest={setup(rows,unit){adminAvarias=rows;activeUnit=unit;},render:renderAdminAvarias,filter:filteredAdminAvarias,export:exportDeliveryDamageCsv};downloadCsv=(name,rows)=>downloads.push({name,rows});})();`),vm.createContext(Object.assign(context,{downloads})));
+ const rows=[{id:'mixed',status:'PARCIAL',customer_code:'40',customer_name:'Mercado de exemplo',city:'Caicó',delivery_name:'João',occurrence_date:'2026-12-01',map_number:'100',damage_items:[{status:'PENDENTE',product_text:'988 - BRAHMA',lot:'ABC'},{status:'LANCADO',product_text:'982 - SKOL',lot:'DEF'}]},
+ {id:'approved',status:'APROVADO',customer_code:'41',customer_name:'Outro cliente',city:'Caicó',delivery_name:'Maria',damage_items:[{status:'APROVADO',product_text:'988 - BRAHMA',lot:'ABC'}]},
+ {id:'done',status:'ENTREGUE',customer_code:'42',customer_name:'Cliente atendido',city:'Caicó',delivery_name:'João',damage_items:[{status:'ENTREGUE'}]}];
+ document.getElementById('avAdminBusca').value='';Object.defineProperty(document.getElementById('avAdminStatus'),'value',{value:'',writable:true});
+ const api=context.window.listTest;api.setup(rows,'Matriz Caicó');api.render();
+ return {document,api,rows,downloads,stage:key=>document.querySelector(`[data-damage-list-stage="${key}"]`),shown:()=>[...document.querySelectorAll('#tbodyAvariasAdmin [data-id]')].map(b=>b.dataset.id)};
+}
+test('as etapas contam produtos e mantêm uma ocorrência parcial nas etapas que precisam de ação',()=>{
+ const c=harness();assert.equal(c.stage('review').querySelector('strong').textContent,'1');assert.equal(c.stage('deliver').querySelector('strong').textContent,'1');assert.equal(c.shown().length,3);
+ c.stage('review').click();assert.deepEqual(c.shown(),['mixed']);c.stage('deliver').click();assert.deepEqual(c.shown(),['mixed']);assert.equal(c.stage('deliver').getAttribute('aria-pressed'),'true');
+ c.stage('all').click();assert.equal(c.shown().length,3);
+});
+test('a busca e a exportação seguem a etapa escolhida e a unidade nova reinicia o filtro',()=>{
+ const c=harness();c.stage('launch').click();c.api.export();assert.equal(c.downloads[0].rows.length,2);assert.equal(c.downloads[0].rows[1][c.downloads[0].rows[0].indexOf('Codigo PDV')],'41');
+ c.document.getElementById('avAdminBusca').value='João';c.api.render();assert.equal(c.shown().length,0);assert.match(c.document.getElementById('tbodyAvariasAdmin').textContent,/Nenhuma avaria/);
+ c.api.setup(c.rows,'Filial Pau dos Ferros');c.api.render();assert.deepEqual(c.shown(),['mixed','done']);assert.equal(c.stage('all').getAttribute('aria-pressed'),'true');
+});
+test('a situação geral continua independente da etapa e nomes são tratados como texto',()=>{
+ const c=harness();c.rows[0].customer_name='<img src=x onerror=alert(1)>';c.api.render();assert.equal(c.document.querySelector('#tbodyAvariasAdmin img'),null);assert.match(c.document.getElementById('tbodyAvariasAdmin').textContent,/<img/);
+ c.document.getElementById('avAdminStatus').value='PARCIAL';c.api.render();assert.deepEqual(c.shown(),['mixed']);c.stage('launch').click();assert.equal(c.shown().length,0);
+});

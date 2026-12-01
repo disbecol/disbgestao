@@ -26,26 +26,37 @@ async function workspace(statuses=['LANCADO'],permissions=['DELIVERY_DAMAGE_REVI
 }
 test('delivery opens with product, status and working primary action visible, without stage tabs or eye',async()=>{
  const c=await workspace();
- assert.equal(c.body.querySelectorAll('[role=tab]').length,2);
+ assert.equal(c.body.querySelectorAll('[role=tab]').length,4);
  assert.equal(c.body.querySelector('[data-damage-details-toggle]'),null);
  assert.equal(c.body.querySelector('.damage-counts'),null);
  assert.equal(c.body.querySelector('.damage-stage-nav'),null);
  assert.equal(c.body.querySelector('.damage-product-details').hidden,false);
  assert.equal(c.body.querySelector('.damage-product-head .status').textContent,'Aguardando entrega');
- const button=c.body.querySelector('.damage-v2-products [data-delivery-delivered]');
+ const button=c.body.querySelector('.damage-v2-product-footer [data-delivery-delivered]');
  assert.equal(button.textContent,'Confirmar entrega');button.click();assert.deepEqual(JSON.parse(JSON.stringify(c.hooks)),[['deliver','item-0']]);
  assert.equal(c.actions.hidden,true);
 });
-test('data tab contains signature, map, audit, receipts and cancellation with visible confirmation',async()=>{
+test('documents, evidence and audit have separate panels while cancellation stays with the product',async()=>{
  const c=await workspace();c.body.querySelector('[data-damage-view=information]').click();
  const info=c.body.querySelector('.damage-v2-information');
  assert.equal(info.hidden,false);assert.equal(c.body.querySelector('.damage-v2-products').hidden,true);
- assert.ok(info.querySelector('.damage-geo-details'));assert.ok(info.querySelector('img[alt="Assinatura do cliente registrada na avaria"]'));
- assert.ok(info.querySelector('.damage-v2-history .sales-decision'));
+ assert.equal(info.querySelector('.damage-geo-details'),null);assert.ok(info.querySelector('img[alt="Assinatura do cliente registrada na avaria"]'));
+ assert.ok(c.body.querySelector('.damage-v2-history .sales-decision'));
  info.querySelector('.damage-receipts-action').click();assert.deepEqual(JSON.parse(JSON.stringify(c.hooks)),[['receipts']]);
- info.querySelector('[data-delivery-cancel]').click();
- assert.ok(info.querySelector('.damage-decision-panel textarea'));assert.equal(info.closest('[hidden]'),null);
+ c.body.querySelector('[data-damage-view=products]').click();
+ const products=c.body.querySelector('.damage-v2-products');products.querySelector('[data-delivery-cancel]').click();
+ assert.ok(products.querySelector('.damage-decision-panel textarea'));assert.equal(products.closest('[hidden]'),null);
  c.window.damageTest.close();assert.equal(c.body.classList.contains('damage-detail-v2'),false);
+});
+
+test('the photo shortcut opens the correct product evidence and leaves primary actions in products',async()=>{
+ const c=await workspace(['PENDENTE','LANCADO']);
+ c.body.querySelector('.damage-v2-evidence-link').click();
+ const evidence=c.body.querySelector('.damage-v2-evidence');
+ assert.equal(evidence.hidden,false);assert.ok(evidence.querySelector('.damage-v2-evidence-group').open);
+ assert.ok(evidence.querySelector('[data-damage-photo]'));assert.ok(evidence.querySelector('.damage-geo-details'));
+ assert.equal(evidence.querySelector('.damage-card-action'),null);
+ assert.equal(c.body.querySelector('.damage-v2-products').hidden,true);
 });
 test('read-only users see supporting information without mutation buttons',async()=>{
  const c=await workspace(['PENDENTE','ENTREGUE'],[]);

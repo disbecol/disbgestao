@@ -33,7 +33,7 @@
   <link rel="stylesheet" href="src/shared/appearance.css?v=1.8.1">
   <link rel="stylesheet" href="src/fdr/fdr.css?v=1.8.1">
   <link rel="stylesheet" href="src/shared/design-system.css?v=1.8.1">
-  <link rel="stylesheet" href="src/avarias/damage-workspace.css?v=1.8.1">
+  <link rel="stylesheet" href="src/avarias/damage-workspace.css?v=1.8.1-damage-workspace-v3">
 <link rel="stylesheet" href="src/puxada/app-bridge.css?v=1.8.1">
   <link rel="preload" href="assets/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="src/shared/screen-design.css?v=1.8.1">
@@ -1240,9 +1240,15 @@
       </section>
 
       <!-- ADMIN AVARIAS -->
-      <section id="view-avaria-admin" class="view admin-only" data-permission-any="DELIVERY_DAMAGE_VIEW_ALL,DELIVERY_DAMAGE_REVIEW,DELIVERY_DAMAGE_POST">
-        <div class="page-head"><div><div class="breadcrumb">Admin / Avarias</div><h1>Todas as avarias</h1><p>Fluxo da avaria de entrega: Pendente → Aprovado/Reprovado → Lançado no Sistema → Entregue.</p></div><span class="page-chip admin">ADMIN</span></div>
-        <div class="card"><div class="filters grid grid-3"><div class="field"><label>Buscar</label><input id="avAdminBusca" placeholder="Código DGB, PDV, cliente, lote, produto, mapa..."></div><div class="field"><label>Status</label><select id="avAdminStatus"><option value="">Todos</option><option value="PENDENTE">Pendente</option><option value="PARCIAL">Parcial</option><option value="APROVADO">Aprovado</option><option value="LANCADO">Lançado no Sistema</option><option value="ENTREGUE">Entregue</option><option value="REPROVADO">Reprovado</option><option value="CANCELADO">Cancelado</option></select></div><div class="actions end"><button id="btnVerifyDamageReceipt" type="button" class="btn secondary">Validar comprovante</button><button id="btnAvariasCsv" type="button" class="btn secondary">Baixar CSV</button><button id="btnAtualizarAvarias" class="btn secondary">Atualizar</button></div></div><p id="avReceiptSearchHint" class="filter-help" role="status"></p><div class="table-wrap"><table><thead><tr><th>Data / PDV / Mapa</th><th>Motorista</th><th>Produtos</th><th>Lotes</th><th>Status</th><th>Ações</th></tr></thead><tbody id="tbodyAvariasAdmin"></tbody></table></div></div>
+      <section id="view-avaria-admin" class="view admin-only damage-admin-workspace" data-permission-any="DELIVERY_DAMAGE_VIEW_ALL,DELIVERY_DAMAGE_REVIEW,DELIVERY_DAMAGE_POST">
+        <div class="page-head"><div><div class="breadcrumb">Entrega / Avarias</div><h1>Todas as avarias</h1><p>Acompanhe cada ocorrência, da análise à entrega ao cliente.</p></div><div class="damage-page-actions"><button id="btnVerifyDamageReceipt" type="button" class="btn secondary">Validar comprovante</button><button id="btnAvariasCsv" type="button" class="btn secondary">Baixar CSV</button><button id="btnAtualizarAvarias" type="button" class="btn primary">Atualizar</button></div></div>
+        <div class="damage-workload-grid" role="group" aria-label="Filtrar pela etapa dos produtos"><button type="button" class="damage-workload is-review" data-damage-list-stage="review" aria-pressed="false"><span class="damage-workload-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><path d="M12 8v5l3 2"/></svg></span><span class="damage-workload-label">Para analisar</span><strong>—</strong><small>produtos</small></button><button type="button" class="damage-workload is-launch" data-damage-list-stage="launch" aria-pressed="false"><span class="damage-workload-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3h7l4 4v14H6V3h1M14 3v5h5M9 12h6M9 16h6"/></svg></span><span class="damage-workload-label">Para lançar</span><strong>—</strong><small>produtos</small></button><button type="button" class="damage-workload is-deliver" data-damage-list-stage="deliver" aria-pressed="false"><span class="damage-workload-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h11v11H3zM14 10h4l3 4v3h-7"/><circle cx="7" cy="18" r="2"/><circle cx="18" cy="18" r="2"/></svg></span><span class="damage-workload-label">Para entregar</span><strong>—</strong><small>produtos</small></button><button type="button" class="damage-workload is-closed" data-damage-list-stage="closed" aria-pressed="false"><span class="damage-workload-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><path d="m8 12 3 3 5-6"/></svg></span><span class="damage-workload-label">Finalizados</span><strong>—</strong><small>produtos</small></button></div>
+        <div class="card damage-admin-list">
+          <div class="damage-admin-filters"><div class="field"><label for="avAdminBusca">Buscar ocorrência</label><input id="avAdminBusca" type="search" placeholder="PDV, cliente, motorista, mapa, produto, lote ou código DGB"></div><div class="field"><label for="avAdminStatus">Situação da ocorrência</label><select id="avAdminStatus"><option value="">Todas as situações</option><option value="PENDENTE">Pendente</option><option value="PARCIAL">Parcial</option><option value="APROVADO">Aprovada</option><option value="LANCADO">Lançada no sistema</option><option value="ENTREGUE">Entregue</option><option value="REPROVADO">Reprovada</option><option value="CANCELADO">Cancelada</option></select></div></div>
+          <p id="avReceiptSearchHint" class="filter-help" role="status"></p>
+          <div class="damage-list-heading"><div><h2>Ocorrências <span id="damageAdminCount" aria-live="polite">Carregando…</span></h2><p id="damageAdminCaption">Abra uma ocorrência para conferir os produtos e executar a próxima ação.</p></div><button type="button" class="damage-list-all" data-damage-list-stage="all" aria-pressed="true">Todas as etapas</button></div>
+          <div class="table-wrap"><table><thead><tr><th>Cliente</th><th>Data / mapa</th><th>Motorista</th><th>Produtos e andamento</th><th><span class="sr-only">Ações</span></th></tr></thead><tbody id="tbodyAvariasAdmin"></tbody></table></div>
+        </div>
       </section>
 
       <!-- HISTORICO NRI -->
@@ -1864,7 +1870,7 @@
   <script src="src/avarias/damage-dashboard.js?v=1.8.1"></script>
   <script src="src/avarias/damage-dashboard-ui.js?v=1.8.1"></script>
   <script src="src/pedidos/orders-ui.js?v=1.8.1"></script>
-  <script src="src/avarias/damage-workspace.js?v=1.8.1"></script>
+  <script src="src/avarias/damage-workspace.js?v=1.8.1-damage-workspace-v3"></script>
   <script src="src/puxada/app-analytics.js?v=1.8.1"></script>
 <script src="src/puxada/app-bridge.js?v=1.8.1-pull-vehicle-accounts"></script>
   <script src="src/shared/screen-design.js?v=1.8.1-queixas"></script>
@@ -1872,6 +1878,6 @@
 <script src="src/estoque/fefo-completed-edits.js?v=1.7.110-fefo-edits"></script>
 <script src="src/estoque/fefo-reports.js?v=1.8.1-fefo-reports"></script>
 <script src="src/puxada/pull-cycle-delete.js?v=1.7.110-pull-cycle-delete"></script>
-<script src="app.js?v=1.8.1-pull-vehicle-accounts"></script>
+<script src="app.js?v=1.8.1-damage-workspace-v3"></script>
 </body>
 </html>
