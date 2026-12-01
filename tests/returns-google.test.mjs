@@ -50,6 +50,14 @@ test('linhas de prioridade sem data ou código não bloqueiam as demais bases e 
  const h=harness({fetch:customFetch});await h.sync.sync();const commit=h.calls.find(c=>c.name==='returns_google_sync'&&c.args.p_action==='COMMIT');
  assert.equal(commit.args.p_result.sources.PRIORITIES.state,'EMPTY');assert.match(commit.args.p_result.sources.PRIORITIES.warning,/1 linha/);assert.ok(!h.calls.some(c=>c.name==='returns_begin_import'&&c.args.p_kind==='PRIORITIES'));assert.ok(!h.calls.some(c=>c.args.p_action==='FAIL'));
 });
+test('pedidos válidos são importados e as linhas incompletas aparecem no aviso da base',async()=>{
+ const customFetch=async url=>{
+  const gid=new URL(url).searchParams.get('gid'),source=[...G.sources(A),...G.sources(B)].find(item=>String(item.gid)===gid),rows=source?.kind==='ORDERS'?[inputs.ORDERS[0],inputs.ORDERS[1],['2','43','Loja','#####','12','1','A','200,00','','']]:inputs[source.kind];
+  return {ok:true,text:async()=>`google.visualization.Query.setResponse(${JSON.stringify({status:'ok',table:{cols:rows[0].map(label=>({label})),rows:rows.slice(1).map(row=>({c:row.map(v=>({v}))}))}})});`};
+ };
+ const h=harness({fetch:customFetch});await h.sync.sync();const commit=h.calls.find(c=>c.name==='returns_google_sync'&&c.args.p_action==='COMMIT');
+ assert.match(commit.args.p_result.sources.ORDERS.warning,/linha 3 \(data\)/);assert.ok(h.calls.some(c=>c.name==='returns_begin_import'&&c.args.p_kind==='ORDERS'));assert.ok(!h.calls.some(c=>c.args.p_action==='FAIL'));
+});
 test('erro em uma aba cancela o grupo inteiro e indica a origem',async()=>{
  const h=harness({invalid:true});await assert.rejects(()=>h.sync.sync(),/03\.02\.24 - MATRIZ/);assert.ok(!h.calls.some(c=>c.name==='returns_begin_import'));assert.ok(h.calls.some(c=>c.args.p_action==='FAIL'));assert.ok(!h.calls.some(c=>c.args.p_action==='COMMIT'));
 });
