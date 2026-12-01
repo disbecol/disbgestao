@@ -27,6 +27,12 @@ test('pedidos ignoram fórmulas auxiliares vazias e notas canceladas, sem contar
  const p=R.orders([h,[1,42,'01/11/2026',10,100,'Loja','A',7,2],[1,42,'01/11/2026',10,100,'Loja','A',7,2],[1,42,'01/11/2026',10,50,'Loja','A',8,1],[1,42,'01/11/2026',11,90,'Loja','C',7,2],[]]);
  assert.equal(p.rows.length,1);assert.equal(p.rows[0].order_amount_cents,15000);assert.equal(p.duplicates,1);
 });
+test('pedidos ignoram linhas com campos obrigatórios exibidos como hashes',()=>{
+ const h=['Mapa','Cliente','Emissao','Nota','Total'];
+ const p=R.orders([h,[1,42,'01/11/2026',10,100],[2,43,'#####',11,200],[3,44,'02/11/2026','#####',300],[4,45,'02/11/2026',13,'#####'],[5,46,'',14,400]]);
+ assert.equal(p.rows.length,1);assert.equal(p.errors.length,0);assert.equal(p.sourceRows,5);assert.equal(p.skippedRows,4);
+ assert.match(p.warnings[0],/linha 3 \(data\)/);assert.match(p.warnings[0],/linha 6 \(data\)/);
+});
 test('equipe distingue os dois ajudantes e não usa linhas sem mapa de fórmulas auxiliares',()=>{
  const p=R.journeys([['DATA','MAPA','MOTORISTA','AJUDANTE','AJUDANTE','ROTA'],['01/11/2026',1,'Motorista','A','B','DROP'],['01/11/2026','','','','','#REF!']]);assert.equal(p.errors.length,0);assert.equal(p.rows[0].helper2,'B');assert.equal(p.rows[0].is_drop,true);
 });
