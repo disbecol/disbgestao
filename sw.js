@@ -1,5 +1,5 @@
 // Áreas dinâmicas e resultados privados por colaborador.
-const CACHE='disb-gestao-v1.8.1-damage-experience';
+const CACHE='disb-gestao-v1.8.1-puxada-connectivity';
 const IMAGE_CACHE=`${CACHE}-images`;
 const IMAGE_CACHE_LIMIT=200;
 const RETURNS_WORKSPACE_ASSET='src/devolucoes/returns-workspace.css?v=1.8.1-returns-workspace';
@@ -39,9 +39,9 @@ STATIC.push(...[
   "src/puxada-app/fonts/manrope-latin.woff2",
   "src/puxada-app/icon.svg",
   "src/puxada-app/index.html",
+  "src/puxada/app-bridge.css?v=1.8.1",
   "src/puxada/app-analytics.js?v=1.8.1",
-  "src/puxada/app-bridge.js?v=1.8.1",
-  "src/puxada/app-bridge.css?v=1.8.1"
+  "src/puxada/app-bridge.js?v=1.8.1-pull-vehicle-accounts"
 ]);
 // END GENERATED PUXADA ASSETS
 STATIC.push('src/shared/screen-design.js?v=1.8.1-queixas','src/shared/screen-design.css?v=1.8.1','src/shared/screen-warehouse.css?v=1.8.1','src/shared/screen-delivery.css?v=1.8.1','src/shared/screen-office.css?v=1.8.1','assets/fonts/inter-latin.woff2','assets/fonts/inter-latin-ext.woff2');
