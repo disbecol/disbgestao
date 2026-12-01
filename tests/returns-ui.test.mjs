@@ -109,14 +109,15 @@ test('Monitoramento avisa quando o código e a data são prioridade do dia',asyn
  const form=root.querySelector('[data-rt-monitor-form]');form.querySelector('[name=customer_code]').value='42';await h.click(root.querySelector('[data-rt-action=lookup-monitoring]'));
  assert.match(root.querySelector('.rt-priority-alert').textContent,/prioridade do dia/);assert.match(root.querySelector('.rt-priority-alert').textContent,/Pedido de alto valor/);
 });
-test('Monitoramento importa planilha em lote e conta registros já existentes',async()=>{
- const saved=[];const h=harness({rpc:async(name,args)=>{if(name==='returns_monitoring_snapshot')return {data:{monitoring:[]},error:null};if(name==='returns_save_monitoring'){if(args.p_data.customer_code==='2')return {data:null,error:{code:'23505',message:'duplicate key'}};saved.push(args.p_data);return {data:{},error:null};}return {data:sample,error:null};}});
- await h.module.enter('returns-monitoring');const root=h.document.querySelector('#view-returns-monitoring'),input=root.querySelector('[data-rt-monitor-file]');
- const csv='Data da mensagem;Data da tentativa de entrega;Cód;Mapa;Revenda;Cidade;FANTASIA;Motivo Motorista;Tratativa\n01/11/2026;02/11/2026;1;9;Matriz;Caicó;A;Fechado;\n01/11/2026;02/11/2026;2;9;Matriz;Caicó;B;Recusa;\n01/11/2026;#####;3;9;Matriz;Caicó;C;Recusa;\n';
- Object.defineProperty(input,'files',{value:[{name:'auditorias.csv',size:csv.length,arrayBuffer:async()=>new TextEncoder().encode(csv).buffer}]});
+test('Devoluções auditadas importa tratativas só para devoluções existentes e ainda não auditadas',async()=>{
+ const saved=[],base={...sample,reports:[...sample.reports,{...sample.reports[0],customer_code:'43',customer_name:'Loja B'},{...sample.reports[0],customer_code:'44',customer_name:'Loja C'}],cases:[{id:'c1',operation_date:today,customer_code:'44',map_number:'1',status:'DEVOLVIDO',revision:1}],monitoring:[]};
+ const h=harness({rpc:async(name,args)=>{if(name==='returns_save_case'){saved.push(args.p_data);return {data:{},error:null};}return {data:base,error:null};}});
+ await h.module.enter('returns-audited');const root=h.document.querySelector('#view-returns-audited'),input=root.querySelector('[data-rt-treatment-file]');
+ const csv=`Data da tentativa de entrega;Cód;Mapa;Motivo Motorista;Tratativa\n${today};42;1;Fechado;Reentregar\n${today};44;1;Recusa;Já tratada\n${today};99;1;Recusa;Sem devolução\n`;
+ Object.defineProperty(input,'files',{value:[{name:'tratativas.csv',size:csv.length,arrayBuffer:async()=>new TextEncoder().encode(csv).buffer}]});
  for(const fn of h.events.change||[])await fn({target:input});await flush();
- assert.equal(saved.length,1);assert.equal(saved[0].customer_code,'1');
- assert.match(h.document.querySelector('#view-returns-monitoring').textContent,/1 gravados, 1 já existiam, 0 com falha, 1 linhas ignoradas.*linha 4 \(data\)/);
+ assert.equal(saved.length,1);assert.equal(saved[0].customer_code,'42');assert.equal(saved[0].driver_treatment,'Reentregar');assert.equal(saved[0].customer_name,'Loja <script>');
+ assert.match(h.document.querySelector('#view-returns-audited').textContent,/1 auditorias criadas, 1 já auditadas, 1 sem devolução/);
 });
 test('perfil de consulta vê as metas sem ação para editar',async()=>{
  const h=harness({permissions:['RETURNS_VIEW']});await h.module.enter('returns-goals');assert.ok(!h.document.querySelector('#view-returns-goals [data-rt-action=goal]'));
