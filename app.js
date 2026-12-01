@@ -12908,6 +12908,7 @@ const ordersModule=window.DISB_ORDERS_UI?.create({
   }
 });
 const returnsModule=window.DISB_RETURNS_UI?.create({
+  navigate:view=>openView(view),
   context:()=>({client:sb,user:authUser,profile,unit:activeUnit,units:[...myUnits]}),
   hasPermission:hasPerm,toast,loadScript:loadPullPdfScript,
   modal:({title,subtitle,html})=>openModal(title,subtitle,html,[]),closeModal,
