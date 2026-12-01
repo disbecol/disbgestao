@@ -208,5 +208,19 @@
     const groups=field=>{const map=new Map();for(const r of selected){const label=(field==='city'?cityLabel(r[field]):text(r[field]))||'Não informado',key=norm(label);if(!map.has(key))map.set(key,{label,rows:[]});const g=map.get(key);g.label=preferredLabel(g.label,label);g.rows.push(r);}return [...map.values()].map(g=>({label:g.label,...counts(g.rows)})).sort((a,b)=>b.outside-a.outside||b.total-a.total||a.label.localeCompare(b.label,'pt-BR'));};
     return {available:true,rows:selected,totals:counts(selected),drivers:groups('driver'),cities:groups('city')};
   }
-  return {STATUS,PENALTY_STATUS,RADIUS_STATUS,VIEWS,FOLLOWUP_VIEWS,text,norm,reasonKey,reasonLabel,cityLabel,labels,esc,identifier,day,number,cents,volume,dateShift,ratio,csv,report,orders,journeys,routeTotals,routeReport,priorities,customers,filterRows,totals,occurrences,registrationAge,grouped,analytics,radiusAnalysis,toCSV,customerDay};
+  function monitoringImport(rows,unit){
+    const head=header(rows,[['cod','codigo'],['motivo motorista'],['data da tentativa de entrega','data da mensagem']]),at=names=>head.names.findIndex(n=>names.includes(n)),
+      col={sent:at(['data da mensagem']),date:at(['data da tentativa de entrega']),code:at(['cod','codigo']),map:at(['mapa']),city:at(['cidade']),name:at(['fantasia']),reason:at(['motivo motorista']),treatment:at(['tratativa'])},
+      branch=/pau dos ferros|filial/i.test(String(unit))?'FILIAL':'MATRIZ',records=[],errors=[],seen=new Set();let skipped=0,duplicates=0;
+    rows.slice(head.index+1).forEach((row,offset)=>{
+      if(!(row||[]).some(v=>text(v)))return;const line=head.index+offset+2,cell=i=>i<0?'':row[i],bad=[];
+      const date=day(text(cell(col.date))?cell(col.date):cell(col.sent)),code=identifier(cell(col.code)),map=identifier(cell(col.map)),reason=text(cell(col.reason));
+      if(!date)bad.push('data');if(!code||/^#{2,}$/.test(code))bad.push('cód');if(!reason||/^#{2,}$/.test(reason))bad.push('motivo');else if(reason.length>200)bad.push('motivo longo');
+      if(bad.length){skipped++;errors.push(`linha ${line} (${bad.join(', ')})`);return;}
+      const id=customerDay({operation_date:date,customer_code:code,map_number:map});if(seen.has(id)){duplicates++;errors.push(`linha ${line} (repetida no arquivo)`);return;}seen.add(id);
+      records.push({operation_date:date,customer_code:code,map_number:map,branch,city:text(cell(col.city)),customer_name:text(cell(col.name)),seller:'',driver:'',driver_reason:reason,driver_treatment:text(cell(col.treatment)).slice(0,2000)});
+    });
+    return {records,errors,skipped:skipped+duplicates};
+  }
+  return {monitoringImport,STATUS,PENALTY_STATUS,RADIUS_STATUS,VIEWS,FOLLOWUP_VIEWS,text,norm,reasonKey,reasonLabel,cityLabel,labels,esc,identifier,day,number,cents,volume,dateShift,ratio,csv,report,orders,journeys,routeTotals,routeReport,priorities,customers,filterRows,totals,occurrences,registrationAge,grouped,analytics,radiusAnalysis,toCSV,customerDay};
 });

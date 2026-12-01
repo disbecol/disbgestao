@@ -96,3 +96,20 @@ test('leitor XLSX extrai apenas aba solicitada, shared strings e valores armazen
  const files={'xl/workbook.xml':'<workbook><sheets><sheet name="03.02.24" r:id="r1"/><sheet name="Privada" r:id="r2"/></sheets></workbook>','xl/_rels/workbook.xml.rels':'<Relationships><Relationship Id="r1" Target="worksheets/sheet1.xml"/><Relationship Id="r2" Target="worksheets/sheet2.xml"/></Relationships>','xl/sharedStrings.xml':'<sst><si><t>Mapa</t></si></sst>','xl/worksheets/sheet1.xml':'<worksheet><sheetData><row r="1"><c r="A1" t="s"><v>0</v></c><c r="B1"><f>1+1</f><v>2</v></c></row><row r="1000000"><c r="A1000000"/></row></sheetData></worksheet>','xl/worksheets/sheet2.xml':'invalido'};
  const b=zipSync(Object.fromEntries(Object.entries(files).map(([k,v])=>[k,strToU8(v)]))),opened=F.open(b,{unzip:unzipSync,XML:DOMParser});assert.deepEqual(opened.read('03.02.24'),[['Mapa',2]]);assert.throws(()=>opened.read('inexistente'));
 });
+
+test('importação de apontamentos lê as colunas da planilha e reporta linhas ruins', () => {
+  const rows = [
+    ['DATA DA MENSAGEM', 'DATA DA TENTATIVA DE ENTREGA', 'Cód', 'Mapa', 'Revenda', 'Cidade', 'FANTASIA', 'Motivo Motorista', 'Tratativa'],
+    ['01/11/2026', '02/11/2026', 123, 45, 'Matriz', 'Caicó', 'Mercado A', 'Loja fechada', 'Voltar amanhã'],
+    ['01/11/2026', '02/11/2026', 123, 45, 'Matriz', 'Caicó', 'Mercado A', 'Loja fechada', ''],
+    ['01/11/2026', '#####', 124, 45, 'Matriz', 'Caicó', 'Mercado B', 'Sem dinheiro', ''],
+    [null, null, null, null, null, null, null, null, null],
+    ['03/11/2026', '03/11/2026', 125, '', 'Filial', 'Currais Novos', 'Mercado C', 'Recusa', '']
+  ];
+  const result = R.monitoringImport(rows, 'Matriz Caicó');
+  assert.equal(result.records.length, 2);
+  assert.deepEqual(result.records[0], { operation_date: '2026-11-02', customer_code: '123', map_number: '45', branch: 'MATRIZ', city: 'Caicó', customer_name: 'Mercado A', seller: '', driver: '', driver_reason: 'Loja fechada', driver_treatment: 'Voltar amanhã' });
+  assert.equal(result.skipped, 2);
+  assert.match(result.errors.join(' '), /linha 3 \(repetida no arquivo\)/);
+  assert.match(result.errors.join(' '), /linha 4 \(data\)/);
+});
