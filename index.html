@@ -45,6 +45,7 @@
 <link rel="stylesheet" href="src/estoque/warehouse-workspace.css?v=1.8.1-warehouse-workspace">
 <link rel="stylesheet" href="src/devolucoes/returns-workspace.css?v=1.8.1-returns-workspace">
 <link rel="stylesheet" href="src/pedidos/orders-workspace.css?v=1.8.1-orders-workspace">
+<link rel="stylesheet" href="src/conferencia/conference-workspace.css?v=1.8.1-conference-workspace">
 </head>
 <body>
   <section id="loginScreen" class="login-screen">
@@ -960,23 +961,39 @@
       </section>
 
       <!-- CONFERENCIA CADASTRO -->
-      <section id="view-conf-cadastro" class="view role-conferencia" data-permission="CONF_CREATE">
-        <div class="page-head"><div><div class="breadcrumb">Armazém / Conferência</div><h1>Conferência de vasilhames</h1><p>Informe as quantidades físicas retornadas no mapa.</p></div><span class="page-chip">CONFERÊNCIA</span></div>
-        <div class="card">
-          <div class="live-info"><div><small>CONFERENTE</small><strong id="confConferente">—</strong></div><div><small>DATA/HORA</small><strong id="confAgora">—</strong></div></div>
-          <form id="formConferencia">
-            <div id="confMapFields" class="conference-map-fields"><div class="field conference-map-row"><label for="confMapa">Mapa 1 *</label><input id="confMapa" inputmode="numeric" maxlength="12" required></div></div><button id="btnConfAddMap" type="button" class="btn secondary conference-add-map">+ Adicionar novo mapa</button>
-            <div class="section-title">Vasilhames retornados</div>
-            <div id="confQuantityCards" class="qty-grid"></div>
-            <div class="conference-bottle-summary" aria-live="polite"><span>Quantidade de vasilhames</span><strong id="confBottleTotal">0 unidades</strong><small id="confBottleFormula">Calculada pelas garrafeiras de 300ml × 23, 600ml × 24 e Litrão × 12.</small></div>
-            <div class="actions right"><button type="button" id="btnLimparConf" class="btn secondary">Limpar</button><button class="btn primary" type="submit">Registrar conferência</button></div>
-          </form>
-        </div>
+      <section id="view-conf-cadastro" class="view role-conferencia cf-workspace" data-permission="CONF_CREATE">
+        <div class="page-head"><div><div class="breadcrumb">Armazém / Conferência</div><h1>Conferência de vasilhames</h1><p>Registre o retorno físico e as vendas dos mapas conferidos.</p></div><span class="page-chip">CONTAGEM</span></div>
+        <nav class="cf-nav" aria-label="Conferência de vasilhames"><button type="button" data-wh-view="conf-cadastro" data-permission="CONF_CREATE" aria-current="page">Nova conferência</button><button type="button" data-wh-view="conf-minhas" data-permission="CONF_OWN_HISTORY" >Minhas conferências</button><button type="button" data-wh-view="conf-historico" data-permission="CONF_HISTORY" >Histórico</button><button type="button" data-wh-view="conf-dashboard" data-permission="CONF_DASHBOARD" >Comparativo</button></nav>
+        <form id="formConferencia" class="cf-entry-layout">
+          <div class="cf-entry-main">
+            <section class="card cf-map-card">
+              <div class="cf-section-head"><span class="cf-step">1</span><div><h2>Quais mapas você está conferindo?</h2><p>Adicione os mapas que fazem parte deste mesmo retorno.</p></div></div>
+              <div id="confMapFields" class="conference-map-fields"><div class="field conference-map-row"><label for="confMapa">Mapa 1 *</label><input id="confMapa" inputmode="numeric" maxlength="12" required placeholder="Número do mapa"></div></div>
+              <button id="btnConfAddMap" type="button" class="btn secondary conference-add-map">+ Adicionar mapa</button>
+            </section>
+            <section class="card cf-count-card">
+              <div class="cf-section-head"><span class="cf-step">2</span><div><h2>Conte os itens retornados</h2><p>Preencha o que retornou e registre as vendas em cada item, quando houver.</p></div></div>
+              <div class="cf-count-search"><label for="confQuantitySearch">Localizar item</label><input id="confQuantitySearch" type="search" placeholder="Garrafeira, barril, Chapatex ou PBR…"><small id="confQuantityResultCount">9 itens</small></div>
+              <div id="confQuantityCards" class="qty-grid"></div>
+              <p id="confQuantityEmpty" class="cf-search-empty hidden">Nenhum item encontrado. Altere a busca para continuar a contagem.</p>
+            </section>
+          </div>
+          <aside class="card cf-entry-summary">
+            <div class="cf-section-head"><span class="cf-step">3</span><div><h2>Resumo da conferência</h2><p>Confira antes de registrar.</p></div></div>
+            <div class="live-info"><div><small>Conferente</small><strong id="confConferente">—</strong></div><div><small>Data e hora</small><strong id="confAgora">—</strong></div></div>
+            <dl class="cf-summary-counts"><div><dt>Mapas informados</dt><dd id="confMapTotal">0</dd></div><div><dt>Garrafeiras retornadas</dt><dd id="confCrateTotal">0</dd></div><div><dt>Barris retornados</dt><dd id="confKegTotal">0</dd></div><div><dt>Outros ativos</dt><dd id="confOtherTotal">0</dd></div></dl>
+            <div class="conference-bottle-summary" aria-live="polite"><span>Garrafas retornadas estimadas</span><strong id="confBottleTotal">0 unidades</strong><small id="confBottleFormula">Calculada pelas garrafeiras de 300ml × 23, 600ml × 24 e Litrão × 12.</small></div>
+            <p class="cf-summary-note">As garrafas são estimadas a partir das garrafeiras e vendas. Não é necessário contá-las separadamente.</p>
+            <div class="actions cf-submit"><button class="btn primary" type="submit">Registrar conferência</button><button type="button" id="btnLimparConf" class="btn secondary">Limpar contagem</button></div>
+          </aside>
+        </form>
       </section>
 
-      <section id="view-conf-minhas" class="view role-conferencia" data-permission="CONF_OWN_HISTORY">
-        <div class="page-head"><div><div class="breadcrumb">Conferência / Histórico</div><h1>Minhas conferências</h1><p>Somente os registros feitos pelo usuário atual.</p></div><span class="page-chip">MEU HISTÓRICO</span></div>
-        <div class="card"><div class="filters grid grid-3"><div class="field"><label>Mapa</label><input id="minhasMapa"></div><div class="field"><label>Data</label><input id="minhasData" type="date"></div><div class="actions end"><button id="btnAtualizarMinhas" class="btn secondary">Atualizar</button></div></div><div class="table-wrap"><table><thead><tr><th>Data / hora</th><th>Mapas</th><th>300ml</th><th>600 Verde</th><th>600 Marrom</th><th>Litrão</th><th>30L</th><th>50L</th><th>Chapatex</th><th>PBR 1</th><th>PBR 2</th><th>Vasilhames</th><th>Ação</th></tr></thead><tbody id="tbodyMinhas"></tbody></table></div></div>
+      <section id="view-conf-minhas" class="view role-conferencia cf-workspace" data-permission="CONF_OWN_HISTORY">
+        <div class="page-head"><div><div class="breadcrumb">Armazém / Conferência</div><h1>Minhas conferências</h1><p>Consulte os retornos que você registrou e compartilhe o comparativo.</p></div><span class="page-chip">MEUS REGISTROS</span></div>
+        <nav class="cf-nav" aria-label="Conferência de vasilhames"><button type="button" data-wh-view="conf-cadastro" data-permission="CONF_CREATE" >Nova conferência</button><button type="button" data-wh-view="conf-minhas" data-permission="CONF_OWN_HISTORY" aria-current="page">Minhas conferências</button><button type="button" data-wh-view="conf-historico" data-permission="CONF_HISTORY" >Histórico</button><button type="button" data-wh-view="conf-dashboard" data-permission="CONF_DASHBOARD" >Comparativo</button></nav>
+        <section class="card cf-filter-card"><div class="cf-section-head"><div><h2>Buscar conferências</h2><p>Os filtros são aplicados enquanto você preenche.</p></div></div><div class="filters cf-filters"><div class="field"><label for="minhasMapa">Número do mapa</label><input id="minhasMapa" inputmode="numeric" placeholder="Todos os mapas"></div><div class="field"><label for="minhasData">Data da conferência</label><input id="minhasData" type="date"></div><div class="actions"><button type="button" data-cf-clear="own" class="btn secondary">Limpar filtros</button><button id="btnAtualizarMinhas" type="button" class="btn primary">Atualizar</button></div></div></section>
+        <section class="card cf-records-card"><div class="cf-section-head"><div><h2>Retornos registrados</h2><p>Abra as quantidades de cada registro para ver todos os itens.</p></div><span id="confOwnResultCount" class="cf-result-count" aria-live="polite">0 conferências</span></div><div class="table-wrap"><table><thead><tr><th>Conferida em</th><th>Mapas</th><th>Retorno físico</th><th>Garrafas estimadas</th><th>Vendas</th><th>Ações</th></tr></thead><tbody id="tbodyMinhas"></tbody></table></div></section>
       </section>
 
       <!-- CONTAGEM FEFO -->
@@ -1333,16 +1350,19 @@
       </section>
 
       <!-- HISTORICO CONFERENCIA -->
-      <section id="view-conf-historico" class="view admin-only" data-permission="CONF_HISTORY">
-        <div class="page-head"><div><div class="breadcrumb">Admin / Conferência</div><h1>Histórico de conferências</h1><p>Todas as conferências com exportação em CSV.</p></div><span class="page-chip admin">ADMIN</span></div>
-        <div class="card"><div class="filters grid grid-4"><div class="field"><label>Mapa</label><input id="histConfMapa"></div><div class="field"><label>Conferente</label><input id="histConfConferente"></div><div class="field"><label>De</label><input id="histConfDe" type="date"></div><div class="field"><label>Até</label><input id="histConfAte" type="date"></div></div><div class="toolbar"><button id="btnAtualizarHistConf" class="btn secondary">Atualizar</button><button id="btnExportarHistConf" class="btn primary">Baixar CSV</button></div><div class="table-wrap"><table><thead><tr><th>Data</th><th>Hora</th><th>Conferente</th><th>Mapas</th><th>Cidade</th><th>Motorista</th><th>Ajudante 1</th><th>Ajudante 2</th><th>300ml</th><th>600V</th><th>600M</th><th>Litrão</th><th>30L</th><th>50L</th><th>Chapatex</th><th>PBR 1</th><th>PBR 2</th><th>Vasilhames</th><th>Venda Vasilhame</th><th>Venda Garrafeira</th></tr></thead><tbody id="tbodyHistConf"></tbody></table></div></div>
+      <section id="view-conf-historico" class="view admin-only cf-workspace" data-permission="CONF_HISTORY">
+        <div class="page-head"><div><div class="breadcrumb">Armazém / Conferência</div><h1>Histórico de conferências</h1><p>Acompanhe os registros, consulte os retornos e exporte os dados filtrados.</p></div><button id="btnExportarHistConf" type="button" class="btn secondary">Baixar CSV</button></div>
+        <nav class="cf-nav" aria-label="Conferência de vasilhames"><button type="button" data-wh-view="conf-cadastro" data-permission="CONF_CREATE" >Nova conferência</button><button type="button" data-wh-view="conf-minhas" data-permission="CONF_OWN_HISTORY" >Minhas conferências</button><button type="button" data-wh-view="conf-historico" data-permission="CONF_HISTORY" aria-current="page">Histórico</button><button type="button" data-wh-view="conf-dashboard" data-permission="CONF_DASHBOARD" >Comparativo</button></nav>
+        <section class="card cf-filter-card"><div class="cf-section-head"><div><h2>Buscar no histórico</h2><p>Período baseado na data em que a conferência foi registrada.</p></div></div><div class="filters cf-filters cf-history-filters"><div class="field"><label for="histConfMapa">Número do mapa</label><input id="histConfMapa" inputmode="numeric" placeholder="Todos os mapas"></div><div class="field"><label for="histConfConferente">Conferente</label><input id="histConfConferente" placeholder="Nome do conferente"></div><div class="field"><label for="histConfDe">De</label><input id="histConfDe" type="date"></div><div class="field"><label for="histConfAte">Até</label><input id="histConfAte" type="date"></div><div class="actions"><button type="button" data-cf-clear="history" class="btn secondary">Limpar</button><button id="btnAtualizarHistConf" type="button" class="btn primary">Atualizar</button></div></div></section>
+        <section class="card cf-records-card"><div class="cf-section-head"><div><h2>Conferências registradas</h2><p>Quantidades detalhadas e comparativo disponíveis em cada registro.</p></div><span id="confHistoryResultCount" class="cf-result-count" aria-live="polite">0 conferências</span></div><div class="table-wrap"><table><thead><tr><th>Data / conferente</th><th>Mapas / cidade</th><th>Equipe da rota</th><th>Retorno físico</th><th>Garrafas estimadas</th><th>Vendas</th><th>Ações</th></tr></thead><tbody id="tbodyHistConf"></tbody></table></div></section>
       </section>
 
       <!-- DASHBOARD -->
-      <section id="view-conf-dashboard" class="view admin-only dashboard-view" data-permission="CONF_DASHBOARD">
-        <div class="page-head dashboard-page-head"><div><div class="breadcrumb">Admin / Conferência</div><h1>Dashboard comparativo</h1><p>Planejado x conferido, impacto financeiro e rankings.</p></div><span class="page-chip admin">DASHBOARD</span></div>
-        <div class="card dashboard-filter-card"><div class="dashboard-filters"><div class="field"><label>Período</label><select id="dashPeriodo"><option value="TODAS">Todas as conferências</option><option value="DATA">Data específica</option></select></div><div class="field"><label>Data da rota</label><input id="dashData" type="date" disabled></div><div class="field"><label>Mapa</label><input id="dashMapa" placeholder="Todos"></div><div class="field"><label>Cidade</label><input id="dashCidade" placeholder="Todas"></div><div class="actions end"><button id="btnLimparDashboard" class="btn secondary">Limpar filtros</button><button id="btnAtualizarDashboard" class="btn primary">Atualizar</button></div></div><div class="filter-help">A data usada é a data da rota existente na base MAPAS. A data em que a conferência foi realizada não interfere na conciliação.</div></div>
-        <div class="kpi-grid dashboard-kpi-grid"><div class="kpi"><span>Conferências analisadas</span><strong id="kpiConferencias">0</strong></div><div class="kpi"><span>Sem diferença</span><strong id="kpiSemDiferenca">0</strong></div><div class="kpi warning"><span>Com diferença</span><strong id="kpiDivergentes">0</strong></div><div class="kpi warning"><span>Sem base MAPAS</span><strong id="kpiSemBase">0</strong></div><div class="kpi positive"><span>Divergências positivas</span><strong id="kpiPositivo">R$ 0,00</strong></div><div class="kpi negative"><span>Divergências negativas</span><strong id="kpiNegativo">R$ 0,00</strong></div></div>
+      <section id="view-conf-dashboard" class="view admin-only dashboard-view cf-workspace" data-permission="CONF_DASHBOARD">
+        <div class="page-head"><div><div class="breadcrumb">Armazém / Conferência</div><h1>Dashboard comparativo</h1><p>Veja o previsto, o retorno conferido e o impacto das diferenças.</p></div><span class="page-chip">COMPARATIVO</span></div>
+        <nav class="cf-nav" aria-label="Conferência de vasilhames"><button type="button" data-wh-view="conf-cadastro" data-permission="CONF_CREATE" >Nova conferência</button><button type="button" data-wh-view="conf-minhas" data-permission="CONF_OWN_HISTORY" >Minhas conferências</button><button type="button" data-wh-view="conf-historico" data-permission="CONF_HISTORY" >Histórico</button><button type="button" data-wh-view="conf-dashboard" data-permission="CONF_DASHBOARD" aria-current="page">Comparativo</button></nav>
+        <section class="card cf-filter-card"><div class="cf-section-head"><div><h2>Filtrar a análise</h2><p>Use a data da rota na base MAPAS, mesmo quando a conferência foi feita em outro dia.</p></div></div><div class="dashboard-filters cf-filters"><div class="field"><label for="dashPeriodo">Período da rota</label><select id="dashPeriodo"><option value="TODAS">Todas as conferências</option><option value="DATA">Data específica</option></select></div><div class="field"><label for="dashData">Data da rota</label><input id="dashData" type="date" disabled></div><div class="field"><label for="dashMapa">Número do mapa</label><input id="dashMapa" inputmode="numeric" placeholder="Todos os mapas"></div><div class="field"><label for="dashCidade">Cidade</label><input id="dashCidade" placeholder="Todas as cidades"></div><div class="actions"><button id="btnLimparDashboard" type="button" class="btn secondary">Limpar</button><button id="btnAtualizarDashboard" type="button" class="btn primary">Atualizar</button></div></div></section>
+        <div class="kpi-grid dashboard-kpi-grid cf-kpis"><div class="kpi"><span>Conferências analisadas</span><strong id="kpiConferencias">0</strong><small>no filtro selecionado</small></div><div class="kpi cf-metric-good"><span>Sem diferença</span><strong id="kpiSemDiferenca">0</strong><small>quantidades conciliadas</small></div><div class="kpi cf-metric-warn"><span>Com diferença</span><strong id="kpiDivergentes">0</strong><small>retornos para verificar</small></div><div class="kpi"><span>Sem base MAPAS</span><strong id="kpiSemBase">0</strong><small>comparação pendente</small></div><div class="kpi cf-metric-good"><span>Divergências positivas</span><strong id="kpiPositivo">R$ 0,00</strong><small>valor das quantidades a mais</small></div><div class="kpi cf-metric-bad"><span>Divergências negativas</span><strong id="kpiNegativo">R$ 0,00</strong><small>valor das quantidades a menos</small></div></div>
         <div class="card conf-outcome-card" aria-labelledby="confOutcomeTitle">
           <div class="section-heading"><div><strong id="confOutcomeTitle">Panorama das conferências</strong><span>Distribuição dos resultados no filtro selecionado.</span></div></div>
           <div class="conf-outcome-layout">
@@ -1354,8 +1374,8 @@
             </div>
           </div>
         </div>
-        <div class="card dashboard-section-card"><div class="section-heading"><div><strong>Conferências conciliadas</strong><span>Clique em uma linha para abrir o detalhamento.</span></div></div><div class="table-wrap"><table><thead><tr><th>Data da rota / mapas</th><th>Cidade</th><th>Equipe</th><th>Conferente</th><th>Venda Vasilhame</th><th>Venda Garrafeira</th><th>Status</th><th>Itens divergentes</th><th>Ações</th></tr></thead><tbody id="tbodyDashboard"></tbody></table></div></div>
-        <div class="ranking-grid"><div class="card dashboard-section-card"><div class="section-title">Ranking de motoristas</div><div class="table-wrap"><table><thead><tr><th>#</th><th>Motorista</th><th>Mapas divergentes</th><th>Valor positivo</th><th>Valor negativo</th></tr></thead><tbody id="rankMotoristas"></tbody></table></div></div><div class="card dashboard-section-card"><div class="section-title">Ranking de ajudantes</div><div class="table-wrap"><table><thead><tr><th>#</th><th>Ajudante</th><th>Mapas divergentes</th><th>Valor positivo</th><th>Valor negativo</th></tr></thead><tbody id="rankAjudantes"></tbody></table></div></div></div>
+        <section class="card cf-records-card cf-comparison-card"><div class="cf-section-head"><div><h2>Conferências conciliadas</h2><p>Selecione uma situação e abra o comparativo para conferir as diferenças por item.</p></div><span id="confDashboardResultCount" class="cf-result-count" aria-live="polite">0 conferências</span></div><div id="confDashboardScopes" class="cf-scopes" role="group" aria-label="Situação das conferências"></div><div class="table-wrap"><table><thead><tr><th>Mapas / data da rota</th><th>Cidade / equipe</th><th>Conferente</th><th>Resultado</th><th>Impacto das diferenças</th><th>Ações</th></tr></thead><tbody id="tbodyDashboard"></tbody></table></div></section>
+        <div class="ranking-grid cf-ranking-grid"><details class="card cf-ranking-card" open><summary>Motoristas com divergências <small>Ordenados pelo valor negativo</small></summary><div class="table-wrap"><table><thead><tr><th>#</th><th>Motorista</th><th>Conferências divergentes</th><th>Valor positivo</th><th>Valor negativo</th></tr></thead><tbody id="rankMotoristas"></tbody></table></div></details><details class="card cf-ranking-card" open><summary>Ajudantes com divergências <small>Ordenados pelo valor negativo</small></summary><div class="table-wrap"><table><thead><tr><th>#</th><th>Ajudante</th><th>Conferências divergentes</th><th>Valor positivo</th><th>Valor negativo</th></tr></thead><tbody id="rankAjudantes"></tbody></table></div></details></div>
       </section>
 
       <!-- PUXADA - PLANEJAMENTO -->
@@ -1854,6 +1874,7 @@
   <script src="src/queixas/queixas.js?v=7"></script>
   <script src="src/shared/asset-conversion.js?v=1.7.49"></script>
   <script src="src/conferencia/conference.js?v=1.7.60"></script>
+  <script src="src/conferencia/conference-workspace.js?v=1.8.1-conference-workspace"></script>
   <script src="src/forms/forms.js?v=1.8.1"></script>
   <script src="vendor/pdf-lib.min.js"></script>
   <script src="src/gestao-app/forms-react.js?v=1.8.1-1e72fef6386a"></script>
@@ -1880,6 +1901,6 @@
 <script src="src/estoque/fefo-completed-edits.js?v=1.7.110-fefo-edits"></script>
 <script src="src/estoque/fefo-reports.js?v=1.8.1-fefo-reports"></script>
 <script src="src/puxada/pull-cycle-delete.js?v=1.7.110-pull-cycle-delete"></script>
-<script src="app.js?v=1.8.1-returns-workspace"></script>
+<script src="app.js?v=1.8.1-conference-workspace"></script>
 </body>
 </html>

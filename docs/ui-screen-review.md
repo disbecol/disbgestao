@@ -133,3 +133,15 @@ As três páginas de Refugo receberam navegação interna e uma organização pr
 Os IDs existentes, permissões, consultas e RPCs foram preservados. Saldo do mapa e limites de refugo continuam validados antes da gravação. Testes do fluxo completo cobrem iniciar mapa, iniciar e concluir vasilhame, finalizar mapa, filtros, preservação da edição e CSV. A prévia real, com dados fictícios e produção bloqueada, cobriu as três páginas e a aferição em andamento nas larguras 1600/390 px e nos temas claro/escuro, sem erros de JavaScript ou rolagem lateral da página. A folha de estilos é local e participa do precache e da cópia Android.
 
 A rodada final passou 26 testes e a compilação TypeScript/Vite. A conferência dos textos do editor encontrou contraste mínimo de 5,11:1; os campos por motivo usam 48 px de altura e fonte de 16 px no celular. O APK 1.8.1, código 302, foi gerado e comparado com os 903 arquivos da cópia web. Não houve ensaio em aparelho físico.
+
+## Continuação — Conferência de vasilhames, 01/12/2026
+
+As quatro telas receberam navegação interna com as permissões existentes e uma organização própria. Na contagem, mapas, itens e revisão ficam separados; o resumo acompanha mapas, garrafeiras, barris, outros ativos e garrafas estimadas. A busca oculta itens sem recriá-los, preservando quantidades e vendas. Os nove campos e a validação de mapas e vendas permanecem no envio existente.
+
+Minhas conferências e Histórico apresentam os registros em seis e sete colunas, respectivamente. As nove quantidades ficam numa área expansível de cada registro; o CSV mantém todos os campos anteriores. No celular, cada linha vira um cartão com rótulos. O Histórico permite abrir o comparativo usando a mesma seleção de bases já consultadas.
+
+O dashboard conserva os cálculos do período e oferece seleções de Todas, Com diferença, Sem diferença e Sem base MAPAS para a lista. A contagem da lista explicita o subconjunto; indicadores e rankings continuam referentes aos filtros do período. O detalhe mantém as etapas Planilha, Vendas, Previsto, Retorno e Diferença, com cores semânticas compatíveis com os temas claro e escuro. Bases incompletas continuam sem cálculo parcial de divergências.
+
+A prévia isolada usou seis registros fictícios, nas quatro telas e em 1600/390 px nos dois temas. Foram verificados busca, preservação de quantidades e vendas, inclusão/remoção de mapas, filtros, expansão dos nove itens, comparativos completos e sem base, sem erros de JavaScript ou rolagem lateral da página. Os testes cobrem cálculos, envio com os nove campos, mapas duplicados, rótulos únicos, escape de conteúdo, filtro por situação e contraste. A publicação no sistema compartilhado permanece pendente da autorização solicitada para envio ao branch principal.
+
+A regressão final passou 105 testes, abrangendo Conferência, Pedidos, Avarias, Devoluções, recursos offline e navegação do Armazém. A verificação adicional dos campos compartilhados passou nos dois temas e larguras. O APK 1.8.1, código 307, foi gerado e seus 907 arquivos web foram comparados com a cópia final. Não houve teste em aparelho físico.

@@ -1,0 +1,189 @@
+/* Conferência: retorno físico, vendas e conciliação em áreas distintas. */
+@media screen {
+ #appShell .cf-workspace{--cf-chart-good:#439a76;--cf-chart-warn:#c99a45;--cf-chart-neutral:#9aa6b8;color:var(--screen-text)}
+ :root[data-theme=dark] #appShell .cf-workspace{--cf-chart-good:#68c9a0;--cf-chart-warn:#dfb66d;--cf-chart-neutral:#78859a}
+ #appShell .cf-workspace .page-head{margin-bottom:18px;gap:16px;align-items:flex-start}
+ #appShell .cf-workspace .page-head h1{font-size:27px;letter-spacing:-.035em;line-height:1.25;margin:6px 0 8px}
+ #appShell .cf-workspace .page-head p{font-size:12px;color:var(--screen-muted);max-width:790px}
+ #appShell .cf-workspace .breadcrumb{font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--screen-accent);font-weight:600}
+ #appShell .cf-workspace .btn{min-height:38px;padding:9px 14px;border-radius:9px;font-size:12px;line-height:1.4;box-shadow:none}
+ #appShell .cf-workspace .btn.primary{background:var(--screen-accent);border-color:var(--screen-accent);color:var(--screen-on-accent)}
+ #appShell .cf-workspace .btn.secondary{color:var(--screen-text);background:var(--screen-surface);border:1px solid var(--screen-border)}
+ #appShell .cf-workspace :is(button,input,select,summary):focus-visible{outline:2px solid var(--screen-ring);outline-offset:3px}
+ #appShell .cf-workspace .card{border-radius:14px;border:1px solid var(--screen-border);background:var(--screen-surface);box-shadow:0 2px 3px #13213b03;padding:22px}
+ #appShell .cf-nav{display:flex;gap:5px;flex-wrap:wrap;padding:0 0 15px;margin-bottom:22px;border-bottom:1px solid var(--screen-border)}
+ #appShell .cf-nav button{font-family:inherit;font-size:12px;line-height:1.5;font-weight:500;padding:9px 13px;border:1px solid transparent;border-radius:8px;background:transparent;color:var(--screen-muted);cursor:pointer;min-height:38px}
+ #appShell .cf-nav button:hover{background:var(--screen-soft);color:var(--screen-text)}
+ #appShell .cf-nav button[aria-current=page]{background:var(--screen-selected);color:var(--screen-accent);border-color:var(--screen-border);font-weight:600}
+ #appShell .cf-workspace .cf-section-head{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;margin:0 0 20px}
+ #appShell .cf-workspace .cf-section-head:has(.cf-step){justify-content:flex-start}
+ #appShell .cf-workspace .cf-section-head h2{font-size:15px;line-height:1.45;letter-spacing:-.02em;color:var(--screen-text);margin:0 0 4px}
+ #appShell .cf-workspace .cf-section-head p{font-size:11px;color:var(--screen-muted);line-height:1.7;margin:0}
+ #appShell .cf-step{width:30px;height:30px;flex-shrink:0;display:grid;place-items:center;border-radius:9px;background:var(--screen-selected);color:var(--screen-accent);font-size:12px;font-weight:700}
+ #appShell #view-conf-cadastro.cf-workspace #formConferencia{display:grid;grid-template-columns:minmax(0,1fr) 290px;gap:20px;align-items:start;padding:0;background:none;border:0;box-shadow:none}
+ #appShell .cf-entry-main{display:grid;gap:20px;min-width:0}
+ #appShell .cf-entry-main>.card,#appShell .cf-workspace .cf-entry-summary{margin:0}
+ #appShell .cf-workspace .cf-entry-summary{position:sticky;top:95px;min-width:0}
+ #appShell #view-conf-cadastro.cf-workspace .live-info{display:grid;grid-template-columns:1fr;gap:12px;margin:0 0 18px;padding:0;border:0;background:none}
+ #appShell #view-conf-cadastro.cf-workspace .live-info>div{border:0;background:none;border-radius:0;padding:0;display:grid;gap:4px}
+ #appShell #view-conf-cadastro.cf-workspace .live-info small{font-size:10px;color:var(--screen-muted);font-weight:400}
+ #appShell #view-conf-cadastro.cf-workspace .live-info strong{font-size:12px;font-weight:500;color:var(--screen-text)}
+ #appShell .cf-summary-counts{display:grid;gap:12px;padding-top:17px;border-top:1px solid var(--screen-border);margin:0 0 18px}
+ #appShell .cf-summary-counts>div{display:flex;justify-content:space-between;align-items:center;gap:12px}
+ #appShell .cf-summary-counts dt{font-size:11px;color:var(--screen-muted)}
+ #appShell .cf-summary-counts dd{font-size:13px;font-weight:650;color:var(--screen-text);font-variant-numeric:tabular-nums;margin:0}
+ #appShell #view-conf-cadastro.cf-workspace .conference-bottle-summary{padding:15px;border:1px solid var(--screen-border);border-radius:10px;background:var(--screen-selected);margin:0;gap:7px}
+ #appShell #view-conf-cadastro.cf-workspace .conference-bottle-summary span{font-size:10px;color:var(--screen-accent);font-weight:600;letter-spacing:0;text-transform:none}
+ #appShell #view-conf-cadastro.cf-workspace .conference-bottle-summary strong{font-size:25px;color:var(--screen-text);line-height:1.2;letter-spacing:-.025em}
+ #appShell #view-conf-cadastro.cf-workspace .conference-bottle-summary small{font-size:10px;line-height:1.65;color:var(--screen-muted)}
+ #appShell #view-conf-cadastro.cf-workspace .conference-bottle-summary.cf-summary-invalid{background:var(--screen-bad-bg);border-color:var(--screen-bad-text)}
+ #appShell #view-conf-cadastro.cf-workspace .cf-summary-invalid :is(span,strong,small){color:var(--screen-bad-text)}
+ #appShell .cf-summary-note{font-size:10px;color:var(--screen-muted);line-height:1.75;margin:13px 0 18px}
+ #appShell .cf-entry-summary .cf-submit{display:grid;gap:8px;padding-top:17px;border-top:1px solid var(--screen-border);margin:0}
+ #appShell #view-conf-cadastro.cf-workspace .conference-map-fields{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-bottom:14px}
+ #appShell #view-conf-cadastro.cf-workspace .conference-map-row{display:grid;gap:7px;padding:0}
+ #appShell #view-conf-cadastro.cf-workspace .conference-map-row label{font-size:11px;font-weight:600;color:var(--screen-text)}
+ #appShell #view-conf-cadastro.cf-workspace .conference-map-row input{height:41px;min-height:41px;font-size:13px;background:var(--screen-surface);border-color:var(--screen-border);border-radius:9px}
+ #appShell #view-conf-cadastro.cf-workspace .conference-map-row button{top:auto;bottom:4px;right:4px;height:33px;width:30px;background:var(--screen-soft);color:var(--screen-bad-text);font-size:16px;box-shadow:none}
+ #appShell #view-conf-cadastro.cf-workspace .conference-add-map{font-size:11px;min-height:34px;margin:0;padding:7px 10px}
+ #appShell .cf-count-search{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:7px 12px;padding-bottom:18px;border-bottom:1px solid var(--screen-border);margin-bottom:22px}
+ #appShell .cf-count-search label{grid-column:1/-1;font-size:11px;color:var(--screen-text);font-weight:600}
+ #appShell .cf-count-search input{width:100%;min-height:40px;font-size:12px;border:1px solid var(--screen-border);border-radius:9px;padding:10px 12px;color:var(--screen-text);background:var(--screen-surface)}
+ #appShell .cf-count-search small{font-size:10px;color:var(--screen-muted);white-space:nowrap}
+ #appShell #view-conf-cadastro.cf-workspace #confQuantityCards{display:grid;grid-template-columns:1fr;gap:26px;margin:0}
+ #appShell .cf-group-head{display:flex;align-items:center;gap:10px;margin-bottom:14px}
+ #appShell .cf-group-head>i{width:33px;height:33px;display:grid;place-items:center;background:var(--screen-soft);color:var(--screen-accent);border-radius:9px;flex-shrink:0}
+ #appShell .cf-group-head svg{width:21px;height:21px}
+ #appShell .cf-group-head h3{font-size:13px;font-weight:600;color:var(--screen-text);margin:0 0 3px}
+ #appShell .cf-group-head p{font-size:10px;line-height:1.6;color:var(--screen-muted);margin:0}
+ #appShell .cf-quantity-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:start}
+ #appShell #view-conf-cadastro.cf-workspace .conference-qty-card{display:grid;gap:13px;padding:16px;border:1px solid var(--screen-border);border-radius:11px;background:var(--screen-surface);box-shadow:none;margin:0}
+ #appShell #view-conf-cadastro.cf-workspace .cf-qty-heading label{font-size:12px;line-height:1.5;letter-spacing:0;text-transform:none;font-weight:600;color:var(--screen-text);margin:0;display:block}
+ #appShell .cf-qty-heading>small{display:block;font-size:10px;color:var(--screen-muted);margin-top:3px}
+ #appShell #view-conf-cadastro.cf-workspace .conference-qty-card>input{height:43px;min-height:43px;font-size:20px;line-height:1;font-weight:600;padding:9px 12px;background:var(--screen-soft);color:var(--screen-text);border:1px solid var(--screen-border);border-radius:8px;font-variant-numeric:tabular-nums;text-align:left}
+ #appShell #view-conf-cadastro.cf-workspace .conference-sale-toggle{display:flex;align-items:center;gap:12px;padding-top:11px;border-top:1px solid var(--screen-border)}
+ #appShell #view-conf-cadastro.cf-workspace .conference-sale-toggle>span{font-size:10px;font-weight:500;color:var(--screen-muted);margin-right:auto}
+ #appShell #view-conf-cadastro.cf-workspace .conference-sale-toggle label{display:flex;align-items:center;gap:5px;font-size:11px;font-weight:400;color:var(--screen-text);margin:0;cursor:pointer}
+ #appShell #view-conf-cadastro.cf-workspace .conference-sale-toggle input[type=radio]{appearance:auto;width:13px!important;height:13px!important;min-height:0;min-width:0;margin:0;padding:0;accent-color:var(--screen-accent);box-shadow:none;flex-shrink:0}
+ #appShell #view-conf-cadastro.cf-workspace .conference-sale-details{padding:10px;background:var(--screen-soft);border-color:var(--screen-border);border-radius:9px;gap:10px}
+ #appShell .cf-workspace [data-conf-sale-rows]{display:grid;gap:8px}
+ #appShell #view-conf-cadastro.cf-workspace .conference-sale-row{grid-template-columns:minmax(0,1fr) 63px 27px;gap:6px}
+ #appShell #view-conf-cadastro.cf-workspace .conference-sale-row :is(select,input){min-width:0;width:100%;height:36px;min-height:36px;padding:6px;font-size:10px;font-weight:400;border:1px solid var(--screen-border);border-radius:6px;background:var(--screen-surface);color:var(--screen-text)}
+ #appShell #view-conf-cadastro.cf-workspace .conference-sale-row button{width:27px;height:36px;background:var(--screen-surface);color:var(--screen-bad-text);border:1px solid var(--screen-border);border-radius:6px;font-size:14px}
+ #appShell .cf-workspace .conference-add-sale{font-size:10px;font-weight:500;color:var(--screen-accent);padding:3px 0}
+ #appShell .cf-search-empty{padding:20px;border:1px dashed var(--screen-border);border-radius:9px;font-size:12px;color:var(--screen-muted);text-align:center}
+ #appShell .cf-workspace .cf-filter-card{margin-bottom:18px}
+ #appShell .cf-workspace .cf-filter-card .cf-section-head{margin-bottom:16px}
+ #appShell :is(#view-conf-minhas,#view-conf-historico,#view-conf-dashboard).cf-workspace .cf-filters{display:flex;align-items:end;flex-wrap:wrap;gap:12px;padding:0;background:none;border:0;margin:0;grid-template-columns:none}
+ #appShell .cf-workspace .cf-filters>.field{flex:1 1 170px;min-width:0;margin:0;gap:7px}
+ #appShell .cf-workspace .cf-filters>.actions{flex:0 1 auto;margin:0;gap:8px}
+ #appShell .cf-workspace .cf-filters label{font-size:11px;font-weight:600;color:var(--screen-text)}
+ #appShell .cf-workspace .cf-filters :is(input,select){min-height:40px;width:100%;min-width:0;font-size:12px;padding:9px 11px;border:1px solid var(--screen-border);border-radius:9px;background:var(--screen-surface);color:var(--screen-text)}
+ #appShell .cf-workspace .cf-filters input:disabled{background:var(--screen-soft);color:var(--screen-muted)}
+ #appShell .cf-workspace .cf-filters :is(input,select)::placeholder{color:var(--screen-muted);opacity:1}
+ #appShell .cf-workspace .cf-records-card{margin-bottom:20px;min-width:0}
+ #appShell .cf-result-count{font-size:10px;color:var(--screen-muted);white-space:nowrap;padding:4px 0;font-variant-numeric:tabular-nums}
+ #appShell .cf-workspace .table-wrap{border:1px solid var(--screen-border);border-radius:10px;box-shadow:none;overflow:auto;max-width:100%;overscroll-behavior-x:contain}
+ #appShell .cf-workspace .table-wrap table{min-width:860px;width:100%;border-collapse:collapse}
+ #appShell .cf-workspace .table-wrap th{padding:12px;font-size:10px;font-weight:600;text-transform:none;letter-spacing:.02em;white-space:nowrap;color:var(--screen-muted);background:var(--screen-soft);border-color:var(--screen-border)}
+ #appShell .cf-workspace .table-wrap td{padding:15px 12px;font-size:12px;line-height:1.5;vertical-align:top;color:var(--screen-text);border-color:var(--screen-border);background:var(--screen-surface)}
+ #appShell .cf-workspace .table-wrap td>strong{font-size:12px;display:block;font-weight:550;color:var(--screen-text)}
+ #appShell .cf-workspace .table-wrap td small{display:block;font-size:10px;color:var(--screen-muted);line-height:1.6;margin-top:4px}
+ #appShell .cf-workspace .mini-btn{padding:8px 10px;font-size:10px;line-height:1.4;border-radius:7px;border:1px solid var(--screen-border);background:var(--screen-surface);color:var(--screen-accent);box-shadow:none;white-space:nowrap;cursor:pointer;min-height:33px}
+ #appShell .cf-workspace .cf-quantity-detail{min-width:150px;max-width:300px}
+ #appShell .cf-workspace .cf-quantity-detail summary{font-size:11px;cursor:pointer;color:var(--screen-accent);line-height:1.5;list-style-position:inside}
+ #appShell .cf-workspace .cf-quantity-detail summary>span{font-weight:550}
+ #appShell .cf-workspace .cf-quantity-detail summary small{margin:4px 0 0}
+ #appShell .cf-workspace .cf-quantity-detail dl{display:grid;gap:9px;border-top:1px solid var(--screen-border);padding:12px 0 0;margin:12px 0 0}
+ #appShell .cf-workspace .cf-quantity-detail dl>div{display:flex;align-items:baseline;justify-content:space-between;gap:15px}
+ #appShell .cf-workspace .cf-quantity-detail dt{font-size:10px;color:var(--screen-muted);white-space:normal}
+ #appShell .cf-workspace .cf-quantity-detail dd{font-size:11px;font-weight:600;margin:0;color:var(--screen-text);font-variant-numeric:tabular-nums}
+ #appShell .cf-workspace .cf-bottle-cell strong{font-size:16px!important;font-weight:600!important}
+ #appShell .cf-workspace .cf-muted{color:var(--screen-muted);font-size:11px}
+ #appShell .cf-workspace .cf-empty{text-align:center;padding:35px 16px!important;color:var(--screen-muted)!important}
+ #appShell .cf-workspace .cf-empty>strong{font-size:13px!important;color:var(--screen-text)}
+ #appShell #view-conf-dashboard.cf-workspace .cf-kpis{grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:20px}
+ #appShell #view-conf-dashboard.cf-workspace .cf-kpis .kpi{padding:18px;border-radius:12px;box-shadow:none;background:var(--screen-surface);border:1px solid var(--screen-border);min-height:112px;position:relative;display:flex;align-items:flex-start;flex-direction:column;gap:8px}
+ #appShell #view-conf-dashboard.cf-workspace .cf-kpis .kpi>span{font-size:11px;font-weight:500;color:var(--screen-muted)}
+ #appShell #view-conf-dashboard.cf-workspace .cf-kpis .kpi>strong{font-size:26px;color:var(--screen-text);line-height:1.2;letter-spacing:-.03em;font-weight:650;max-width:100%;overflow-wrap:anywhere}
+ #appShell #view-conf-dashboard.cf-workspace .cf-kpis .kpi>small{font-size:10px;color:var(--screen-muted)}
+ #appShell #view-conf-dashboard.cf-workspace .cf-metric-good>strong{color:var(--screen-good-text)!important}
+ #appShell #view-conf-dashboard.cf-workspace .cf-metric-warn>strong{color:var(--screen-warn-text)!important}
+ #appShell #view-conf-dashboard.cf-workspace .cf-metric-bad>strong{color:var(--screen-bad-text)!important}
+ #appShell #view-conf-dashboard.cf-workspace .conf-outcome-card{margin-bottom:20px}
+ #appShell #view-conf-dashboard.cf-workspace .conf-outcome-card .section-heading{margin:0 0 20px;padding:0;border:0}
+ #appShell #view-conf-dashboard.cf-workspace .conf-outcome-card .section-heading strong{font-size:15px;color:var(--screen-text)}
+ #appShell #view-conf-dashboard.cf-workspace .conf-outcome-card .section-heading span{font-size:11px;color:var(--screen-muted);margin-top:5px}
+ #appShell #view-conf-dashboard.cf-workspace .conf-outcome-layout{display:grid;grid-template-columns:170px minmax(0,1fr);gap:40px;max-width:820px;margin:auto}
+ #appShell #view-conf-dashboard.cf-workspace .conf-outcome-donut{width:165px;height:165px;max-width:none;max-height:none;padding:18px;box-sizing:border-box}
+ #appShell #view-conf-dashboard.cf-workspace .conf-outcome-donut>div{background:var(--screen-surface)}
+ #appShell #view-conf-dashboard.cf-workspace .conf-outcome-row{font-size:12px}
+ #appShell #view-conf-dashboard.cf-workspace .conf-outcome-track{height:7px;background:var(--screen-soft)}
+ #appShell #view-conf-dashboard.cf-workspace :is(.conf-outcome-track i.ok,.conf-dot.ok){background:var(--cf-chart-good)}
+ #appShell #view-conf-dashboard.cf-workspace :is(.conf-outcome-track i.warning,.conf-dot.warning){background:var(--cf-chart-warn)}
+ #appShell #view-conf-dashboard.cf-workspace :is(.conf-outcome-track i.neutral,.conf-dot.neutral){background:var(--cf-chart-neutral)}
+ #appShell .cf-scopes{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:18px;padding:4px;border:1px solid var(--screen-border);border-radius:10px;width:fit-content;max-width:100%;background:var(--screen-soft)}
+ #appShell .cf-scopes button{display:flex;gap:9px;align-items:center;justify-content:center;min-height:35px;font-size:11px;border:1px solid transparent;border-radius:7px;background:transparent;color:var(--screen-muted);padding:7px 11px;cursor:pointer}
+ #appShell .cf-scopes button>span{font-size:10px;background:var(--screen-surface);padding:1px 5px;border-radius:5px;color:var(--screen-muted);font-variant-numeric:tabular-nums}
+ #appShell .cf-scopes button[aria-pressed=true]{background:var(--screen-selected);color:var(--screen-accent);border-color:var(--screen-border);font-weight:600}
+ #appShell .cf-scopes button[aria-pressed=true]>span{color:var(--screen-accent)}
+ #appShell .cf-workspace .cf-status,#modal .cf-detail .cf-status{display:inline-flex;align-items:center;padding:4px 7px;border-radius:6px;font-size:10px;font-weight:600;line-height:1.4;white-space:nowrap;color:var(--screen-muted);background:var(--screen-soft)}
+ #appShell .cf-workspace .cf-status-OK,#modal .cf-detail .cf-status-OK{color:var(--screen-good-text);background:var(--screen-good-bg)}
+ #appShell .cf-workspace .cf-status-DIVERGENTE,#modal .cf-detail .cf-status-DIVERGENTE{color:var(--screen-bad-text);background:var(--screen-bad-bg)}
+ #appShell .cf-workspace .cf-status-SEM_BASE,#modal .cf-detail .cf-status-SEM_BASE{color:var(--screen-warn-text);background:var(--screen-warn-bg)}
+ #appShell .cf-impact{display:grid;gap:4px;font-size:11px;white-space:nowrap;font-variant-numeric:tabular-nums}
+ #appShell .cf-workspace .cf-positive{color:var(--screen-good-text)}
+ #appShell .cf-workspace .cf-negative{color:var(--screen-bad-text)}
+ #appShell .cf-ranking-grid{gap:18px;align-items:start}
+ #appShell .cf-ranking-card{margin:0;min-width:0}
+ #appShell .cf-ranking-card>summary{cursor:pointer;font-size:13px;font-weight:600;color:var(--screen-text);line-height:1.5}
+ #appShell .cf-ranking-card>summary small{display:block;font-weight:400;font-size:10px;color:var(--screen-muted);margin:4px 0 0 16px}
+ #appShell .cf-ranking-card[open] .table-wrap{margin-top:18px}
+ #appShell .cf-ranking-card .table-wrap table{min-width:500px}
+ #modal .cf-detail{color:var(--screen-text);line-height:1.6}
+ #modal .cf-detail-intro{display:flex;align-items:center;gap:15px;padding:0 0 18px;margin-bottom:18px;border-bottom:1px solid var(--screen-border)}
+ #modal .cf-detail-intro p{font-size:11px;margin:0;color:var(--screen-muted)}
+ #modal .cf-detail .conference-results h3{font-size:12px;font-weight:600;letter-spacing:0;text-transform:none;color:var(--screen-text);margin:25px 0 12px}
+ #modal .cf-detail .conference-product-card,#modal .cf-detail .conference-simple-list{border-color:var(--screen-border);background:var(--screen-surface);border-radius:11px}
+ #modal .cf-detail .conference-product-head{padding:15px;background:var(--screen-soft);border-color:var(--screen-border)}
+ #modal .cf-detail .conference-product-head h4{font-size:13px;color:var(--screen-text);font-weight:600}
+ #modal .cf-detail .conference-product-head small{font-size:10px;color:var(--screen-muted)}
+ #modal .cf-detail .conference-product-status{font-size:10px;border-radius:6px;font-weight:600}
+ #modal .cf-detail .conference-product-status.matched{background:var(--screen-good-bg);color:var(--screen-good-text)}
+ #modal .cf-detail .conference-product-status.different{background:var(--screen-bad-bg);color:var(--screen-bad-text)}
+ #modal .cf-detail .conference-product-status.no-base{background:var(--screen-warn-bg);color:var(--screen-warn-text)}
+ #modal .cf-detail .conference-phase{padding:13px 11px;background:var(--screen-surface);border-color:var(--screen-border)}
+ #modal .cf-detail .conference-phase:nth-last-child(-n+2){background:var(--screen-soft)}
+ #modal .cf-detail .conference-phase-label{font-size:10px;font-weight:600;color:var(--screen-muted)}
+ #modal .cf-detail :is(.conference-phase-line,.conference-simple-row){border-color:var(--screen-border)}
+ #modal .cf-detail .conference-phase-line small,#modal .cf-detail .conference-simple-metric small{color:var(--screen-muted);font-size:10px}
+ #modal .cf-detail .conference-phase-line strong,#modal .cf-detail .conference-simple-metric strong{font-size:12px;color:var(--screen-text);font-weight:600}
+ #modal .cf-detail .conference-simple-row{background:var(--screen-surface)}
+ #modal .cf-detail .conference-simple-row:nth-child(even){background:var(--screen-soft)}
+ #modal .cf-detail .conference-simple-name{font-size:11px;font-weight:600;color:var(--screen-text)}
+ #modal .cf-detail .conference-estimate-note{font-size:11px;color:var(--screen-muted);line-height:1.7}
+ #modal .cf-detail .value-negative{color:var(--screen-bad-text)!important}
+ #modal .cf-detail :is(.value-positive,.value-zero){color:var(--screen-good-text)!important}
+}
+@media(max-width:1200px){#appShell #view-conf-cadastro.cf-workspace #formConferencia{grid-template-columns:minmax(0,1fr) 255px}#appShell .cf-workspace .card{padding:18px}#appShell .cf-workspace .cf-history-filters>.field{flex-basis:140px}}
+@media(max-width:950px){#appShell #view-conf-cadastro.cf-workspace #formConferencia{grid-template-columns:1fr}#appShell .cf-workspace .cf-entry-summary{position:static}#appShell .cf-summary-counts{grid-template-columns:1fr 1fr;gap:14px 30px}#appShell #view-conf-cadastro.cf-workspace .live-info{grid-template-columns:1fr 1fr}#appShell .cf-entry-summary .cf-submit{display:flex;justify-content:flex-end}#appShell #view-conf-dashboard.cf-workspace .cf-kpis{grid-template-columns:repeat(3,minmax(0,1fr))}#appShell .cf-ranking-grid{grid-template-columns:1fr}}
+@media(max-width:600px){#appShell .cf-workspace .page-head h1{font-size:24px}#appShell .cf-nav{gap:4px;display:grid;grid-template-columns:1fr 1fr;margin-bottom:17px}#appShell .cf-nav button{font-size:11px;padding:8px 6px}#appShell .cf-workspace .card{padding:16px}#appShell .cf-workspace .cf-section-head{flex-wrap:wrap;gap:10px;margin-bottom:17px}#appShell .cf-workspace .cf-section-head h2{font-size:14px}#appShell .cf-workspace .cf-section-head p{font-size:10px}#appShell #view-conf-cadastro.cf-workspace .conference-map-fields{grid-template-columns:1fr}#appShell .cf-quantity-grid{grid-template-columns:1fr}#appShell .cf-summary-counts{grid-template-columns:1fr}#appShell .cf-entry-summary .cf-submit{display:grid}#appShell .cf-workspace .cf-filters>.field{flex-basis:calc(50% - 12px)}#appShell .cf-workspace .cf-filters>.actions{flex-basis:100%;display:flex;flex-wrap:nowrap}#appShell .cf-workspace .cf-filters .actions .btn{flex:1}#appShell .cf-workspace .cf-filters label{font-size:10px}#appShell .cf-workspace .cf-filters :is(input,select){font-size:12px}#appShell #view-conf-dashboard.cf-workspace .cf-kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}#appShell #view-conf-dashboard.cf-workspace .cf-kpis .kpi{padding:14px;min-height:110px}#appShell #view-conf-dashboard.cf-workspace .cf-kpis .kpi>strong{font-size:22px}#appShell #view-conf-dashboard.cf-workspace .cf-kpis .kpi>small{font-size:9px}#appShell #view-conf-dashboard.cf-workspace .conf-outcome-layout{grid-template-columns:1fr;gap:24px}#appShell #view-conf-dashboard.cf-workspace .conf-outcome-donut{margin:auto}#appShell .cf-scopes{display:grid;grid-template-columns:1fr 1fr;width:100%;box-sizing:border-box;gap:4px}#appShell .cf-scopes button{padding:7px;font-size:10px;gap:6px}#appShell .cf-workspace .cf-result-count{font-size:10px}#modal .cf-detail-intro{align-items:flex-start;flex-direction:column;gap:10px}#modal .cf-detail .detail-grid{grid-template-columns:1fr 1fr}#modal .cf-detail .conference-totals{grid-template-columns:1fr}}
+@media(prefers-reduced-motion:reduce){#appShell .cf-workspace *{transition:none!important;scroll-behavior:auto!important}}
+@media(max-width:600px){
+ #appShell .cf-workspace .cf-records-card .table-wrap{border:0;overflow:visible;border-radius:0}
+ #appShell .cf-workspace .cf-records-card table{display:block;min-width:0;width:100%}
+ #appShell .cf-workspace .cf-records-card thead{display:none}
+ #appShell .cf-workspace .cf-records-card tbody{display:grid;gap:13px}
+ #appShell .cf-workspace .cf-records-card tbody tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));border:1px solid var(--screen-border);border-radius:10px;overflow:hidden;background:var(--screen-surface);padding:5px}
+ #appShell .cf-workspace .cf-records-card tbody td{display:block;padding:10px;border:0;white-space:normal;min-width:0;overflow-wrap:anywhere;background:none}
+ #appShell .cf-workspace .cf-records-card tbody td[data-label]::before{content:attr(data-label);display:block;font-size:9px;color:var(--screen-muted);margin-bottom:6px;font-weight:400}
+ #appShell .cf-workspace .cf-records-card td:has(.cf-quantity-detail){grid-column:1/-1;border-top:1px solid var(--screen-border);border-bottom:1px solid var(--screen-border);margin:0 5px;padding-inline:5px}
+ #appShell .cf-workspace .cf-records-card .cf-quantity-detail{max-width:none;min-width:0}
+ #appShell .cf-workspace .cf-records-card td:last-child{align-self:end;display:flex;align-items:end;justify-content:flex-end}
+ #appShell .cf-workspace .cf-records-card td:last-child::before{display:none}
+ #appShell #view-conf-historico.cf-workspace .cf-records-card td:nth-child(3){grid-column:1/-1}
+ #appShell #view-conf-dashboard.cf-workspace .cf-records-card td:nth-child(2){grid-column:1/-1;grid-row:2}
+ #appShell .cf-workspace .cf-records-card .cf-empty{grid-column:1/-1}
+ #appShell .cf-workspace .cf-records-card .cf-empty:last-child{display:block}
+ #appShell :is(#view-conf-minhas,#view-conf-historico,#view-conf-dashboard).cf-workspace .cf-records-card td:last-child::before{content:none!important;display:none!important}
+}
