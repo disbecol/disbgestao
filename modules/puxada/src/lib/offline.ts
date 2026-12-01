@@ -1,4 +1,5 @@
 import {api,ApiError} from './api';
+import {checklistOwner,stepOwner} from './ownership';
 import type {CommandPayload,CommandReceipt,QueueEntry,TripCommand,TripSnapshot,Step} from './core';
 export type {CommandPayload,CommandReceipt,QueueEntry,TripCommand,TripSnapshot} from './core';
 export interface UserData {schemaVersion?:number;deviceId:string;sequence:number;snapshots:Record<string,TripSnapshot>;queue:Record<string,QueueEntry>}
@@ -45,11 +46,11 @@ export interface Transport {load(tripId:string):Promise<TripSnapshot>;send(tripI
 const defaultTransport:Transport={load:id=>api.get('/trips/'+id),send:(id,command)=>api.post('/trips/'+id+'/commands',command),receipt:id=>api.get('/commands/'+id)};
 const ordered=(entries:QueueEntry[])=>entries.sort((a,b)=>a.command.deviceSequence-b.command.deviceSequence||a.commandId.localeCompare(b.commandId));
 const semantic=(command:CommandPayload)=>command.kind==='RECORD_STEP'?'STEP:'+command.stageKey:command.kind==='SUBMIT_CHECKLIST'?'CHECK:'+command.checkpoint:command.kind+':'+command.occurrenceId;
-const userName=(state:TripSnapshot,owner:string)=>owner===state.driver1Id?state.driver1Name:state.driver2Name||'Motorista';
+const userName=(state:TripSnapshot,owner:string)=>owner===state.operatorUserId?state.operatorName||state.plate:owner===state.driver1Id?state.driver1Name:state.driver2Name||'Motorista';
 function nextStep(state:TripSnapshot):Step|null {
   const done=new Set(state.events.map(event=>event.stageKey)),step=[...state.steps].sort((a,b)=>a.order-b.order).find(stage=>!done.has(stage.key));
   if(!step)return null;const one=state.solo||step.executor===1;
-  return {...step,responsibleUserId:one?state.driver1Id:state.driver2Id||undefined,responsibleName:one?state.driver1Name:state.driver2Name||undefined};
+  return {...step,responsibleUserId:state.operatorUserId||(one?state.driver1Id:state.driver2Id||undefined),responsibleName:state.operatorUserId?state.operatorName||state.plate:one?state.driver1Name:state.driver2Name||undefined,driverUserId:one?state.driver1Id:state.driver2Id||undefined,driverName:one?state.driver1Name:state.driver2Name||undefined};
 }
 function refreshChecklist(state:TripSnapshot){
   if(state.checklistApplies===false||state.checklistRequired===false){state.pendingChecklist=null;return;}
@@ -75,7 +76,8 @@ export function projectTrip(server:TripSnapshot,entries:QueueEntry[],owner:strin
       const row=state.occurrences.find(occurrence=>occurrence.id===c.occurrenceId);if(!row||row.status==='CLOSED')continue;
       Object.assign(row,{status:'CLOSED',endedAt:c.occurredAt,endLocation:c.location,local:true});projected=true;
     }else if(c.kind==='SUBMIT_CHECKLIST'&&state.pendingChecklist){
-      state.checklists.push({id:'local:'+c.commandId,checkpoint:c.checkpoint,odometerKm:c.odometerKm,answers:c.answers,local:true});state.pendingChecklist=null;projected=true;refreshChecklist(state);
+      const gate=state.pendingChecklist,second=gate.driverNo===2;
+      state.checklists.push({id:'local:'+c.commandId,checkpoint:c.checkpoint,driverNo:gate.driverNo,userId:second?state.driver2Id:state.driver1Id,userName:second?state.driver2Name:state.driver1Name,recordedById:owner,recordedByName:userName(state,owner),odometerKm:c.odometerKm,answers:c.answers,local:true});state.pendingChecklist=null;projected=true;refreshChecklist(state);
     }
   }
   state.localPending=entries.length>0;if(!projected&&!state.nextStep&&state.status==='IN_PROGRESS')state.nextStep=nextStep(state);
@@ -112,13 +114,13 @@ export class TripStore {
       if(prior.some(entry=>entry.status==='CONFLICT'))throw new ApiError('PENDING_CONFLICT','Resolva a pendência desta viagem antes de continuar.');
       if(payload.kind==='RECORD_STEP'){
         if(state.nextStep?.key!==payload.stageKey)throw new ApiError('STAGE_CONFLICT','Atualize a viagem: esta não é a próxima etapa.',state,409);
-        if(state.nextStep?.responsibleUserId!==owner)throw new ApiError('WRONG_DRIVER','Esta etapa pertence ao outro motorista.',state,403);
+        if(stepOwner(state)!==owner)throw new ApiError('WRONG_DRIVER',state.operatorUserId?'Use a conta da placa desta carreta.':'Esta etapa pertence ao outro motorista.',state,403);
         if(state.occurrences.some(row=>row.status==='OPEN'))throw new ApiError('OCCURRENCE_OPEN','Encerre a ocorrência antes de continuar.',state,409);
         if(state.pendingChecklist)throw new ApiError('CHECKLIST_PENDING','Preencha o checklist antes de continuar.',state,409);
       }
       if(payload.kind==='SUBMIT_CHECKLIST'&&!state.pendingChecklist)throw new ApiError('CHECKLIST_DISABLED','Não há checklist exigido nesta etapa.');
       if(payload.kind==='SUBMIT_CHECKLIST'){
-        const gate=state.pendingChecklist,driverId=gate.driverNo===2?state.driver2Id:state.driver1Id;
+        const gate=state.pendingChecklist,driverId=checklistOwner(state,gate);
         if(driverId!==owner)throw new ApiError('WRONG_DRIVER','Este checklist pertence ao outro motorista.');
         if(gate.checkpoint!==payload.checkpoint)throw new ApiError('CHECKLIST_CONFLICT','Atualize o checklist desta etapa.');
         if(!Number.isSafeInteger(payload.odometerKm)||payload.odometerKm!<0)throw new ApiError('INVALID_ODOMETER','Informe uma quilometragem inteira válida.');
@@ -128,7 +130,7 @@ export class TripStore {
           if(!answer||!['OK','NOK'].includes(answer.answer)||answer.answer==='NOK'&&!String(answer.observation||'').trim())throw new ApiError('CHECKLIST_INCOMPLETE','Responda todas as perguntas; descreva cada NOK.');
         }
       }
-      if(['START_OCCURRENCE','END_OCCURRENCE'].includes(payload.kind)&&(state.pendingChecklist ? (state.pendingChecklist.driverNo===2?state.driver2Id:state.driver1Id) : state.nextStep?.responsibleUserId)!==owner)throw new ApiError('WRONG_DRIVER','A ocorrência pertence ao motorista responsável por este trecho.');
+      if(['START_OCCURRENCE','END_OCCURRENCE'].includes(payload.kind)&&(state.pendingChecklist?checklistOwner(state):stepOwner(state))!==owner)throw new ApiError('WRONG_DRIVER',state.operatorUserId?'Use a conta da placa desta carreta.':'A ocorrência pertence ao motorista responsável por este trecho.');
       if(payload.kind==='START_OCCURRENCE'&&state.occurrences.some(row=>row.status==='OPEN'))throw new ApiError('OCCURRENCE_OPEN','Encerre a ocorrência em andamento.');
       if(payload.kind==='END_OCCURRENCE'&&!state.occurrences.some(row=>row.id===payload.occurrenceId&&row.status==='OPEN'))throw new ApiError('OCCURRENCE_NOT_OPEN','Esta ocorrência já foi encerrada ou não está disponível.');
       const commandId=payload.commandId||crypto.randomUUID();if(data.queue[commandId])throw new ApiError('COMMAND_ID_CONFLICT','Identificador já utilizado por outro registro.');

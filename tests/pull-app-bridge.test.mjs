@@ -16,6 +16,20 @@ test('offline identity comes from the current shared session and never from a st
  const c=bridge();const session=await c.api.request('/auth/session');assert.equal(session.user.id,'user-one');assert.deepEqual(Array.from(session.user.allowedPages),['operations','history']);assert.equal(c.calls.length,0);
  await assert.rejects(c.api.request('/auth/login',{method:'POST',body:{username:'other',password:'unused'}}),e=>e.code==='SHARED_SESSION_REQUIRED');assert.equal(c.calls.length,0);
 });
+
+test('vehicle identity uses the shared plate account and cannot provision other users',async()=>{
+ const c=bridge();c.context.profile.role='CARRETA_PUXADA';c.context.profile.username='abc1d23';
+ assert.equal((await c.api.request('/auth/session')).user.role,'VEHICLE');
+ await assert.rejects(c.api.request('/vehicle-accounts',{method:'POST',body:{plate:'ABC1D23',password:'test-initial'}}),e=>e.status===403);
+});
+test('vehicle provisioning uses the current admin session and unit without returning the password',async()=>{
+ const c=bridge({permissions:['PULL_CONFIG','ADMIN_USERS']}),calls=[];
+ c.context.sb.functions={invoke:async(name,options)=>{calls.push({name,body:options.body});return {data:{ok:true,id:'new-user'},error:null};}};
+ const body={plate:'ABC-1D23',password:'test-initial',unitId:'Matriz'};
+ const result=await c.api.request('/vehicle-accounts',{method:'POST',body});
+ assert.equal(calls.length,1);assert.equal(calls[0].name,'admin-users');assert.equal(calls[0].body.action,'create-vehicle');assert.equal(calls[0].body.role,'CARRETA_PUXADA');assert.deepEqual(Array.from(calls[0].body.units),['Matriz']);assert.ok(!JSON.stringify(result).includes(body.password));
+ await assert.rejects(c.api.request('/vehicle-accounts',{method:'POST',body:{...body,unitId:'Outra unidade'}}),e=>e.status===403);assert.equal(calls.length,1);
+});
 test('commands retain the durable ID, original body and dependency chain in the SQL gateway',async()=>{
  const c=bridge({response:{saved:true}}),body={commandId:'stable',dependsOnCommandIds:['previous'],location:null,locationStatus:'TimedOut'};
  await c.api.request('/trips/trip/commands',{method:'POST',body});assert.equal(c.calls[0].name,'pull_app_request');assert.equal(c.calls[0].args.p_body,body);assert.equal(c.calls[0].args.p_path,'/trips/trip/commands');

@@ -10,6 +10,7 @@ const ROLE_LABELS = {
   COLABORADOR_ENTREGA:'Motorista',
   CONFERENTE:'Colaborador Armazém / Conferente',
   MOTORISTA_PUXADOR:'Motorista Puxador',
+  CARRETA_PUXADA:'Carreta de Puxada',
   VENDEDOR:'Vendedor',
   GERENTE_VENDAS:'Gerente de Vendas'
 };
@@ -63,6 +64,7 @@ const ROLE_PERMISSION_DEFAULTS = {
   CONFERENTE:['NRI_PENDING_VIEW','MARKETPLACE_RECEIVE','NRI_CREATE','NRI_PRINT','CONF_CREATE','CONF_OWN_HISTORY','FEFO_CREATE','FEFO_ACTIVE','FEFO_REPORT','MATERIAL_INVENTORY','MATERIAL_STOCK_VIEW','MATERIAL_CATALOG','MATERIAL_MOVEMENT','REFUGO_AFERIR','REFUGO_HISTORICO'],
   COLABORADOR_ENTREGA:['DELIVERY_DAMAGE_CREATE'],
   MOTORISTA_PUXADOR:['PULL_TRIP'],
+  CARRETA_PUXADA:['PULL_TRIP'],
   VENDEDOR:['SALES_DAMAGE_CREATE','SALES_DAMAGE_VIEW_OWN','SALES_STOCK_VALIDITY_VIEW','SALES_PRICING_VIEW'],
   GERENTE_VENDAS:['SALES_DAMAGE_CREATE','SALES_DAMAGE_VIEW_OWN','SALES_DAMAGE_VIEW_ALL','SALES_DAMAGE_REVIEW','SALES_STOCK_VALIDITY_VIEW','SALES_PRICING_VIEW']
 };
@@ -1216,7 +1218,7 @@ async function startApp(){
   if(canRotatingAsset()) { await loadRotatingAssetProducts(true); if(hasPerm('ROTATING_ASSET_CREATE'))await loadRotatingAssetCurrent(true); }
   if(hasAnyPerm('DELIVERY_DAMAGE_VIEW_ALL,DELIVERY_DAMAGE_REVIEW,DELIVERY_DAMAGE_POST')) loadAdminAvarias(true);
   if(hasAnyPerm('SALES_DAMAGE_VIEW_ALL,SALES_DAMAGE_REVIEW,SALES_DAMAGE_OVERRIDE,SALES_DAMAGE_POST')) loadSalesDamageManage(true);
-  openView(isPullDriver()?'puxada-viagem':'home',true);
+  openView(isPullDriver()||profile?.role==='CARRETA_PUXADA'?'puxada-viagem':'home',true);
 }
 function isAdmin(){return profile?.role==='ADMIN';}
 function isPullDriver(){return profile?.role==='MOTORISTA_PUXADOR';}
@@ -1239,8 +1241,8 @@ function applyRole(){
   document.querySelectorAll('.puxador-only:not([data-permission])').forEach(x=>x.classList.toggle('hidden',!isPullDriver()&&!hasPerm('PULL_TRIP')));
   document.querySelectorAll('.admin-only:not([data-permission]):not([data-permission-any])').forEach(x=>x.classList.toggle('hidden',!isAdmin()));
   document.querySelectorAll('[data-view="modulos-config"],#view-modulos-config').forEach(x=>x.classList.toggle('hidden',!isAdmin()));
-  document.querySelectorAll('[data-view="home"]').forEach(x=>x.classList.toggle('hidden',isPullDriver()));
-  if(activeView&&$(`view-${activeView}`)?.classList.contains('hidden'))openView(isPullDriver()?'puxada-viagem':'home',true);
+  document.querySelectorAll('[data-view="home"]').forEach(x=>x.classList.toggle('hidden',isPullDriver()||profile?.role==='CARRETA_PUXADA'));
+  if(activeView&&$(`view-${activeView}`)?.classList.contains('hidden'))openView(isPullDriver()||profile?.role==='CARRETA_PUXADA'?'puxada-viagem':'home',true);
 }
 function setNavAreaOpen(area,open){
   if(!area)return;
@@ -1393,7 +1395,7 @@ function openView(name,force=false){
   if(name==='returns-recurrence')name='returns-penalties';
   if(name==='returns-priorities')name='returns-priority-sheet';
   if(window.DISB_RETURNS?.FOLLOWUP_VIEWS?.includes(name)){returnsModule?.activateDashboardTab(name);name='returns-followup';}
-  if(name==='home'&&isPullDriver())name='puxada-viagem';
+  if(name==='home'&&(isPullDriver()||profile?.role==='CARRETA_PUXADA'))name='puxada-viagem';
   name=window.DISB_PULL_INTEGRATION?.redirect(name)||name;
   const v=$(`view-${name}`); if(!v||v.classList.contains('hidden'))return;
   if(activeView==='staff-directory'&&activeView!==name&&!staffDirectoryModule?.canChangeUnit())return;

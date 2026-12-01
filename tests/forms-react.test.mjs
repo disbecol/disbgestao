@@ -39,7 +39,7 @@ test('Forms uses its compiled React entry, shares the session and remains in the
   assert.ok(!/createClient|signInWithPassword|localStorage.*token/.test(main));
   const h = formsThemeHarness();
   assert.equal(h.engine, 'react-typescript');
-  assert.equal(h.globalApi.roleCatalog.length, 25, 'IIFE global exports must retain the shared role catalog in real browsers');
+  assert.equal(h.globalApi.roleCatalog.length, 26, 'IIFE global exports must retain the shared role catalog in real browsers');
   assert.ok(h.globalApi.roleCatalog.some(role=>role.code==='EMPILHADOR'));
   h.destroy();
 });
