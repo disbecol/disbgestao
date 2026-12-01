@@ -90,8 +90,9 @@
     const c={map:at('mapa'),code:at('cliente'),date:at('emissao'),invoice:at('nota'),series:at('serie'),name:at('nome'),amount:at('total'),status:at('status'),product:at('produto'),quantity:at('qtde'),driver:at('motorista'),city:at('cidade'),seller:at('vendedor')};
     const errors=[],groups=new Map(),seen=new Set();let duplicates=0,sourceRows=0;
     const branch=column(h.names,'filial'),expected=norm(unit).includes('caico')?'1':norm(unit).includes('pau dos ferros')?'6':'';
+    const required=[c.map,c.code,c.date,c.invoice,c.amount];
     for(let i=h.index+1;i<rows.length;i++){
-      const v=rows[i]||[];if(![c.map,c.code,c.date,c.invoice,c.amount].some(k=>text(v[k])))continue;if(unit&&branch>=0&&id(v[branch])!==expected)continue;if(['c','cancelado','cancelada'].includes(norm(v[c.status])))continue;sourceRows++;
+      const v=rows[i]||[];if(!required.some(k=>text(v[k])))continue;if(required.some(k=>/^#{2,}$/.test(text(v[k]))))continue;if(unit&&branch>=0&&id(v[branch])!==expected)continue;if(['c','cancelado','cancelada'].includes(norm(v[c.status])))continue;sourceRows++;
       const r={operation_date:day(v[c.date]),map_number:id(v[c.map]),customer_code:id(v[c.code]),customer_name:text(v[c.name]),invoice_number:id(v[c.invoice]),invoice_series:id(v[c.series]),order_amount_cents:cents(v[c.amount]),driver_code:id(v[c.driver]),city:text(v[c.city]),seller:text(v[c.seller])};
       if(!r.operation_date||!r.map_number||!r.customer_code||!r.invoice_number||r.order_amount_cents===null){issue(errors,i+1,'Pedido sem data, mapa, cliente, nota ou total válido.');continue;}
       r.row_key=key(r.operation_date,r.map_number,r.customer_code,r.invoice_number,r.invoice_series);
