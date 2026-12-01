@@ -26,3 +26,12 @@ test('a situação geral continua independente da etapa e nomes são tratados co
  const c=harness();c.rows[0].customer_name='<img src=x onerror=alert(1)>';c.api.render();assert.equal(c.document.querySelector('#tbodyAvariasAdmin img'),null);assert.match(c.document.getElementById('tbodyAvariasAdmin').textContent,/<img/);
  c.document.getElementById('avAdminStatus').value='PARCIAL';c.api.render();assert.deepEqual(c.shown(),['mixed']);c.stage('launch').click();assert.equal(c.shown().length,0);
 });
+
+test('a lista mostra os dados de cada produto e mantém caixas e unidades separadas',()=>{
+ const c=harness();Object.assign(c.rows[0].damage_items[0],{id:'p1',quantity:12,quantity_unit:'UNIDADE',reason:'Quebrado'});Object.assign(c.rows[0].damage_items[1],{id:'p2',quantity:2,quantity_unit:'CAIXA',reason:'Furada'});c.api.render();
+ const row=c.document.querySelector('#tbodyAvariasAdmin tr'),products=row.querySelectorAll('.dv-list-product');assert.equal(products.length,2);assert.match(products[0].textContent,/988 - BRAHMA/);assert.match(products[0].textContent,/Quebrado/);assert.match(products[0].textContent,/12 un\./);assert.match(products[0].textContent,/Lote: ABC/);assert.match(products[0].textContent,/Aguardando análise/);assert.match(products[1].textContent,/2 cx\./);assert.match(products[1].textContent,/Aguardando entrega/);assert.equal(products[0].querySelector('[data-damage-lot-request]').dataset.damageLotRequest,'mixed');assert.match(row.querySelector('.dv-list-product-count').textContent,/12 un\. · 2 cx\./);
+});
+
+test('a paginação limita a tela sem limitar a exportação das ocorrências filtradas',()=>{
+ const c=harness(),rows=Array.from({length:27},(_,i)=>({...c.rows[0],id:'r'+i,customer_code:String(100+i)}));c.api.setup(rows,'Matriz Caicó');c.api.render();assert.equal(c.shown().length,25);const controls=c.document.querySelectorAll('.dv-list-pagination button');controls[1].click();assert.deepEqual(c.shown(),['r25','r26']);c.api.export();assert.equal(c.downloads[0].rows.length,55);controls[0].click();assert.equal(c.shown().length,25);
+});

@@ -145,3 +145,25 @@ O dashboard conserva os cálculos do período e oferece seleções de Todas, Com
 A prévia isolada usou seis registros fictícios, nas quatro telas e em 1600/390 px nos dois temas. Foram verificados busca, preservação de quantidades e vendas, inclusão/remoção de mapas, filtros, expansão dos nove itens, comparativos completos e sem base, sem erros de JavaScript ou rolagem lateral da página. Os testes cobrem cálculos, envio com os nove campos, mapas duplicados, rótulos únicos, escape de conteúdo, filtro por situação e contraste. A publicação no sistema compartilhado permanece pendente da autorização solicitada para envio ao branch principal.
 
 A regressão final passou 105 testes, abrangendo Conferência, Pedidos, Avarias, Devoluções, recursos offline e navegação do Armazém. A verificação adicional dos campos compartilhados passou nos dois temas e larguras. O APK 1.8.1, código 307, foi gerado e seus 907 arquivos web foram comparados com a cópia final. Não houve teste em aparelho físico.
+
+## Continuação — Materiais, 01/12/2026
+
+Inventário, Estoque, Movimentações e Cadastro receberam navegação interna e organização por tarefa. O inventário distingue itens preenchidos, pendentes e com diferença; busca e atualização de uma linha preservam as quantidades e justificativas ainda não salvas nas outras. Uma contagem apagada impede a finalização, mesmo que houvesse valor salvo anteriormente. Estoque mantém indicadores da unidade e identifica saldo zero; catálogo e movimentação abrem seus editores quando solicitados. Materiais identificados mantêm etiquetas e condição de funcionamento nos argumentos originais das operações.
+
+A limpeza integral solicitada pelo usuário foi aplicada ao projeto Disb Gestão, com cópia local anterior à exclusão e transação com bloqueios e conferência do conteúdo. Foram excluídos 32 materiais e 84 registros relacionados, totalizando 116 registros nas oito tabelas do módulo. Uma consulta independente confirmou as oito tabelas vazias. Não houve mudança de schema ou permissões. A cópia dos dados não integra o repositório.
+
+A prévia isolada verificou as quatro telas em 1600 e 390 px, nos temas claro e escuro, incluindo cadastro inicial após limpeza, filtros de estoque, movimentação identificada e preservação de rascunhos durante o salvamento de outra linha. Não foram encontrados erros JavaScript ou rolagem horizontal da página.
+
+## Continuação — revisão completa de Avarias de Entrega, 01/12/2026
+
+Registro, Minhas avarias, Todas as avarias e Dashboard compartilham navegação interna com as permissões existentes. O registro apresenta o motivo antes do lote e da quantidade, mantendo os três passos, regras de foto/GPS, assinatura e envio offline. O acompanhamento pessoal explicita a etapa de cada produto e os totais em andamento e entregues.
+
+A lista de ocorrências apresenta todos os produtos de cada registro, com código/nome, quantidade e unidade, motivo, lote e etapa. Cliente, cidade, data, mapa e motorista permanecem visíveis. A paginação mostra até 25 ocorrências por página, preservando os filtros por etapa e a exportação de todo o conjunto filtrado. Quantidades em caixas e unidades são informadas separadamente.
+
+O detalhe tem cinco áreas: Produtos e ações, Comparar lotes, Fotos e localização, Dados e comprovantes e Histórico. A comparação coloca os dados informados e os recebimentos NRI lado a lado, usando produto, lote normalizado e unidade. Os estados de lote encontrado, outros lotes, ausência de NRI, lote não informado e falha de consulta são distintos. O acesso pela lista seleciona o produto correspondente. As consultas NRI percorrem páginas, descartam respostas de outra unidade e permitem atualização sem reconstruir os campos de decisão. Seleção em lote fica recolhida; a justificativa de cancelamento abre fora dessa seção para permanecer visível.
+
+O dashboard concentra quatro indicadores principais e mantém quantidades e prazo médio numa faixa secundária. Filtros adicionais e tabelas de valores ficam expansíveis. As oito análises e seus cálculos permanecem disponíveis, sem importação de planilhas.
+
+Os testes de comparação exercitam normalização, recebimentos com múltiplos lotes, mais de mil NRIs, falha/repetição da consulta e mudança de unidade durante o carregamento. A prévia do navegador cobriu as quatro telas, cinco abas do detalhe, dados de nove produtos, filtros, fotos, histórico, assinatura e abertura da justificativa, em 1600/390 px e nos dois temas. A regressão de Materiais, Avarias, Conferência, Pedidos, apresentação e navegação do Armazém passou em 201 testes. A publicação no sistema compartilhado continua pendente da autorização para envio ao branch principal.
+
+O build TypeScript/Vite e a sincronização Android foram concluídos. O APK 1.8.1, código 308, foi gerado e seus 910 arquivos web foram comparados byte a byte com a cópia final. Não houve teste em aparelho físico.

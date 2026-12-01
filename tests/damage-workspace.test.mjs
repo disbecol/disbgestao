@@ -26,7 +26,7 @@ async function workspace(statuses=['LANCADO'],permissions=['DELIVERY_DAMAGE_REVI
 }
 test('delivery opens with product, status and working primary action visible, without stage tabs or eye',async()=>{
  const c=await workspace();
- assert.equal(c.body.querySelectorAll('[role=tab]').length,4);
+ assert.equal(c.body.querySelectorAll('[role=tab]').length,5);
  assert.equal(c.body.querySelector('[data-damage-details-toggle]'),null);
  assert.equal(c.body.querySelector('.damage-counts'),null);
  assert.equal(c.body.querySelector('.damage-stage-nav'),null);
@@ -46,6 +46,7 @@ test('documents, evidence and audit have separate panels while cancellation stay
  c.body.querySelector('[data-damage-view=products]').click();
  const products=c.body.querySelector('.damage-v2-products');products.querySelector('[data-delivery-cancel]').click();
  assert.ok(products.querySelector('.damage-decision-panel textarea'));assert.equal(products.closest('[hidden]'),null);
+ assert.equal(products.querySelector('.damage-decision-panel').closest('details'),null,'justificativa deve ficar visível fora das ações em lote recolhidas');
  c.window.damageTest.close();assert.equal(c.body.classList.contains('damage-detail-v2'),false);
 });
 

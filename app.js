@@ -2108,6 +2108,38 @@ async function submitAvaria(e){
 }
 async function uploadStorage(path,blob){const {error}=await sb.storage.from('avarias').upload(path,blob,{contentType:'image/jpeg',upsert:false});if(error)throw error;}
 let adminAvarias=[];let lotNriMap=new Map();
+let deliveryLotLookupUnit='',deliveryLotLookupByCode=new Map(),deliveryLotLookupEpoch=0;
+async function ensureDeliveryDamageLots(items,unit=activeUnit,{refresh=false}={}){
+  if(!unit||unit!==activeUnit||!hasAnyPerm('DELIVERY_DAMAGE_VIEW_ALL,DELIVERY_DAMAGE_REVIEW,DELIVERY_DAMAGE_POST'))return;
+  if(deliveryLotLookupUnit!==unit){deliveryLotLookupUnit=unit;deliveryLotLookupEpoch++;deliveryLotLookupByCode.clear();lotNriMap=new Map();}
+  const epoch=deliveryLotLookupEpoch;
+  const codes=[...new Set(items.map(deliveryDamageItemProductCode).filter(Boolean))].filter(code=>refresh||deliveryLotLookupByCode.get(code)!=='loaded');
+  for(const group of chunks(codes,100)){
+    group.forEach(code=>deliveryLotLookupByCode.set(code,'loading'));
+    try{
+      const data=[];
+      for(let offset=0;;offset+=1000){
+        const page=await sb.from('nris').select('nri,lot,product_code,product_name,validity_date,unit,receipt_date,plate').eq('unit',unit).in('product_code',group).order('id').range(offset,offset+999);
+        if(epoch!==deliveryLotLookupEpoch||unit!==activeUnit||unit!==deliveryLotLookupUnit)return;if(page.error)throw page.error;
+        data.push(...(page.data||[]));if((page.data||[]).length<1000)break;
+      }
+      for(const key of [...lotNriMap.keys()])if(group.includes(key.split('|')[0]))lotNriMap.delete(key);
+      for(const row of data||[]){if(row.unit&&row.unit!==unit)continue;for(const lot of splitMultiLots(row.lot)){const key=normalizeCode(row.product_code)+'|'+sanitizeLot(lot);if(!lotNriMap.has(key))lotNriMap.set(key,[]);lotNriMap.get(key).push(row);}}
+      group.forEach(code=>deliveryLotLookupByCode.set(code,'loaded'));
+    }catch(error){if(epoch!==deliveryLotLookupEpoch||unit!==activeUnit)return;group.forEach(code=>deliveryLotLookupByCode.set(code,'error'));}
+  }
+}
+function deliveryDamageLotComparison(item){
+  const productCode=deliveryDamageItemProductCode(item),lot=sanitizeLot(item?.lot),state=deliveryLotLookupUnit===activeUnit?deliveryLotLookupByCode.get(productCode):null;
+  const base={productCode,lot,unit:activeUnit,matches:[],candidates:[]};
+  if(!lot)return {...base,status:'NO_LOT'};
+  if(!hasAnyPerm('DELIVERY_DAMAGE_VIEW_ALL,DELIVERY_DAMAGE_REVIEW,DELIVERY_DAMAGE_POST'))return {...base,status:'RESTRICTED'};
+  if(state!=='loaded')return {...base,status:state==='error'?'ERROR':state==='loading'?'LOADING':'UNKNOWN'};
+  const candidates=[],seen=new Set();
+  for(const [key,records] of lotNriMap){if(key.split('|')[0]!==productCode)continue;for(const row of records){if(row.unit&&row.unit!==activeUnit)continue;const comparedLot=key.slice(key.indexOf('|')+1),identity=[row.nri,comparedLot,row.validity_date,row.receipt_date,row.unit].join('|');if(seen.has(identity))continue;seen.add(identity);candidates.push({...row,compared_lot:comparedLot});}}
+  const matches=candidates.filter(row=>row.compared_lot===lot);
+  return {...base,candidates,matches,status:matches.length?'MATCH':candidates.length?'DIFFERENT_LOTS':'NO_RECORD'};
+}
 async function loadAdminAvarias(silent=false){
   if(!hasAnyPerm('DELIVERY_DAMAGE_VIEW_ALL,DELIVERY_DAMAGE_REVIEW,DELIVERY_DAMAGE_POST'))return;
   try{
@@ -2149,7 +2181,7 @@ function exportDeliveryDamageCsv(){
   });
   downloadCsv(`avarias_entrega_${activeUnit?norm(activeUnit).replace(/[^a-z0-9]+/g,'_')+'_':''}${localIsoDate(new Date())}.csv`,[headers,...rows]);
 }
-function onAdminAvariaClick(e){const b=e.target.closest('button[data-id]');if(!b)return;showAvariaDetail(b.dataset.id);}
+async function onAdminAvariaClick(e){const b=e.target.closest('button[data-id],button[data-damage-lot-request]');if(!b)return;await showAvariaDetail(b.dataset.id||b.dataset.damageLotRequest);if(b.dataset.damageLotRequest){const body=$('modalBody'),card=[...body.querySelectorAll('.damage-admin-item')].find(card=>card.dataset.item===b.dataset.lotItem),link=card?.querySelector('.dv-product-lot-link');if(link)link.click();else body.querySelector('[data-damage-view=lots]')?.click();body.scrollTop=0;}}
 async function showAvariaDetail(id){
   const r=adminAvarias.find(x=>x.id===id);if(!r)return;currentAvariaDetail=r;const items=r.damage_items||[];
   const paths=[r.signature_path,...items.flatMap(i=>itemEvidencePhotos(i).map(p=>p.photo_path))].filter(Boolean);
@@ -5227,7 +5259,7 @@ function showDamageDecisionPanel({status,count,label,onConfirm,onError}){
   panel.setAttribute('aria-label',`${verb} ${count} produto${count===1?'':'s'}`);
   panel.innerHTML=`<div class="damage-decision-head"><div><small>${esc(label)}</small><strong>${verb} ${count} produto${count===1?'':'s'}</strong></div><button type="button" class="damage-decision-close" data-decision-cancel aria-label="Fechar justificativa">×</button></div><label for="damageDecisionNote">Justificativa ${mandatory?'*':'(opcional)'}</label><textarea id="damageDecisionNote" rows="3" maxlength="500" placeholder="${cancel?'Informe por que a avaria será cancelada.':reject?'Informe o motivo da reprovação.':'Se desejar, informe o motivo da aprovação.'}"></textarea><small class="damage-decision-help">${cancel?'O cancelamento fica registrado no histórico. Se o produto já foi lançado em outro sistema, corrija-o também lá.':'A decisão e a justificativa ficam registradas na auditoria.'}</small><div class="damage-decision-actions"><button type="button" class="btn secondary" data-decision-cancel>Voltar</button><button type="button" class="btn ${mandatory?'danger':'success'}" data-decision-confirm>Confirmar ${cancel?'cancelamento':reject?'reprovação':'aprovação'}</button></div>`;
   const target=body.querySelector('.damage-v2-panel:not([hidden])')||body;
-  const anchor=target.querySelector('.damage-selection-bar');
+  const anchor=target.querySelector('.dv-batch')||target.querySelector('.damage-selection-bar');
   if(anchor)anchor.after(panel);else target.prepend(panel);
   panel.querySelectorAll('[data-decision-cancel]').forEach(button=>button.addEventListener('click',()=>{panel.remove();trigger?.focus?.();}));
   const confirmButton=panel.querySelector('[data-decision-confirm]');
@@ -5241,8 +5273,8 @@ function showDamageDecisionPanel({status,count,label,onConfirm,onError}){
   panel.scrollIntoView({block:'nearest',behavior:'smooth'});
   panel.querySelector('textarea')?.focus({preventScroll:true});
 }
-function openModal(title,subtitle,body,actions=[]){cleanupDamageGeoMap();window.DISB_FORMS_UI?.release?.($('modalBody'));window.DISB_FORMS_UI?.release?.($('modalActions'));$('modalTitle').textContent=title;$('modalSubtitle').textContent=subtitle||'';$('modalBody').classList.remove('damage-review-workspace','damage-review-delivery','damage-detail-v2');$('modalBody').innerHTML=body||'';const a=$('modalActions');a.hidden=false;a.innerHTML='';actions.forEach(x=>{const b=document.createElement('button');b.className=`btn ${x.class||'secondary'}`;b.textContent=x.label;b.addEventListener('click',x.onClick);a.appendChild(b);});$('modal').classList.add('open');}
-function closeModal(){if(printOperation&&$('modalTitle')?.textContent==='Confirmar impressão'){void finishPrint('CANCELADO');return;}closeDamagePhotoViewer();cleanupPullMaps();cleanupDamageGeoMap();window.DISB_FORMS_UI?.release?.($('modalBody'));window.DISB_FORMS_UI?.release?.($('modalActions'));$('modal').classList.remove('open');$('modalBody').onchange=null;$('modalBody').onclick=null;$('modalBody').classList.remove('damage-review-workspace','damage-review-delivery','damage-detail-v2');$('modalBody').innerHTML='';$('modalActions').hidden=false;$('modalActions').innerHTML='';}
+function openModal(title,subtitle,body,actions=[]){cleanupDamageGeoMap();window.DISB_FORMS_UI?.release?.($('modalBody'));window.DISB_FORMS_UI?.release?.($('modalActions'));$('modalTitle').textContent=title;$('modalSubtitle').textContent=subtitle||'';$('modalBody').classList.remove('damage-review-workspace','damage-review-delivery','damage-detail-v2','damage-detail-v3');$('modalBody').innerHTML=body||'';const a=$('modalActions');a.hidden=false;a.innerHTML='';actions.forEach(x=>{const b=document.createElement('button');b.className=`btn ${x.class||'secondary'}`;b.textContent=x.label;b.addEventListener('click',x.onClick);a.appendChild(b);});$('modal').classList.add('open');}
+function closeModal(){if(printOperation&&$('modalTitle')?.textContent==='Confirmar impressão'){void finishPrint('CANCELADO');return;}closeDamagePhotoViewer();cleanupPullMaps();cleanupDamageGeoMap();window.DISB_FORMS_UI?.release?.($('modalBody'));window.DISB_FORMS_UI?.release?.($('modalActions'));$('modal').classList.remove('open');$('modalBody').onchange=null;$('modalBody').onclick=null;$('modalBody').classList.remove('damage-review-workspace','damage-review-delivery','damage-detail-v2','damage-detail-v3');$('modalBody').innerHTML='';$('modalActions').hidden=false;$('modalActions').innerHTML='';}
 function damageReviewProductIdentity(item,index){
   const raw=String(item?.product_text||'').trim();
   const parts=raw.match(/^([A-Za-z0-9]+)\s*[-–—•]\s*(.+)$/);
@@ -5341,7 +5373,7 @@ function setupDamageReviewWorkspace(kind){
       frame.replaceWith(link);
     });
   });
-  if(kind==='delivery'&&window.DISB_DAMAGE_WORKSPACE){window.DISB_DAMAGE_WORKSPACE.setup(body,cards,actions);return;}
+  if(kind==='delivery'&&window.DISB_DAMAGE_WORKSPACE){window.DISB_DAMAGE_WORKSPACE.setup(body,cards,actions,{getLotComparison:id=>deliveryDamageLotComparison(currentAvariaDetail?.damage_items?.find(item=>String(item.id)===String(id))),refreshLots:()=>ensureDeliveryDamageLots(currentAvariaDetail?.damage_items||[],activeUnit,{refresh:true})});return;}
   const resetProducts=kind==='delivery'?setupDeliveryDamageProductDisclosure(cards):()=>{};
   const hero=body.querySelector(':scope > .damage-request-hero');
   const nav=document.createElement('nav');nav.className='damage-stage-nav';nav.setAttribute('aria-label','Etapas da avaria');
@@ -6197,7 +6229,7 @@ async function loadAdminAvarias(silent=false){
   }catch(e){if(!silent)toast(humanDeliveryDamageError(e),'error');}
 }
 function renderAdminAvarias(){
-  if(window.DISB_DAMAGE_WORKSPACE?.renderList){window.DISB_DAMAGE_WORKSPACE.renderList(filteredAdminAvarias(false),{unit:activeUnit,onChange:renderAdminAvarias,formatDate:fmtDate});return;}
+  if(window.DISB_DAMAGE_WORKSPACE?.renderList){window.DISB_DAMAGE_WORKSPACE.renderList(filteredAdminAvarias(false),{unit:activeUnit,onChange:renderAdminAvarias,formatDate:fmtDate,getLotComparison:deliveryDamageLotComparison});return;}
   const arr=filteredAdminAvarias();
   $('tbodyAvariasAdmin').innerHTML=arr.length?arr.map(r=>{const items=r.damage_items||[],matches=items.filter(i=>lotNriMap.has(deliveryDamageLotKey(i))).length,photos=items.reduce((n,i)=>n+itemEvidencePhotos(i).length,0);return `<tr><td>${fmtDate(r.occurrence_date)}<strong>PDV ${esc(r.customer_code)} • ${esc(r.customer_name)}</strong><small>${esc(r.city)} • Mapa ${esc(r.map_number)}</small></td><td>${esc(r.delivery_name)}</td><td><strong>${items.length} produto(s)</strong><small>${photos} foto(s)</small></td><td>${matches===items.length&&items.length?'<span class="status approved">Todos compatíveis</span>':matches?'<span class="status partial">Parcial</span>':'<span class="status rejected">Não encontrados</span>'}</td><td>${statusBadge(r.status)}</td><td><button class="mini-btn" data-id="${r.id}">Visualizar</button></td></tr>`;}).join(''):'<tr><td colspan="6">Nenhuma avaria.</td></tr>';
 }
@@ -6317,6 +6349,7 @@ function canCancelDeliveryDamageStatus(status,canReview,canPost){
 }
 async function showAvariaDetail(id){
   const r=adminAvarias.find(x=>x.id===id);if(!r)return;currentAvariaDetail=r;const items=[...(r.damage_items||[])].sort((a,b)=>Number(a.item_order||0)-Number(b.item_order||0));
+  const detailUnit=activeUnit;await ensureDeliveryDamageLots(items,detailUnit);if(detailUnit!==activeUnit||currentAvariaDetail?.id!==id)return;
   const paths=[r.signature_path,...items.flatMap(i=>itemEvidencePhotos(i).map(p=>p.photo_path))].filter(Boolean);
   const signedPairs=await Promise.all(paths.map(async path=>{const {data}=await sb.storage.from('avarias').createSignedUrl(path,3600);return [path,data?.signedUrl||''];}));
   const signed=new Map(signedPairs),signatureUrl=signed.get(r.signature_path)||'',canReview=hasPerm('DELIVERY_DAMAGE_REVIEW'),canPost=hasPerm('DELIVERY_DAMAGE_POST');
@@ -8039,8 +8072,8 @@ function renderDeliveryDamageMy(){
   const count=$('avMyCount');if(count)count.textContent=`${rows.length} avaria${rows.length===1?'':'s'} encontrada${rows.length===1?'':'s'}`;
   box.innerHTML=rows.length?rows.map(r=>{
     const items=[...(r.damage_items||[])].sort((a,b)=>Number(a.item_order||0)-Number(b.item_order||0));
-    const products=items.map((i,index)=>`<section class="delivery-my-product"><div class="delivery-my-product-main">${damageReviewProductIdentity(i,index)}<div class="delivery-my-product-meta"><span><small>QUANTIDADE</small><strong>${fmtNum(i.quantity)} ${esc(i.quantity_unit||'')}</strong></span><span><small>LOTE</small><strong>${esc(i.lot||'—')}</strong></span><span><small>MOTIVO</small><strong>${esc(i.reason||'—')}</strong></span></div></div><div class="delivery-my-product-status"><small>STATUS DO PRODUTO</small>${statusBadge(i.status)}</div></section>`).join('');
-    return `<article class="delivery-my-card"><header class="delivery-my-card-head"><div><small>${fmtDate(r.occurrence_date)}</small><h2>PDV ${esc(r.customer_code||'—')} · ${esc(r.customer_name||'—')}</h2><span>${esc(r.city||'—')} · Registrada em ${fmtDateTime(r.created_at)}</span></div><span class="delivery-my-map">Mapa ${esc(r.map_number||'—')}</span></header><div class="delivery-my-card-body"><div class="delivery-my-card-label">${items.length} produto${items.length===1?'':'s'} nesta avaria</div><div class="delivery-my-products">${products||'<div class="empty-state">Nenhum produto disponível.</div>'}</div><div class="delivery-my-card-actions"><button type="button" class="btn secondary" data-my-damage-receipt="${esc(r.id)}">Reenviar comprovante de avaria</button></div></div></article>`;
+    const products=items.map((i,index)=>`<section class="delivery-my-product"><div class="delivery-my-product-main">${damageReviewProductIdentity(i,index)}<div class="delivery-my-product-meta"><span><small>QUANTIDADE</small><strong>${fmtNum(i.quantity)} ${esc(i.quantity_unit||'')}</strong></span><span><small>LOTE</small><strong>${esc(i.lot||'—')}</strong></span><span><small>MOTIVO</small><strong>${esc(i.reason||'—')}</strong></span></div></div><div class="delivery-my-product-status"><small>ETAPA DO PRODUTO</small><span class="status dv-own-status is-${esc(i.status)}">${esc(({PENDENTE:'Aguardando análise',APROVADO:'Aguardando lançamento',LANCADO:'Aguardando entrega',ENTREGUE:'Entregue',REPROVADO:'Reprovada',CANCELADO:'Cancelada'})[i.status]||i.status)}</span></div></section>`).join('');
+    return `<article class="delivery-my-card"><header class="delivery-my-card-head"><div><small>${fmtDate(r.occurrence_date)}</small><h2>PDV ${esc(r.customer_code||'—')} · ${esc(r.customer_name||'—')}</h2><span>${esc(r.city||'—')} · Registrada em ${fmtDateTime(r.created_at)}</span></div><span class="delivery-my-map">Mapa ${esc(r.map_number||'—')}</span></header><div class="delivery-my-card-body"><div class="delivery-my-card-label"><strong>${items.length} produto${items.length===1?'':'s'}</strong><span>${items.filter(i=>['PENDENTE','APROVADO','LANCADO'].includes(i.status)).length} em andamento · ${items.filter(i=>i.status==='ENTREGUE').length} entregue(s)</span></div><div class="delivery-my-products">${products||'<div class="empty-state">Nenhum produto disponível.</div>'}</div><div class="delivery-my-card-actions"><button type="button" class="btn secondary" data-my-damage-receipt="${esc(r.id)}">Reenviar comprovante de avaria</button></div></div></article>`;
   }).join(''):'<div class="empty-state">Nenhuma avaria encontrada para os filtros selecionados.</div>';
   hydrateSalesDamageProductImages(box);
 }
@@ -8064,8 +8097,12 @@ async function onDeliveryDamageMyReceipt(event){
 }
 loadAdminAvarias = async function(silent=false){
   if(!hasAnyPerm('DELIVERY_DAMAGE_VIEW_ALL,DELIVERY_DAMAGE_REVIEW,DELIVERY_DAMAGE_POST'))return;
-  try{const {data,error}=await sb.from('damage_requests').select('*,damage_items(*,damage_item_photos(*))').eq('unit',activeUnit).order('created_at',{ascending:false}).limit(1000);if(error)throw error;adminAvarias=data||[];const codes=[...new Set(adminAvarias.flatMap(r=>r.damage_items||[]).map(deliveryDamageItemProductCode).filter(Boolean))];lotNriMap=new Map();for(const chunk of chunks(codes,100)){const q=await sb.from('nris').select('nri,lot,product_code,product_name,validity_date,unit').eq('unit',activeUnit).in('product_code',chunk);if(q.error)throw q.error;(q.data||[]).forEach(n=>{splitMultiLots(n.lot).forEach(lot=>{const k=`${normalizeCode(n.product_code)}|${sanitizeLot(lot)}`;if(!lotNriMap.has(k))lotNriMap.set(k,[]);lotNriMap.get(k).push(n);});});}renderAdminAvarias();if($('badgeAvarias'))$('badgeAvarias').textContent=adminAvarias.filter(r=>(r.damage_items||[]).some(i=>['PENDENTE','APROVADO','LANCADO'].includes(i.status))).length;
-    if(window.DisbReceiptValidation?.isCodeSearch($('avAdminBusca')?.value))searchAdminDamageReceipt();}catch(e){if(!silent)toast(humanDeliveryDamageError(e),'error');}
+  const unit=activeUnit;
+  try{const {data,error}=await sb.from('damage_requests').select('*,damage_items(*,damage_item_photos(*))').eq('unit',unit).order('created_at',{ascending:false}).limit(1000);if(unit!==activeUnit)return;if(error)throw error;adminAvarias=data||[];
+    await ensureDeliveryDamageLots(adminAvarias.flatMap(r=>r.damage_items||[]),unit,{refresh:true});if(unit!==activeUnit)return;renderAdminAvarias();
+    if($('badgeAvarias'))$('badgeAvarias').textContent=adminAvarias.filter(r=>(r.damage_items||[]).some(i=>['PENDENTE','APROVADO','LANCADO'].includes(i.status))).length;
+    if(window.DisbReceiptValidation?.isCodeSearch($('avAdminBusca')?.value))searchAdminDamageReceipt();
+  }catch(e){if(unit===activeUnit&&!silent)toast(humanDeliveryDamageError(e),'error');}
 };
 
 addNriDraftItem = function(){
@@ -10576,6 +10613,7 @@ let materialInventoryIdentifierDraftV171=[];
 let materialInventoryIdentifierItemV171=null;
 let materialEditIdV171=null;
 let materialEventsBoundV171=false;
+const materialInventoryDraftsV171=new Map();
 
 function canMaterialsV171(){
   return hasAnyPerm('MATERIAL_INVENTORY,MATERIAL_STOCK_VIEW,MATERIAL_CATALOG,MATERIAL_MOVEMENT');
@@ -10682,7 +10720,7 @@ function fillMaterialSelectsV171(){
   const options=materialsCatalogV171.filter(x=>x.active!==false).map(x=>`<option value="${esc(x.id)}">${esc(x.code)} • ${esc(x.name)}</option>`).join('');
   const move=$('matMoveMaterial');
   if(move){const old=move.value;move.innerHTML=`<option value="">Selecione...</option>${options}`;if([...move.options].some(o=>o.value===old))move.value=old;}
-  updateMaterialMovementModeV171();
+  updateMaterialMovementModeV171();paintMaterialSetupV171();
 }
 
 function renderMaterialCatalogV171(){
@@ -10695,19 +10733,42 @@ function renderMaterialCatalogV171(){
     if(status==='INACTIVE'&&m.active!==false)return false;
     return true;
   });
-  body.innerHTML=rows.length?rows.map(m=>`<tr>
-    <td><strong>${esc(m.code)}</strong></td>
-    <td><strong>${esc(m.name)}</strong><small>${esc(m.notes||'')}</small></td>
-    <td>${esc(m.category||'—')}</td>
-    <td>${esc(m.stock_unit||'UNIDADE')}</td>
-    <td>${m.requires_identifier?'<span class="mat-badge info">Identificador individual</span>':'<span class="mat-badge neutral">Quantidade</span>'}</td>
-    <td>${materialNumberV171(m.minimum_stock)}</td>
-    <td>${materialStatusBadgeV171(m.active!==false)}</td>
-    <td><button type="button" class="btn secondary compact" data-mat-edit="${esc(m.id)}">Editar</button></td>
-  </tr>`).join(''):'<tr><td colspan="8"><div class="empty-state">Nenhum material encontrado.</div></td></tr>';
+  body.innerHTML=window.DISB_MATERIALS_UI.catalogRows(rows,{canEdit:hasPerm('MATERIAL_CATALOG'),hasCatalog:materialsCatalogV171.length>0});
+  if($('matCatalogResultCount'))$('matCatalogResultCount').textContent=rows.length+' de '+materialsCatalogV171.length+' materiais';
+  paintMaterialSetupV171();
+}
+
+function paintMaterialSetupV171(){
+  const available=materialsCatalogV171.some(m=>m.active!==false);
+  $('matInvSetupEmpty')?.classList.toggle('hidden',available);$('matMoveSetupEmpty')?.classList.toggle('hidden',available);
+  if($('btnMatInvStart'))$('btnMatInvStart').disabled=!available;
+  if($('btnMatMoveSave'))$('btnMatMoveSave').disabled=!available;
+}
+function openMaterialCatalogEditorV171(clear=false){
+  if(!hasPerm('MATERIAL_CATALOG'))return;if(clear)clearMaterialFormV171();const editor=$('materialCatalogEditor');if(editor)editor.open=true;$('matCadNome')?.focus();
+}
+function updateMaterialMovementSummaryV171(){
+  const material=materialByIdV171($('matMoveMaterial')?.value),quantity=material?.requires_identifier?materialMoveIdentifierDraftV171.length:Math.max(0,materialNumberV171($('matMoveQuantity')?.value));
+  for(const [id,value]of [['matMoveSummaryUnit',activeUnit||'—'],['matMoveSummaryMaterial',material?.name||'Selecione um material'],['matMoveSummaryType',$('matMoveType')?.value==='EXIT'?'Saída':'Entrada'],['matMoveSummaryQuantity',quantity.toLocaleString('pt-BR')]])if($(id))$(id).textContent=value;
+}
+function materialInventoryDraftKeyV171(itemId){return materialInventoryActiveV171?materialInventoryActiveV171.id+'|'+itemId:'';}
+function rememberMaterialInventoryDraftV171(e){
+  const row=e.target.closest('[data-mat-inv-row]');if(!row||!materialInventoryActiveV171)return;
+  materialInventoryDraftsV171.set(materialInventoryDraftKeyV171(row.dataset.matInvRow),{count:row.querySelector('[data-mat-inv-count]')?.value,just:row.querySelector('[data-mat-inv-just]')?.value||''});
+}
+function updateMaterialInventoryReviewV171(){
+  const query=norm($('matInvItemSearch')?.value||''),status=$('matInvItemStatus')?.value||'';let filled=0,differences=0,visible=0;
+  for(const item of materialInventoryItemsV171){const row=document.querySelector('[data-mat-inv-row="'+materialCssEscapeV171(item.id)+'"]');if(!row)continue;const input=row.querySelector('[data-mat-inv-count]'),value=item.requires_identifier?item.counted_quantity:input?.value,done=value!==null&&value!==undefined&&value!=='';const difference=done?Math.max(0,materialNumberV171(value))-materialNumberV171(item.system_quantity):null;if(done)filled++;if(difference!==null&&difference!==0)differences++;
+    const show=(!query||norm(item.material_name+' '+item.material_code).includes(query))&&(!status||status==='PENDING'&&!done||status==='DIFF'&&difference!==null&&difference!==0||status==='MATCHED'&&difference===0);row.classList.toggle('hidden',!show);if(show)visible++;
+  }
+  for(const [id,value]of [['matInvFilled',filled],['matInvPending',materialInventoryItemsV171.length-filled],['matInvDifferences',differences]])if($(id))$(id).textContent=value;
+  if($('matInvVisibleCount'))$('matInvVisibleCount').textContent=visible+' de '+materialInventoryItemsV171.length+' materiais';
+  $('matInvFilteredEmpty')?.classList.toggle('hidden',!!visible||!materialInventoryItemsV171.length);
+  if($('matInvReviewHint'))$('matInvReviewHint').textContent=filled<materialInventoryItemsV171.length?'Preencha os '+(materialInventoryItemsV171.length-filled)+' itens restantes antes de finalizar.':differences?'Revise as justificativas dos '+differences+' itens com diferença.':'Todos os itens estão preenchidos e sem diferença.';
 }
 
 function clearMaterialFormV171(){
+  if($('matCatalogEditorTitle'))$('matCatalogEditorTitle').textContent='Novo material';
   materialEditIdV171=null;
   if($('matCadId'))$('matCadId').value='';
   if($('matCadNome'))$('matCadNome').value='';
@@ -10730,6 +10791,7 @@ function setMaterialCatalogFeedbackV171(message,type=''){
 function editMaterialV171(id){
   const m=materialByIdV171(id);if(!m)return;
   materialEditIdV171=m.id;
+  if($('materialCatalogEditor'))$('materialCatalogEditor').open=true;if($('matCatalogEditorTitle'))$('matCatalogEditorTitle').textContent='Editar material · '+m.code;
   $('matCadId').value=m.id;
   $('matCadCodigo').value=m.code||'';
   $('matCadNome').value=m.name||'';
@@ -10814,16 +10876,8 @@ function renderMaterialStockV171(){
   if($('matKpiUnits'))$('matKpiUnits').textContent=total;
   if($('matKpiTracked'))$('matKpiTracked').textContent=serialized;
   if($('matKpiNotWorking'))$('matKpiNotWorking').textContent=notWorking;
-  body.innerHTML=rows.length?rows.map(({m,qty,min,isLow,ids})=>`<tr>
-    <td><strong>${esc(m.code)}</strong><small>${esc(m.category||'')}</small></td>
-    <td><strong>${esc(m.name)}</strong><small>${m.requires_identifier?'Controle individual por etiqueta':'Controle por quantidade'}</small></td>
-    <td>${esc(m.stock_unit||'UNIDADE')}</td>
-    <td><strong class="mat-stock-number">${qty}</strong></td>
-    <td>${min}</td>
-    <td>${isLow?'<span class="mat-badge bad">Estoque baixo</span>':'<span class="mat-badge ok">Normal</span>'}</td>
-    <td>${m.requires_identifier?`<button type="button" class="btn secondary compact" data-mat-stock-ids="${esc(m.id)}">Identificadores (${ids.length})</button>`:'—'}</td>
-    <td class="mat-actions"><button type="button" class="btn secondary compact" data-mat-stock-move="${esc(m.id)}" data-type="ENTRY">Entrada</button><button type="button" class="btn secondary compact" data-mat-stock-move="${esc(m.id)}" data-type="EXIT">Saída</button></td>
-  </tr>`).join(''):'<tr><td colspan="8"><div class="empty-state">Nenhum material encontrado.</div></td></tr>';
+  body.innerHTML=window.DISB_MATERIALS_UI.stockRows(rows,{canMove:hasPerm('MATERIAL_MOVEMENT'),canCatalog:hasPerm('MATERIAL_CATALOG'),hasCatalog:active.length>0});
+  if($('matStockResultCount'))$('matStockResultCount').textContent=rows.length+' de '+active.length+' materiais';
 }
 
 async function openMaterialStockIdentifiersV171(materialId){
@@ -10838,6 +10892,7 @@ async function openMaterialStockIdentifiersV171(materialId){
 
 function openMaterialMovementForV171(materialId,type){
   openView('materiais-movimentacoes');
+  if($('materialMovementEditor'))$('materialMovementEditor').open=true;
   setTimeout(()=>{
     if($('matMoveMaterial'))$('matMoveMaterial').value=materialId;
     if($('matMoveType'))$('matMoveType').value=type;
@@ -10875,16 +10930,8 @@ function renderMaterialMovementsV171(){
     if(type&&r.movement_type!==type)return false;if(mat&&String(r.material_id)!==mat)return false;
     if(q&&!`${r.material_code||''} ${r.material_name||''} ${r.justification||''} ${r.created_by_name||''}`.toLowerCase().includes(q))return false;return true;
   });
-  body.innerHTML=rows.length?rows.map(r=>{const links=materialMovementIdentifiersForV171(r.id);return `<tr>
-    <td>${materialFmtDateTimeV171(r.created_at)}</td>
-    <td><span class="mat-badge ${r.movement_type==='ENTRY'?'ok':r.movement_type==='EXIT'?'bad':'info'}">${esc(materialMovementTypeV171(r.movement_type))}</span><small>${r.origin_type==='INVENTORY'?'Inventário':'Manual'}</small></td>
-    <td><strong>${esc(r.material_name||'')}</strong><small>${esc(r.material_code||'')}</small></td>
-    <td class="${materialNumberV171(r.quantity_delta)<0?'mat-negative':'mat-positive'}"><strong>${materialSignedV171(r.quantity_delta)}</strong></td>
-    <td>${materialNumberV171(r.balance_after)}</td>
-    <td>${esc(r.created_by_name||'—')}</td>
-    <td>${esc(r.justification||'—')}</td>
-    <td>${links.length?`<button type="button" class="btn secondary compact" data-mat-move-ids="${esc(r.id)}">Ver (${links.length})</button>`:'—'}</td>
-  </tr>`;}).join(''):'<tr><td colspan="8"><div class="empty-state">Nenhuma movimentação encontrada.</div></td></tr>';
+  body.innerHTML=window.DISB_MATERIALS_UI.movementRows(rows,{links:materialMovementIdentifiersForV171,date:materialFmtDateTimeV171,type:materialMovementTypeV171,hasCatalog:materialsCatalogV171.some(m=>m.active!==false),canCatalog:hasPerm('MATERIAL_CATALOG')});
+  if($('matMoveResultCount'))$('matMoveResultCount').textContent=rows.length+' movimentações';
 }
 
 function updateMaterialMovementModeV171(){
@@ -10898,12 +10945,14 @@ function updateMaterialMovementModeV171(){
   const isEntry=$('matMoveType')?.value!=='EXIT';
   $('matMoveWorksWrap')?.classList.toggle('hidden',!tracked||!isEntry);
   if(!tracked&&materialMoveIdentifierDraftV171.length){materialMoveIdentifierDraftV171=[];renderMaterialMoveIdentifierDraftV171();}
+  updateMaterialMovementSummaryV171();
 }
 
 function renderMaterialMoveIdentifierDraftV171(){
   const box=$('matMoveIdentifierList');if(!box)return;
   box.innerHTML=materialMoveIdentifierDraftV171.length?materialMoveIdentifierDraftV171.map((x,i)=>`<span class="mat-id-chip"><strong>${esc(x.code)}</strong>${x.works===true?' • Funciona':x.works===false?' • Não funciona':''}<button type="button" data-mat-move-id-remove="${i}" aria-label="Remover">×</button></span>`).join(''):'<span class="mat-empty-inline">Nenhum identificador adicionado.</span>';
   if($('matMoveQuantity')&&materialByIdV171($('matMoveMaterial')?.value)?.requires_identifier)$('matMoveQuantity').value=materialMoveIdentifierDraftV171.length;
+  updateMaterialMovementSummaryV171();
 }
 
 function addMaterialMoveIdentifierV171(){
@@ -10972,6 +11021,7 @@ function renderMaterialInventoryV171(){
   const empty=$('matInventoryEmpty');const active=$('matInventoryActive');if(!empty||!active)return;
   empty.classList.toggle('hidden',!!materialInventoryActiveV171);active.classList.toggle('hidden',!materialInventoryActiveV171);
   if(!materialInventoryActiveV171){
+    materialInventoryDraftsV171.clear();paintMaterialSetupV171();
     if($('matInvStartUnit'))$('matInvStartUnit').value=activeUnit||'';
     if($('matInvStartUser'))$('matInvStartUser').value=profile?.name||'';
     return;
@@ -10980,7 +11030,7 @@ function renderMaterialInventoryV171(){
   $('matInvSummary').textContent=`${activeUnit} • iniciado por ${materialInventoryActiveV171.counter_name||'—'} em ${materialFmtDateTimeV171(materialInventoryActiveV171.started_at)}`;
   const body=$('tbodyMaterialInventory');
   body.innerHTML=materialInventoryItemsV171.length?materialInventoryItemsV171.map(item=>{
-    const ids=materialInventoryIdentifiersForItemV171(item.id);const counted=item.counted_quantity;
+    const ids=materialInventoryIdentifiersForItemV171(item.id),draft=materialInventoryDraftsV171.get(materialInventoryDraftKeyV171(item.id));const counted=!item.requires_identifier&&draft?.count!==undefined?(draft.count===''?null:materialNumberV171(draft.count)):item.counted_quantity;
     const diff=counted===null||counted===undefined?null:materialNumberV171(counted)-materialNumberV171(item.system_quantity);
     return `<tr data-mat-inv-row="${esc(item.id)}">
       <td><strong>${esc(item.material_name)}</strong><small>${esc(item.material_code)}</small></td>
@@ -10988,10 +11038,12 @@ function renderMaterialInventoryV171(){
       <td><strong>${materialNumberV171(item.system_quantity)}</strong></td>
       <td>${item.requires_identifier?`<div class="mat-serial-count"><strong>${counted===null||counted===undefined?'—':materialNumberV171(counted)}</strong><button type="button" class="btn secondary compact" data-mat-inv-ids="${esc(item.id)}">Informar identificadores (${ids.length})</button></div>`:`<input class="mat-count-input" data-mat-inv-count="${esc(item.id)}" type="number" min="0" step="1" value="${counted===null||counted===undefined?'':materialNumberV171(counted)}" placeholder="Qtd.">`}</td>
       <td><strong data-mat-inv-diff="${esc(item.id)}" class="${diff===null?'':diff===0?'mat-zero':diff>0?'mat-positive':'mat-negative'}">${diff===null?'—':materialSignedV171(diff)}</strong></td>
-      <td><textarea class="mat-just-input" data-mat-inv-just="${esc(item.id)}" rows="2" placeholder="Obrigatória se houver diferença">${esc(item.justification||'')}</textarea></td>
+      <td><textarea class="mat-just-input" data-mat-inv-just="${esc(item.id)}" rows="2" placeholder="Obrigatória se houver diferença">${esc(draft?.just??item.justification??'')}</textarea></td>
       <td>${item.requires_identifier?'—':`<button type="button" class="btn secondary compact" data-mat-inv-save="${esc(item.id)}">Salvar</button>`}</td>
     </tr>`;
   }).join(''):'<tr><td colspan="7"><div class="empty-state">Nenhum material ativo no cadastro.</div></td></tr>';
+  body.innerHTML=window.DISB_MATERIALS_UI.labelCells(body.innerHTML,['Material','Controle','Saldo sistema','Contagem física','Diferença','Justificativa','Ações']);
+  updateMaterialInventoryReviewV171();
 }
 
 function updateMaterialInventoryDifferenceV171(itemId){
@@ -11012,7 +11064,7 @@ async function startMaterialInventoryV171(){
 
 async function saveMaterialInventoryItemV171(item,quiet=false){
   if(!item||!materialInventoryActiveV171)return false;
-  const just=String(document.querySelector(`[data-mat-inv-just="${materialCssEscapeV171(item.id)}"]`)?.value||item.justification||'').trim();
+  const just=String(document.querySelector(`[data-mat-inv-just="${materialCssEscapeV171(item.id)}"]`)?.value??item.justification??'').trim();
   let counted=null,identifiers=[];
   if(item.requires_identifier){
     if(item.counted_quantity===null||item.counted_quantity===undefined)return false;
@@ -11021,12 +11073,13 @@ async function saveMaterialInventoryItemV171(item,quiet=false){
     const input=document.querySelector(`[data-mat-inv-count="${materialCssEscapeV171(item.id)}"]`);if(!input||input.value==='')return false;counted=Math.max(0,materialNumberV171(input.value));
   }
   const {error}=await sb.rpc('save_material_inventory_item',{p_count_id:materialInventoryActiveV171.id,p_material_id:item.material_id,p_counted_quantity:counted,p_justification:just,p_identifiers:identifiers});
-  if(error)throw error;if(!quiet)toast('Contagem do material salva.','success');return true;
+  if(error)throw error;materialInventoryDraftsV171.delete(materialInventoryDraftKeyV171(item.id));if(!quiet)toast('Contagem do material salva.','success');return true;
 }
 
 async function saveAllMaterialInventoryV171(){
   for(const item of materialInventoryItemsV171){
-    await saveMaterialInventoryItemV171(item,true);
+    const saved=await saveMaterialInventoryItemV171(item,true);
+    if(!saved)throw new Error('MATERIAL_INVENTARIO_ITEM_PENDENTE:'+item.material_name);
   }
 }
 
@@ -11088,7 +11141,7 @@ async function saveMaterialInventoryIdentifiersV171(){
   const rowJust=document.querySelector(`[data-mat-inv-just="${materialCssEscapeV171(item.id)}"]`);const justification=String(rowJust?.value||item.justification||'').trim();
   try{
     const {error}=await sb.rpc('save_material_inventory_item',{p_count_id:materialInventoryActiveV171.id,p_material_id:item.material_id,p_counted_quantity:materialInventoryIdentifierDraftV171.length,p_justification:justification,p_identifiers:materialInventoryIdentifierDraftV171});if(error)throw error;
-    closeModal();toast('Identificadores salvos na contagem.','success');await loadMaterialInventoryV171(true);
+    materialInventoryDraftsV171.delete(materialInventoryDraftKeyV171(item.id));closeModal();toast('Identificadores salvos na contagem.','success');await loadMaterialInventoryV171(true);
   }catch(e){toast(materialHumanErrorV171(e),'error');}
 }
 
@@ -11115,6 +11168,7 @@ function renderMaterialInventoryHistoryV171(items=[]){
     <td>${materialFmtDateTimeV171(c.finalized_at||c.cancelled_at||c.started_at)}</td>
     <td><button type="button" class="btn secondary compact" data-mat-inv-history="${esc(c.id)}">Ver detalhes</button></td>
   </tr>`;}).join(''):'<tr><td colspan="8"><div class="empty-state">Nenhum inventário finalizado.</div></td></tr>';
+  body.innerHTML=window.DISB_MATERIALS_UI.labelCells(body.innerHTML,['Contagem','Data','Responsável','Situação','Materiais','Diferença','Encerramento','Ações']);
 }
 
 async function openMaterialInventoryHistoryV171(countId){
@@ -11148,6 +11202,10 @@ function bindMaterialsV171(){
   if(materialEventsBoundV171)return;
   if(!$('formMaterialCadastro')&&!$('formMaterialMovement'))return;
   materialEventsBoundV171=true;
+  document.querySelectorAll('.mt-workspace').forEach(view=>view.addEventListener('click',e=>{const catalog=e.target.closest('[data-mt-new-material]');if(catalog)return openMaterialCatalogEditorV171(true);const move=e.target.closest('[data-mt-new-movement]');if(move){if($('materialMovementEditor'))$('materialMovementEditor').open=true;$('matMoveMaterial')?.focus();return;}const target=e.target.closest('[data-mt-go]');if(target)openView(target.dataset.mtGo);}));
+  $('formMaterialMovement')?.addEventListener('input',updateMaterialMovementSummaryV171);
+  $('matInvItemSearch')?.addEventListener('input',updateMaterialInventoryReviewV171);
+  $('matInvItemStatus')?.addEventListener('change',updateMaterialInventoryReviewV171);
   $('formMaterialCadastro')?.addEventListener('submit',submitMaterialCatalogV171);
   $('btnMatCadNew')?.addEventListener('click',clearMaterialFormV171);
   $('matCadSearch')?.addEventListener('input',renderMaterialCatalogV171);
@@ -11174,7 +11232,7 @@ function bindMaterialsV171(){
   $('btnMatInvFinish')?.addEventListener('click',finalizeMaterialInventoryV171);
   $('btnMatInvCancel')?.addEventListener('click',cancelMaterialInventoryV171);
   $('tbodyMaterialInventory')?.addEventListener('click',onMaterialInventoryTableClickV171);
-  $('tbodyMaterialInventory')?.addEventListener('input',e=>{const input=e.target.closest('[data-mat-inv-count]');if(input)updateMaterialInventoryDifferenceV171(input.dataset.matInvCount);});
+  $('tbodyMaterialInventory')?.addEventListener('input',e=>{rememberMaterialInventoryDraftV171(e);const input=e.target.closest('[data-mat-inv-count]');if(input)updateMaterialInventoryDifferenceV171(input.dataset.matInvCount);updateMaterialInventoryReviewV171();});
   $('matInvHistorySearch')?.addEventListener('input',()=>loadMaterialInventoryHistoryV171(true));
   $('matInvHistoryStatus')?.addEventListener('change',()=>loadMaterialInventoryHistoryV171(true));
   $('btnMatInvHistoryRefresh')?.addEventListener('click',()=>loadMaterialInventoryHistoryV171());
@@ -12911,7 +12969,7 @@ const fefoReportModule = window.DISB_FEFO_REPORTS?.create({
 // FORMULARIOS_MODULE_START
 const deliveryDamageDashboard=window.DISB_DAMAGE_DASHBOARD_UI?.create({
   context:()=>({client:sb,user:authUser,unit:activeUnit}),
-  canView:()=>hasAnyPerm('DELIVERY_DAMAGE_VIEW_ALL,DELIVERY_DAMAGE_REVIEW,DELIVERY_DAMAGE_POST'),toast,
+  canView:()=>hasAnyPerm('DELIVERY_DAMAGE_VIEW_ALL,DELIVERY_DAMAGE_REVIEW,DELIVERY_DAMAGE_POST'),canCreate:()=>hasPerm('DELIVERY_DAMAGE_CREATE'),openView:view=>openView(view),toast,
   openRequest:async id=>{
     const unit=activeUnit;
     const {data,error}=await sb.from('damage_requests').select('*,damage_items(*,damage_item_photos(*))').eq('unit',unit).eq('id',id).maybeSingle();

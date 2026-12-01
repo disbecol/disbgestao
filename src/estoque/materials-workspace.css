@@ -1,0 +1,186 @@
+/* Materiais: catálogo, movimentações e inventário com foco na tarefa atual. */
+@media screen {
+ #appShell .mt-workspace{color:var(--screen-text)}
+ #appShell .mt-workspace .page-head{align-items:flex-start;gap:16px;margin-bottom:18px}
+ #appShell .mt-workspace .breadcrumb{font-size:10px;letter-spacing:.08em;font-weight:600;color:var(--screen-accent);text-transform:uppercase}
+ #appShell .mt-workspace .page-head h1{font-size:27px;line-height:1.25;letter-spacing:-.035em;margin:6px 0 8px}
+ #appShell .mt-workspace .page-head p{font-size:12px;line-height:1.7;color:var(--screen-muted)}
+ #appShell .mt-workspace .card{background:var(--screen-surface);border:1px solid var(--screen-border);border-radius:14px;padding:22px;box-shadow:0 2px 3px #13213b03;min-width:0;margin-bottom:20px}
+ #appShell .mt-workspace .btn{min-height:38px;border-radius:9px;font-size:12px;line-height:1.4;padding:9px 14px;box-shadow:none;cursor:pointer}
+ #appShell .mt-workspace .btn.primary{color:var(--screen-on-accent);background:var(--screen-accent);border-color:var(--screen-accent)}
+ #appShell .mt-workspace .btn.secondary{background:var(--screen-surface);border:1px solid var(--screen-border);color:var(--screen-text)}
+ #appShell .mt-workspace .btn:disabled{opacity:.55;cursor:not-allowed}
+ #appShell .mt-workspace .btn.compact{font-size:10px;padding:7px 10px;min-height:32px;border-radius:7px;white-space:nowrap}
+ #appShell .mt-workspace :is(button,input,select,textarea,summary):focus-visible{outline:2px solid var(--screen-ring);outline-offset:3px}
+ #appShell .mt-nav{display:flex;flex-wrap:wrap;gap:5px;padding-bottom:15px;margin-bottom:22px;border-bottom:1px solid var(--screen-border)}
+ #appShell .mt-nav button{font-family:inherit;font-size:12px;line-height:1.5;font-weight:500;min-height:38px;border:1px solid transparent;border-radius:8px;padding:9px 14px;background:transparent;color:var(--screen-muted);cursor:pointer}
+ #appShell .mt-nav button:hover{background:var(--screen-soft);color:var(--screen-text)}
+ #appShell .mt-nav button[aria-current=page]{background:var(--screen-selected);color:var(--screen-accent);border-color:var(--screen-border);font-weight:600}
+ #appShell .mt-workspace .mt-section-head{display:flex;align-items:flex-start;justify-content:space-between;gap:15px;margin:0 0 18px}
+ #appShell .mt-workspace .mt-section-head:has(.mt-section-icon){justify-content:flex-start}
+ #appShell .mt-workspace :is(.mt-section-head h2,.mt-inventory-review h2){font-size:15px;color:var(--screen-text);letter-spacing:-.02em;line-height:1.45;margin:0 0 5px;font-weight:600}
+ #appShell .mt-workspace .mt-section-head h3{font-size:13px;color:var(--screen-text);margin:0 0 5px;font-weight:600}
+ #appShell .mt-workspace .mt-section-head p{font-size:11px;color:var(--screen-muted);line-height:1.7;margin:0}
+ #appShell .mt-section-icon{width:35px;height:35px;display:grid;place-items:center;border-radius:10px;color:var(--screen-accent);background:var(--screen-selected);flex-shrink:0}
+ #appShell .mt-section-icon svg{width:21px;height:21px}
+ #appShell .mt-workspace :is(input:not([type=checkbox]),select,textarea){font-family:inherit;font-size:12px;min-height:40px;padding:10px 12px;border:1px solid var(--screen-border);border-radius:9px;color:var(--screen-text);background:var(--screen-surface);min-width:0;width:100%;box-shadow:none}
+ #appShell .mt-workspace :is(input,textarea)::placeholder{color:var(--screen-muted);opacity:1}
+ #appShell .mt-workspace :is(input[readonly],select:disabled){background:var(--screen-soft);color:var(--screen-muted)}
+ #appShell .mt-workspace .field{display:flex;flex-direction:column;gap:7px;min-width:0;margin:0}
+ #appShell .mt-workspace .field>label{font-size:11px;font-weight:600;color:var(--screen-text);margin:0}
+ #appShell .mt-workspace textarea{line-height:1.65;resize:vertical;min-height:88px}
+ #appShell .mt-start-fields{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;gap:15px;align-items:end}
+ #appShell .mt-setup-message{display:grid;gap:8px;padding:16px;margin:18px 0 0;background:var(--screen-selected);border:1px solid var(--screen-border);border-radius:10px;font-size:12px;color:var(--screen-text)}
+ #appShell .mt-setup-message strong{font-size:12px;color:var(--screen-text);font-weight:600}
+ #appShell .mt-setup-message p{font-size:11px;line-height:1.7;color:var(--screen-muted);margin:0}
+ #appShell .mt-setup-message .btn{justify-self:start;font-size:11px;min-height:33px;padding:7px 11px}
+ #appShell .mt-steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px;padding-top:20px;margin-top:20px;border-top:1px solid var(--screen-border)}
+ #appShell .mt-steps>div{display:flex;gap:10px;align-items:flex-start}
+ #appShell .mt-steps b{flex-shrink:0;width:24px;height:24px;border-radius:7px;display:grid;place-items:center;background:var(--screen-soft);color:var(--screen-muted);font-size:11px;font-weight:600}
+ #appShell .mt-steps strong{display:block;font-size:11px;color:var(--screen-text);font-weight:600;margin:2px 0 5px}
+ #appShell .mt-steps small{display:block;font-size:10px;color:var(--screen-muted);line-height:1.65}
+ #appShell .mt-workspace .mat-active-head{display:flex;align-items:center;justify-content:space-between;gap:18px;background:var(--screen-surface);border-color:var(--screen-border)}
+ #appShell .mt-workspace .mat-active-head .eyebrow{font-size:9px;letter-spacing:.08em;color:var(--screen-accent);font-weight:600}
+ #appShell .mt-workspace .mat-active-head h2{font-size:18px;letter-spacing:-.025em;color:var(--screen-text);margin:5px 0 6px}
+ #appShell .mt-workspace .mat-active-head p{font-size:11px;line-height:1.7;color:var(--screen-muted);margin:0}
+ #appShell .mt-inventory-layout{display:grid;grid-template-columns:minmax(0,1fr) 255px;gap:18px;align-items:start}
+ #appShell .mt-workspace .mt-inventory-review{position:sticky;top:95px}
+ #appShell .mt-inventory-review dl{display:grid;gap:14px;margin:20px 0}
+ #appShell .mt-inventory-review dl>div{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+ #appShell .mt-inventory-review dt{font-size:11px;color:var(--screen-muted)}
+ #appShell .mt-inventory-review dd{margin:0;font-size:20px;font-weight:600;color:var(--screen-text);font-variant-numeric:tabular-nums}
+ #appShell .mt-inventory-review p{font-size:11px;color:var(--screen-muted);line-height:1.7;margin:15px 0}
+ #appShell .mt-inventory-review .mt-review-hint{padding:13px;background:var(--screen-selected);color:var(--screen-accent);border-radius:9px;font-size:11px}
+ #appShell .mt-inventory-review>.btn{width:100%;margin-top:5px}
+ #appShell .mt-inventory-review>small{display:block;margin-top:12px;font-size:10px;color:var(--screen-muted);line-height:1.7}
+ #appShell .mt-result-count{font-size:10px;color:var(--screen-muted);font-weight:400;white-space:nowrap;padding:4px 0;font-variant-numeric:tabular-nums}
+ #appShell .mt-filters{display:flex;align-items:end;flex-wrap:wrap;gap:12px;background:var(--screen-soft);padding:15px;border:1px solid var(--screen-border);border-radius:10px;margin-bottom:18px}
+ #appShell .mt-filters>.field{flex:1 1 160px}
+ #appShell .mt-filters>.field:first-child{flex:2 1 220px}
+ #appShell .mt-workspace .table-wrap{border:1px solid var(--screen-border);border-radius:10px;overflow:auto;max-width:100%;box-shadow:none;overscroll-behavior-x:contain}
+ #appShell .mt-workspace .table-wrap table{border-collapse:collapse;width:100%;min-width:760px}
+ #appShell .mt-workspace .table-wrap th{font-size:10px;font-weight:600;letter-spacing:.02em;white-space:nowrap;color:var(--screen-muted);padding:12px;border-color:var(--screen-border);background:var(--screen-soft)}
+ #appShell .mt-workspace .table-wrap td{font-size:12px;line-height:1.5;vertical-align:top;font-weight:400;color:var(--screen-text);padding:15px 12px;background:var(--screen-surface);border-color:var(--screen-border)}
+ #appShell .mt-workspace .table-wrap td>strong{display:block;font-size:12px;font-weight:600;color:var(--screen-text);line-height:1.5}
+ #appShell .mt-workspace .table-wrap td small{display:block;font-size:10px;color:var(--screen-muted);line-height:1.65;margin-top:4px}
+ #appShell .mt-workspace .table-wrap .mat-stock-number{font-size:20px;font-variant-numeric:tabular-nums;line-height:1.2}
+ #appShell .mt-workspace .mat-stock-number small{display:inline;font-size:9px;font-weight:400;color:var(--screen-muted);margin:0}
+ #appShell .mt-workspace .mat-actions{min-width:0;display:flex;gap:6px;flex-wrap:wrap}
+ #appShell .mt-workspace .mat-badge{font-size:10px;font-weight:600;border-radius:6px;padding:4px 7px;line-height:1.4;white-space:nowrap;display:inline-block;letter-spacing:0;text-transform:none}
+ #appShell .mt-workspace .mat-badge.ok{background:var(--screen-good-bg);color:var(--screen-good-text)}
+ #appShell .mt-workspace .mat-badge.bad{background:var(--screen-bad-bg);color:var(--screen-bad-text)}
+ #appShell .mt-workspace .mat-badge.info{background:var(--screen-selected);color:var(--screen-accent)}
+ #appShell .mt-workspace .mat-badge.neutral{background:var(--screen-soft);color:var(--screen-muted)}
+ #appShell .mt-workspace :is(.mat-positive,.mat-zero){color:var(--screen-good-text)!important}
+ #appShell .mt-workspace .mat-negative{color:var(--screen-bad-text)!important}
+ #appShell .mt-muted{font-size:11px;color:var(--screen-muted)}
+ #appShell .mt-note{max-width:330px;margin:5px 0 0}
+ #appShell .mt-note summary{font-size:10px;color:var(--screen-accent);cursor:pointer;line-height:1.5;list-style-position:inside}
+ #appShell .mt-note p{font-size:11px;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--screen-text);line-height:1.7;padding:10px 0 0;margin:0}
+ #appShell .mt-empty{text-align:center;padding:25px 12px;max-width:500px;margin:auto}
+ #appShell .mt-empty strong{display:block;font-size:14px;color:var(--screen-text);font-weight:600}
+ #appShell .mt-empty p{font-size:12px;line-height:1.7;color:var(--screen-muted);margin:9px 0 15px}
+ #appShell .mt-empty .btn{font-size:11px}
+ #appShell .mt-filter-empty{border:1px dashed var(--screen-border);border-radius:9px;padding:18px;font-size:12px;text-align:center;color:var(--screen-muted);margin:14px 0 0}
+ #appShell .mt-workspace .mt-editor{padding:0;overflow:hidden}
+ #appShell .mt-editor>summary{display:list-item;list-style-position:inside;padding:17px 22px;color:var(--screen-accent);cursor:pointer;font-size:13px;line-height:1.6;font-weight:600}
+ #appShell .mt-editor>summary small{display:block;color:var(--screen-muted);font-size:10px;font-weight:400;margin:3px 0 0 16px}
+ #appShell .mt-editor[open]>summary{background:var(--screen-soft);border-bottom:1px solid var(--screen-border)}
+ #appShell .mt-editor>form{padding:22px}
+ #appShell .mt-form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+ #appShell .mt-form-grid>.mt-full{grid-column:1/-1}
+ #appShell .mt-workspace .mt-check{display:flex;gap:10px;align-items:flex-start;line-height:1.5;padding:14px;border:1px solid var(--screen-border);border-radius:10px;background:var(--screen-soft);margin:0}
+ #appShell .mt-workspace .mt-check input[type=checkbox]{appearance:auto;width:14px!important;height:14px!important;min-height:0;min-width:0;flex-shrink:0;margin:2px 0 0;padding:0;accent-color:var(--screen-accent)}
+ #appShell .mt-check strong{display:block;font-size:12px;color:var(--screen-text);font-weight:600}
+ #appShell .mt-check small{display:block;font-size:10px;color:var(--screen-muted);line-height:1.7;margin-top:5px}
+ #appShell .mt-form-footer{display:flex;align-items:center;justify-content:space-between;gap:18px;margin-top:22px;padding-top:18px;border-top:1px solid var(--screen-border)}
+ #appShell .mt-form-footer p{font-size:11px;line-height:1.7;color:var(--screen-muted);margin:0;max-width:380px}
+ #appShell .mt-form-footer .actions{margin:0;gap:8px;flex-wrap:nowrap}
+ #appShell .mt-kpi-caption{font-size:10px;color:var(--screen-muted);margin:0 0 12px}
+ #appShell #view-materiais-estoque.mt-workspace .mat-kpi-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:20px}
+ #appShell #view-materiais-estoque.mt-workspace .mat-kpi{border-radius:12px;padding:18px;background:var(--screen-surface);border:1px solid var(--screen-border);box-shadow:none;gap:10px;min-height:120px}
+ #appShell #view-materiais-estoque.mt-workspace .mat-kpi small{font-size:11px;color:var(--screen-muted);font-weight:500}
+ #appShell #view-materiais-estoque.mt-workspace .mat-kpi strong{font-size:28px;color:var(--screen-text);font-weight:650;letter-spacing:-.03em}
+ #appShell #view-materiais-estoque.mt-workspace .mat-kpi span{font-size:10px;color:var(--screen-muted)}
+ #appShell #view-materiais-estoque.mt-workspace .mt-kpi-bad strong{color:var(--screen-bad-text)}
+ #appShell #view-materiais-movimentacoes.mt-workspace .mt-movement-layout{display:grid;grid-template-columns:minmax(0,1fr) 260px;gap:24px;align-items:start}
+ #appShell .mt-movement-summary{padding:18px;border:1px solid var(--screen-border);background:var(--screen-soft);border-radius:11px;min-width:0}
+ #appShell .mt-movement-summary h3{font-size:14px;color:var(--screen-text);font-weight:600;letter-spacing:-.02em;margin:0 0 18px}
+ #appShell .mt-movement-summary dl{display:grid;gap:15px;margin:0}
+ #appShell .mt-movement-summary dt{font-size:10px;color:var(--screen-muted);margin-bottom:4px}
+ #appShell .mt-movement-summary dd{font-size:12px;color:var(--screen-text);margin:0;overflow-wrap:anywhere}
+ #appShell .mt-movement-summary p{font-size:11px;line-height:1.7;color:var(--screen-muted);padding:15px 0 0;margin:18px 0;border-top:1px solid var(--screen-border)}
+ #appShell .mt-movement-summary>.btn{width:100%;font-size:11px}
+ #appShell .mt-workspace .mat-identifier-box{padding:16px;border:1px solid var(--screen-border);border-radius:10px;background:var(--screen-soft);margin:20px 0 0}
+ #appShell .mt-identifier-fields{display:grid;grid-template-columns:minmax(0,1fr) minmax(100px,.7fr) auto;align-items:end;gap:12px}
+ #appShell .mt-workspace .mat-id-chip-list{display:flex;gap:7px;flex-wrap:wrap;margin-top:15px}
+ #appShell .mt-workspace .mat-id-chip{display:inline-flex;align-items:center;gap:6px;padding:7px 9px;font-size:11px;color:var(--screen-text);background:var(--screen-surface);border:1px solid var(--screen-border);border-radius:7px}
+ #appShell .mt-workspace .mat-id-chip button{background:none;border:0;color:var(--screen-bad-text);font-size:16px;cursor:pointer;padding:0 3px}
+ #appShell .mt-workspace .mat-empty-inline{color:var(--screen-muted);font-size:11px}
+ #appShell #view-materiais-contagem.mt-workspace .mat-inventory-table{min-width:850px}
+ #appShell #view-materiais-contagem.mt-workspace .mat-inventory-table th:nth-child(1){min-width:155px}
+ #appShell #view-materiais-contagem.mt-workspace .mat-inventory-table th:nth-child(6){min-width:190px}
+ #appShell #view-materiais-contagem.mt-workspace .mat-count-input{min-width:75px;width:85px;font-size:17px;font-weight:600;min-height:42px;background:var(--screen-soft)}
+ #appShell #view-materiais-contagem.mt-workspace .mat-just-input{min-width:170px;width:100%;font-size:11px;min-height:70px;line-height:1.6}
+ #appShell .mt-workspace .mat-serial-count{display:grid;gap:8px;justify-items:start}
+ #appShell .mt-workspace .mat-serial-count strong{font-size:18px;font-weight:600}
+ #appShell .mt-workspace .mat-catalog-feedback{font-size:12px;border-radius:9px;padding:12px 15px;line-height:1.7;margin-top:18px}
+ #appShell .mt-workspace .mat-catalog-feedback.success{color:var(--screen-good-text);background:var(--screen-good-bg)}
+ #appShell .mt-workspace .mat-catalog-feedback.error{color:var(--screen-bad-text);background:var(--screen-bad-bg)}
+ #appShell .mt-workspace .mat-catalog-feedback.info{color:var(--screen-accent);background:var(--screen-selected)}
+ #modal:has(.mat-identifier-editor,.mat-history-summary) :is(.mat-id-row,.mat-history-summary,.mat-id-chip){background:var(--screen-soft);border-color:var(--screen-border);color:var(--screen-text);border-radius:9px}
+ #modal:has(.mat-identifier-editor,.mat-history-summary) :is(.mat-positive,.mat-zero){color:var(--screen-good-text)}
+ #modal:has(.mat-identifier-editor,.mat-history-summary) .mat-negative{color:var(--screen-bad-text)}
+}
+@media(max-width:1200px){#appShell .mt-inventory-layout{grid-template-columns:1fr}#appShell .mt-workspace .mt-inventory-review{position:static}#appShell .mt-inventory-review dl{grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}#appShell .mt-inventory-review dl>div{flex-direction:column;gap:8px}#appShell .mt-inventory-review>.btn{width:auto}}
+@media(max-width:950px){#appShell #view-materiais-movimentacoes.mt-workspace .mt-movement-layout{grid-template-columns:1fr}#appShell .mt-movement-summary dl{grid-template-columns:1fr 1fr}#appShell .mt-steps{gap:14px}#appShell .mt-start-fields{grid-template-columns:1fr 1fr}#appShell .mt-start-fields>.btn{justify-self:start}#appShell #view-materiais-estoque.mt-workspace .mat-kpi-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){
+ #appShell .mt-workspace .page-head h1{font-size:24px}
+ #appShell .mt-workspace .card{padding:16px}
+ #appShell .mt-workspace .mt-editor{padding:0}
+ #appShell .mt-editor>summary{padding:16px}
+ #appShell .mt-editor>form{padding:16px}
+ #appShell .mt-workspace .page-head>.btn{font-size:11px}
+ #appShell .mt-nav{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin-bottom:17px}
+ #appShell .mt-nav button{font-size:11px;padding:8px 10px}
+ #appShell .mt-workspace .mt-section-head{flex-wrap:wrap;gap:10px}
+ #appShell .mt-workspace .mt-section-head h2{font-size:14px}
+ #appShell .mt-start-fields,#appShell .mt-steps,#appShell .mt-form-grid{grid-template-columns:1fr}
+ #appShell .mt-start-fields>.btn{justify-self:stretch}
+ #appShell .mt-steps{gap:18px}
+ #appShell .mt-filters{padding:12px;gap:12px}
+ #appShell .mt-filters>.field{flex-basis:calc(50% - 12px)}
+ #appShell .mt-filters>.field:first-child{flex-basis:100%}
+ #appShell .mt-form-footer{flex-direction:column;align-items:stretch}
+ #appShell .mt-form-footer .actions .btn{flex:1}
+ #appShell .mt-workspace .mat-active-head{align-items:flex-start;flex-direction:column}
+ #appShell .mt-workspace .mat-active-head .actions{width:100%;flex-wrap:nowrap;margin:0}
+ #appShell .mt-workspace .mat-active-head .actions .btn{flex:1;font-size:11px}
+ #appShell .mt-inventory-review dl{gap:12px}
+ #appShell .mt-inventory-review dt{font-size:10px}
+ #appShell .mt-inventory-review>.btn{width:100%}
+ #appShell #view-materiais-estoque.mt-workspace .mat-kpi{padding:14px;min-height:108px;gap:9px}
+ #appShell #view-materiais-estoque.mt-workspace .mat-kpi strong{font-size:25px}
+ #appShell #view-materiais-estoque.mt-workspace .mat-kpi span{font-size:9px}
+ #appShell .mt-identifier-fields{grid-template-columns:1fr}
+ #appShell .mt-movement-summary{padding:15px}
+ #appShell .mt-workspace .mt-records-card .table-wrap{border:0;border-radius:0;overflow:visible}
+ #appShell .mt-workspace .mt-records-card table,#appShell #view-materiais-contagem.mt-workspace .mat-inventory-table{display:block;min-width:0;width:100%}
+ #appShell .mt-workspace .mt-records-card thead{display:none}
+ #appShell .mt-workspace .mt-records-card tbody{display:grid;gap:13px}
+ #appShell .mt-workspace .mt-records-card tbody tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));padding:5px;border:1px solid var(--screen-border);border-radius:10px;overflow:hidden;background:var(--screen-surface)}
+ #appShell .mt-workspace .mt-records-card tbody td{display:block;padding:10px;white-space:normal;min-width:0;border:0;overflow-wrap:anywhere;background:none;font-size:12px}
+ #appShell .mt-workspace .mt-records-card tbody td[data-label]::before{content:attr(data-label);display:block;font-size:9px;color:var(--screen-muted);font-weight:400;margin-bottom:6px}
+ #appShell .mt-workspace .mt-records-card td:first-child{grid-column:1/-1;border-bottom:1px solid var(--screen-border);margin:0 5px 3px;padding-inline:5px}
+ #appShell .mt-workspace .mt-records-card td:first-child>strong{font-size:13px}
+ #appShell .mt-workspace .mt-records-card td:last-child{grid-column:1/-1;display:flex;gap:8px;justify-content:flex-end;align-items:center}
+ #appShell .mt-workspace .mt-records-card .mt-empty-cell{grid-column:1/-1;display:block!important;border:0!important;margin:0!important;padding:8px!important}
+ #appShell .mt-workspace .mt-records-card .mt-empty-cell>div{padding:20px 10px}
+ #appShell .mt-workspace .mt-records-card .mt-empty-cell::before{display:none!important;content:none!important}
+ #appShell :is(#view-materiais-contagem,#view-materiais-estoque,#view-materiais-cadastro,#view-materiais-movimentacoes).mt-workspace .mt-records-card td:last-child::before{content:none!important;display:none!important}
+ #appShell .mt-workspace .mt-records-card td[colspan]{grid-column:1/-1}
+ #appShell #view-materiais-contagem.mt-workspace .mt-records-card td:nth-child(6){grid-column:1/-1}
+ #appShell #view-materiais-contagem.mt-workspace .mat-just-input{min-width:0;min-height:72px}
+ #appShell #view-materiais-contagem.mt-workspace .mat-count-input{width:100%;min-width:0}
+}
+@media(prefers-reduced-motion:reduce){#appShell .mt-workspace *{transition:none!important;scroll-behavior:auto!important}}
