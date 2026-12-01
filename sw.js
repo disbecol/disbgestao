@@ -1,5 +1,5 @@
 // Áreas dinâmicas e resultados privados por colaborador.
-const CACHE='disb-gestao-v1.8.1-returns-import-feedback';
+const CACHE='disb-gestao-v1.8.1-returns-import-picker';
 const IMAGE_CACHE=`${CACHE}-images`;
 const IMAGE_CACHE_LIMIT=200;
 const RETURNS_WORKSPACE_ASSET='src/devolucoes/returns-workspace.css?v=1.8.1-returns-workspace';
@@ -18,7 +18,7 @@ STATIC.push('src/queixas/queixas.css?v=7','src/queixas/queixas.js?v=7','app.js?v
 STATIC.push('src/escala/escala.css?v=1.8.1');
 STATIC.push('src/forms/forms.css?v=1.8.1','src/forms/forms.js?v=1.8.1');
 STATIC.push('src/shared/workspace-theme.css?v=1.8.1','src/avarias/damage-review.css?v=1.8.1','src/shared/workspace-theme.js?v=1.8.1','assets/fonts/dm-sans-latin.woff2','assets/fonts/dm-sans-latin-ext.woff2','assets/fonts/manrope-latin.woff2','assets/fonts/manrope-latin-ext.woff2');
-STATIC.push('src/devolucoes/returns.js?v=1.8.3-import-feedback','src/devolucoes/returns-google.js?v=1.8.1','src/devolucoes/returns-file.js?v=1.8.1','src/devolucoes/returns-ui.js?v=1.8.3-import-feedback','src/devolucoes/returns.css?v=1.8.1','vendor/fflate.min.js');
+STATIC.push('src/devolucoes/returns.js?v=1.8.3-import-feedback','src/devolucoes/returns-google.js?v=1.8.1','src/devolucoes/returns-file.js?v=1.8.1','src/devolucoes/returns-ui.js?v=1.8.4-import-picker','src/devolucoes/returns.css?v=1.8.1','vendor/fflate.min.js');
 STATIC.push('src/shared/customer-import.js?v=1.8.1');
 STATIC.push('src/fdr/fdr.js?v=1.8.1','src/fdr/fdr-ui.js?v=1.8.1','src/fdr/fdr.css?v=1.8.1');
 STATIC.push('assets/disbecol-logo-blue.png','assets/disbecol-logo-white.png');

@@ -109,13 +109,19 @@ test('Monitoramento avisa quando o código e a data são prioridade do dia',asyn
  const form=root.querySelector('[data-rt-monitor-form]');form.querySelector('[name=customer_code]').value='42';await h.click(root.querySelector('[data-rt-action=lookup-monitoring]'));
  assert.match(root.querySelector('.rt-priority-alert').textContent,/prioridade do dia/);assert.match(root.querySelector('.rt-priority-alert').textContent,/Pedido de alto valor/);
 });
+async function selectTreatmentFile(h,file){
+ await h.click(h.document.querySelector('[data-rt-action=import-treatments]'));
+ const input=h.document.querySelector('[data-rt-treatment-file]');
+ Object.defineProperty(input,'files',{value:[file],configurable:true});
+ input.dispatchEvent(new h.document.defaultView.Event('change',{bubbles:true}));
+ await flush();await flush();await flush();
+}
 test('Devoluções auditadas importa tratativas só para devoluções existentes e ainda não auditadas',async()=>{
  const saved=[],base={...sample,reports:[...sample.reports,{...sample.reports[0],customer_code:'43',customer_name:'Loja B'},{...sample.reports[0],customer_code:'44',customer_name:'Loja C'}],cases:[{id:'c1',operation_date:today,customer_code:'44',map_number:'1',status:'DEVOLVIDO',revision:1}],monitoring:[]};
  const h=harness({rpc:async(name,args)=>{if(name==='returns_save_case'){saved.push(args.p_data);return {data:{},error:null};}return {data:base,error:null};}});
- await h.module.enter('returns-audited');const root=h.document.querySelector('#view-returns-audited'),input=root.querySelector('[data-rt-treatment-file]');
+ await h.module.enter('returns-audited');
  const csv=`Data da tentativa de entrega;Cód;Mapa;Motivo Motorista;Tratativa\n${today};42;1;Fechado;Reentregar\n${today};44;1;Recusa;Já tratada\n${today};99;1;Recusa;Sem devolução\n`;
- Object.defineProperty(input,'files',{value:[{name:'tratativas.csv',size:csv.length,arrayBuffer:async()=>new TextEncoder().encode(csv).buffer}]});
- for(const fn of h.events.change||[])await fn({target:input});await flush();
+ await selectTreatmentFile(h,{name:'tratativas.csv',size:csv.length,arrayBuffer:async()=>new TextEncoder().encode(csv).buffer});
  assert.equal(saved.length,1);assert.equal(saved[0].customer_code,'42');assert.equal(saved[0].driver_treatment,'Reentregar');assert.equal(saved[0].customer_name,'Loja <script>');
  assert.match(h.document.querySelector('#view-returns-audited').textContent,/1 auditorias criadas, 1 já auditadas, 1 sem devolução/);
 });
@@ -132,26 +138,47 @@ test('importação usa a primeira aba do XLSX real e mostra a tratativa nos deta
   return {data:base,error:null};
  }});
  h.window.readXlsxFile=readXlsx;
- await h.module.enter('returns-audited');const input=h.document.querySelector('[data-rt-treatment-file]');
- Object.defineProperty(input,'files',{value:[file]});for(const fn of h.events.change||[])await fn({target:input});
+ await h.module.enter('returns-audited');await selectTreatmentFile(h,file);
  assert.equal(saved.length,1);assert.equal(saved[0].driver_treatment,'Reentregar');
  const root=h.document.querySelector('#view-returns-audited');assert.match(root.textContent,/1 auditorias criadas/);
  await h.click(root.querySelector('[data-rt-action=inspect-audit]'));
  assert.match(h.document.querySelector('#test-modal').textContent,/Tratativa:\s*Reentregar/);
 });
 test('erros de importação ficam visíveis na tela',async()=>{
- const h=harness();await h.module.enter('returns-audited');const input=h.document.querySelector('[data-rt-treatment-file]');
+ const h=harness();await h.module.enter('returns-audited');
  const csv='coluna errada;outra coluna\n1;2';
- Object.defineProperty(input,'files',{value:[{name:'inválido.csv',size:csv.length,arrayBuffer:async()=>new TextEncoder().encode(csv).buffer}]});
- for(const fn of h.events.change||[])await fn({target:input});
+ await selectTreatmentFile(h,{name:'inválido.csv',size:csv.length,arrayBuffer:async()=>new TextEncoder().encode(csv).buffer});
  assert.match(h.document.querySelector('#view-returns-audited [role=alert]').textContent,/Cabeçalho do relatório não encontrado/);
  assert.equal(h.calls.filter(call=>call.name==='returns_save_case').length,0);
 });
+test('arquivo selecionado após atualização automática da tela ainda é importado',async()=>{
+ const h=harness();await h.module.enter('returns-audited');
+ await h.click(h.document.querySelector('[data-rt-action=import-treatments]'));
+ const input=h.document.querySelector('[data-rt-treatment-file]');
+ h.timers[0]();await flush();await flush();
+ assert.equal(h.document.querySelector('[data-rt-treatment-file]'),input);
+ assert.ok(input.isConnected);
+ const csv=`Data da tentativa de entrega;Cód;Mapa;Tratativa\n${today};42;1;Reentregar\n`;
+ Object.defineProperty(input,'files',{value:[{name:'tratativas.csv',size:csv.length,arrayBuffer:async()=>new TextEncoder().encode(csv).buffer}]});
+ input.dispatchEvent(new h.document.defaultView.Event('change',{bubbles:true}));
+ await flush();await flush();await flush();
+ assert.equal(h.calls.filter(call=>call.name==='returns_save_case').length,1);
+ assert.match(h.document.querySelector('#view-returns-audited').textContent,/1 auditorias criadas/);
+});
+test('arquivo escolhido para outra unidade não é importado após troca de unidade',async()=>{
+ const h=harness();await h.module.enter('returns-audited');
+ await h.click(h.document.querySelector('[data-rt-action=import-treatments]'));
+ const input=h.document.querySelector('[data-rt-treatment-file]');
+ h.setUnit('Pau dos Ferros');await h.module.enter('returns-audited');
+ Object.defineProperty(input,'files',{value:[{name:'tratativas.csv',size:1}]});
+ input.dispatchEvent(new h.document.defaultView.Event('change',{bubbles:true}));await flush();
+ assert.equal(h.calls.filter(call=>call.name==='returns_save_case').length,0);
+ assert.match(h.toasts.at(-1)[0],/unidade mudou/);
+});
 test('importação sem devoluções correspondentes exibe o resumo e orienta ajustar o período',async()=>{
- const h=harness();await h.module.enter('returns-audited');const input=h.document.querySelector('[data-rt-treatment-file]');
+ const h=harness();await h.module.enter('returns-audited');
  const csv=`Data da tentativa de entrega;Cód;Mapa;Tratativa\n${today};999;1;Reentregar\n`;
- Object.defineProperty(input,'files',{value:[{name:'sem-correspondencia.csv',size:csv.length,arrayBuffer:async()=>new TextEncoder().encode(csv).buffer}]});
- for(const fn of h.events.change||[])await fn({target:input});
+ await selectTreatmentFile(h,{name:'sem-correspondencia.csv',size:csv.length,arrayBuffer:async()=>new TextEncoder().encode(csv).buffer});
  const root=h.document.querySelector('#view-returns-audited');
  assert.match(root.querySelector('[role=alert]').textContent,/Ajuste as datas do filtro/);
  assert.match(root.textContent,/1 sem devolução.*PDV 999/);
