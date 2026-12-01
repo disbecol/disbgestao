@@ -56,3 +56,23 @@ test('abertura e fechamento atualizam sem recarregar nem apagar o preenchimento'
 test('dashboard mostra o ranking RN/GV e mantém a quantidade em ordem decrescente',async()=>{
  const h=harness();h.setRows([{...sample,created_by:'a',created_by_name:'Ana',requester_role:'VENDEDOR'},...Array.from({length:3},(_,i)=>({...sample,id:'b'+i,created_by:'b',created_by_name:'Beto',requester_role:'GERENTE_VENDAS'}))]);await h.module.enter('orders-dashboard');const r=h.root('orders-dashboard');assert.ok(r.textContent.includes('Ranking por vendedor (RN/GV)'));assert.deepEqual([...r.querySelectorAll('.od-seller-ranking li strong')].map(x=>x.textContent),['Beto','Ana']);h.module.stop();
 });
+
+test('SLA e assumir ficam visíveis com detalhes fechados; assumir abre a decisão',async()=>{
+ const h=harness();await h.module.enter('orders-queue');const root=h.root('orders-queue'),card=root.querySelector('.od-ticket');assert.equal(card.querySelector('details').hasAttribute('open'),false);assert.ok(card.querySelector('.od-ticket-priority .od-sla'));assert.ok(card.querySelector('.od-ticket-priority [data-od-action=claim]'));await h.click(card.querySelector('[data-od-action=claim]'));assert.equal(root.querySelector('details').hasAttribute('open'),true);h.module.stop();
+});
+
+test('decisões ficam separadas e preservam observações ao alternar',async()=>{
+ const h=harness();h.setRows([{...sample,status:'EM_ANALISE',analyst_id:'u1'}]);await h.module.enter('orders-queue');const root=h.root('orders-queue');await h.click(root.querySelector('[data-od-queue=mine]'));h.input(root.querySelector('[data-od-response=approval]'),'Inclusão conferida');await h.click(root.querySelector('[data-od-decision=reject]'));assert.equal(root.querySelector('[data-od-action=approve]').closest('.od-decision-panel').hasAttribute('hidden'),true);assert.equal(root.querySelector('[data-od-action=reject]').closest('.od-decision-panel').hasAttribute('hidden'),false);await h.click(root.querySelector('[data-od-decision=approve]'));assert.equal(root.querySelector('[data-od-response=approval]').value,'Inclusão conferida');assert.equal(root.querySelector('[data-od-action=reject]').closest('.od-decision-panel').hasAttribute('hidden'),true);h.module.stop();
+});
+
+test('fila e CSV respeitam a seleção de SLA excedido e de minhas análises',async()=>{
+ const h=harness();h.setRows([{...sample,id:'late',customer_code:'111',created_at:new Date(Date.now()-3600000).toISOString()},{...sample,id:'fresh',customer_code:'222'},{...sample,id:'mine',customer_code:'333',status:'EM_ANALISE',analyst_id:'u1'},{...sample,id:'other',customer_code:'444',status:'EM_ANALISE',analyst_id:'u2'}]);await h.module.enter('orders-queue');const root=h.root('orders-queue');await h.click(root.querySelector('[data-od-queue=late]'));assert.deepEqual([...root.querySelectorAll('.od-ticket')].map(x=>x.dataset.id),['late']);await h.click(root.querySelector('[data-od-action=export]'));let csv=await h.downloads.at(-1)[1].text();assert.ok(csv.includes('"111"'));assert.ok(!csv.includes('"222"'));await h.click(root.querySelector('[data-od-queue=mine]'));await h.click(root.querySelector('[data-od-action=export]'));csv=await h.downloads.at(-1)[1].text();assert.ok(csv.includes('"333"'));assert.ok(!csv.includes('"444"'));h.module.stop();
+});
+
+test('resumo acompanha o preenchimento e troca de tipo sem apagar observações',async()=>{
+ const h=harness();await h.module.enter('orders-new');const root=h.root('orders-new');h.input(root.querySelector('[name=notes]'),'Necessidade do cliente');assert.equal(root.querySelector('[data-od-notes-count]').textContent,'22/4000');await h.click(root.querySelector('[data-od-type=CLIENTE_NOVO]'));h.input(root.querySelector('[name=customer_name]'),'Novo comércio');assert.equal(root.querySelector('[data-od-summary=customer]').textContent,'Novo comércio');assert.equal(root.querySelector('[data-od-summary=kind]').textContent,'Cliente novo');assert.equal(root.querySelector('[name=notes]').value,'Necessidade do cliente');h.module.stop();
+});
+
+test('alternar a fila preserva filtro digitado; limpar remove o filtro',async()=>{
+ const h=harness();await h.module.enter('orders-queue');const root=h.root('orders-queue');h.input(root.querySelector('[name=search]'),'busca ainda não aplicada');await h.click(root.querySelector('[data-od-queue=mine]'));assert.equal(root.querySelector('[name=search]').value,'busca ainda não aplicada');await h.click(root.querySelector('[data-od-action=clear-filter]'));assert.equal(root.querySelector('[name=search]').value,'');h.module.stop();
+});
