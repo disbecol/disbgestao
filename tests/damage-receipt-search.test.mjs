@@ -6,7 +6,7 @@ import validation from '../src/shared/receipt-validation.js';
 const source=readFileSync(new URL('../app.js',import.meta.url),'utf8');
 const code='DGB-11111111-22224444-88889999-AAAAAAAA';
 const searchSource=source.slice(source.indexOf('let damageReceiptSearch=null'),source.indexOf('let damageGeoMapInstance=null'));
-const filterSource=source.slice(source.indexOf('function filteredAdminAvarias()'),source.indexOf('\nfunction renderAdminAvarias()',source.indexOf('function filteredAdminAvarias()')));
+const filterSource=source.slice(source.indexOf('function filteredAdminAvarias('),source.indexOf('\nfunction renderAdminAvarias()',source.indexOf('function filteredAdminAvarias(')));
 function harness(lookup=async()=>({data:[{receipt_code:code,request_id:'old'}],error:null})){
  const fields={avAdminBusca:{value:code},avAdminStatus:{value:''},avReceiptSearchHint:{textContent:''}};
  let pending,fromCalls=0;
