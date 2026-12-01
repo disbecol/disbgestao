@@ -102,3 +102,13 @@ test('a transição mantém o fluxo anterior nas placas que ainda não têm cont
 });
 
 test('a transferência também usa o celular da carreta sem mudar o motorista real',async()=>{await clearTrips();await db.exec('reset role;update public.pull_settings set checklist_enabled=false');const p=await plan(vehicle.id,{type:'TRANSFER',solo:true,driver2Id:null});await as('vehicle');let state=(await rpc('POST',`/plans/${p.id}/start`,command('START_TRIP'))).state;assert.ok((await rpc('GET','/trips',{}, {scope:'mine'})).some(t=>t.id===state.id));while(state.nextStep){assert.equal(state.nextStep.responsibleUserId,ids.vehicle);assert.equal(state.nextStep.driverUserId,ids.one);state=(await rpc('POST',`/trips/${state.id}/commands`,command('RECORD_STEP',{stageKey:state.nextStep.key}))).state;}assert.equal(state.status,'ARRIVED');assert.equal(state.events.length,4);assert.ok(state.events.every(event=>event.userId===ids.vehicle));});
+
+test('o serviço de criação pode consultar placas sem receber permissões para alterá-las',async()=>{
+ await db.exec('reset role;create role service_role bypassrls;set role service_role');
+ await assert.rejects(sql("select plate,active from public.pull_vehicles where plate='ABC1D23'"),/permission denied/);
+ await db.exec('reset role');await db.exec(await read('supabase/migrations/20261201123326_pull_vehicle_admin_read_permission.sql'));
+ const [privileges]=await sql("select has_table_privilege('service_role','public.pull_vehicles','INSERT') can_insert,has_table_privilege('service_role','public.pull_vehicles','UPDATE') can_update,has_table_privilege('service_role','public.pull_vehicles','DELETE') can_delete");
+ assert.deepEqual(privileges,{can_insert:false,can_update:false,can_delete:false});
+ await db.exec('set role service_role');assert.equal((await sql("select plate,active from public.pull_vehicles where plate='ABC1D23'"))[0].active,true);
+ await as('vehicle');
+});
