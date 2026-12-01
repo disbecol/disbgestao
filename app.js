@@ -10,6 +10,7 @@ const ROLE_LABELS = {
   COLABORADOR_ENTREGA:'Motorista',
   CONFERENTE:'Colaborador Armazém / Conferente',
   MOTORISTA_PUXADOR:'Motorista Puxador',
+  CARRETA_PUXADA:'Carreta de Puxada',
   VENDEDOR:'Vendedor',
   GERENTE_VENDAS:'Gerente de Vendas'
 };
@@ -63,6 +64,7 @@ const ROLE_PERMISSION_DEFAULTS = {
   CONFERENTE:['NRI_PENDING_VIEW','MARKETPLACE_RECEIVE','NRI_CREATE','NRI_PRINT','CONF_CREATE','CONF_OWN_HISTORY','FEFO_CREATE','FEFO_ACTIVE','FEFO_REPORT','MATERIAL_INVENTORY','MATERIAL_STOCK_VIEW','MATERIAL_CATALOG','MATERIAL_MOVEMENT','REFUGO_AFERIR','REFUGO_HISTORICO'],
   COLABORADOR_ENTREGA:['DELIVERY_DAMAGE_CREATE'],
   MOTORISTA_PUXADOR:['PULL_TRIP'],
+  CARRETA_PUXADA:['PULL_TRIP'],
   VENDEDOR:['SALES_DAMAGE_CREATE','SALES_DAMAGE_VIEW_OWN','SALES_STOCK_VALIDITY_VIEW','SALES_PRICING_VIEW'],
   GERENTE_VENDAS:['SALES_DAMAGE_CREATE','SALES_DAMAGE_VIEW_OWN','SALES_DAMAGE_VIEW_ALL','SALES_DAMAGE_REVIEW','SALES_STOCK_VALIDITY_VIEW','SALES_PRICING_VIEW']
 };
@@ -605,6 +607,8 @@ function bindBaseEvents(){
   $('btnSair').addEventListener('click', logout); $('btnSairMobile').addEventListener('click',logout);
   $('menuBtn').addEventListener('click',()=>toggleSidebar(true)); $('overlay').addEventListener('click',()=>toggleSidebar(false));
   document.querySelectorAll('.nav-item').forEach(b=>b.addEventListener('click',()=>openView(b.dataset.view)));
+  document.querySelectorAll('[data-wh-view]').forEach(button=>button.addEventListener('click',()=>openView(button.dataset.whView)));
+  $('assetProductSearch')?.addEventListener('input',filterRotatingAssetProducts);
   $('moduleSettingsGrid')?.addEventListener('click',onModuleSettingsClick);
   $('btnHomeAddShortcut')?.addEventListener('click',toggleHomeShortcutPicker);
   $('btnHomeClosePicker')?.addEventListener('click',()=>setHomeShortcutPicker(false));
@@ -1214,7 +1218,7 @@ async function startApp(){
   if(canRotatingAsset()) { await loadRotatingAssetProducts(true); if(hasPerm('ROTATING_ASSET_CREATE'))await loadRotatingAssetCurrent(true); }
   if(hasAnyPerm('DELIVERY_DAMAGE_VIEW_ALL,DELIVERY_DAMAGE_REVIEW,DELIVERY_DAMAGE_POST')) loadAdminAvarias(true);
   if(hasAnyPerm('SALES_DAMAGE_VIEW_ALL,SALES_DAMAGE_REVIEW,SALES_DAMAGE_OVERRIDE,SALES_DAMAGE_POST')) loadSalesDamageManage(true);
-  openView(isPullDriver()?'puxada-viagem':'home',true);
+  openView(isPullDriver()||profile?.role==='CARRETA_PUXADA'?'puxada-viagem':'home',true);
 }
 function isAdmin(){return profile?.role==='ADMIN';}
 function isPullDriver(){return profile?.role==='MOTORISTA_PUXADOR';}
@@ -1237,8 +1241,8 @@ function applyRole(){
   document.querySelectorAll('.puxador-only:not([data-permission])').forEach(x=>x.classList.toggle('hidden',!isPullDriver()&&!hasPerm('PULL_TRIP')));
   document.querySelectorAll('.admin-only:not([data-permission]):not([data-permission-any])').forEach(x=>x.classList.toggle('hidden',!isAdmin()));
   document.querySelectorAll('[data-view="modulos-config"],#view-modulos-config').forEach(x=>x.classList.toggle('hidden',!isAdmin()));
-  document.querySelectorAll('[data-view="home"]').forEach(x=>x.classList.toggle('hidden',isPullDriver()));
-  if(activeView&&$(`view-${activeView}`)?.classList.contains('hidden'))openView(isPullDriver()?'puxada-viagem':'home',true);
+  document.querySelectorAll('[data-view="home"]').forEach(x=>x.classList.toggle('hidden',isPullDriver()||profile?.role==='CARRETA_PUXADA'));
+  if(activeView&&$(`view-${activeView}`)?.classList.contains('hidden'))openView(isPullDriver()||profile?.role==='CARRETA_PUXADA'?'puxada-viagem':'home',true);
 }
 function setNavAreaOpen(area,open){
   if(!area)return;
@@ -1391,7 +1395,7 @@ function openView(name,force=false){
   if(name==='returns-recurrence')name='returns-penalties';
   if(name==='returns-priorities')name='returns-priority-sheet';
   if(window.DISB_RETURNS?.FOLLOWUP_VIEWS?.includes(name)){returnsModule?.activateDashboardTab(name);name='returns-followup';}
-  if(name==='home'&&isPullDriver())name='puxada-viagem';
+  if(name==='home'&&(isPullDriver()||profile?.role==='CARRETA_PUXADA'))name='puxada-viagem';
   name=window.DISB_PULL_INTEGRATION?.redirect(name)||name;
   const v=$(`view-${name}`); if(!v||v.classList.contains('hidden'))return;
   if(activeView==='staff-directory'&&activeView!==name&&!staffDirectoryModule?.canChangeUnit())return;
@@ -1716,6 +1720,7 @@ function pendingNriRow(x){
 function renderPending(){
   const host=$('tbodyPendentes'),opened=new Set([...host.querySelectorAll('details[open]')].map(x=>x.dataset.nriGroup)),groups=pendingTruckGroups(filteredPending()),search=!!$('pendFiltro').value.trim();
   host.innerHTML=groups.length?groups.map(group=>`<details class="nri-pending-truck" data-nri-group="${esc(group.key)}" ${search||opened.has(group.key)?'open':''}><summary><span class="nri-pending-truck-label"><strong>Carreta ${esc(group.plate)}</strong><small>${[group.date?fmtDate(group.date):'',group.factory,group.unit].filter(Boolean).map(esc).join(' · ')}</small></span><span class="nri-pending-count">${group.rows.length} NRI${group.rows.length===1?'':'s'}</span><span class="nri-pending-chevron" aria-hidden="true">⌄</span></summary><div class="table-wrap"><table><thead><tr><th aria-label="Seleção"></th><th>Produto / NRI · código ↓</th><th>Lote / Validade</th><th>Unidade / Motorista</th><th>Avaria</th><th>Quantidade</th><th>Ações</th></tr></thead><tbody>${group.rows.map(pendingNriRow).join('')}</tbody></table></div></details>`).join(''):'<div class="empty-state">Nenhuma NRI pendente.</div>';
+  if($('nriQueueResultCount'))$('nriQueueResultCount').textContent=groups.length+' carreta'+(groups.length===1?'':'s')+' · '+groups.reduce((sum,group)=>sum+group.rows.length,0)+' NRIs no filtro';
   updatePendingSelectionActions();
 }
 function updatePendingSelectionActions(){
@@ -5083,7 +5088,7 @@ function clearFefoItemForm(){
   if($('fefoRua'))$('fefoRua').value='';
   ['fefoPalete','fefoLastro','fefoCaixa','fefoUnidadeQtd'].forEach(id=>{if($(id))$(id).value='0';});
   if($('fefoItemFormTitle'))$('fefoItemFormTitle').textContent='Adicionar produto';
-  if($('btnFefoSaveItem'))$('btnFefoSaveItem').textContent='Salvar Produto';
+  if($('btnFefoSaveItem'))$('btnFefoSaveItem').textContent='Adicionar à contagem';
   if($('btnFefoCancelEdit'))$('btnFefoCancelEdit').classList.add('hidden');
   if($('fefoValidityHint')){$('fefoValidityHint').textContent='Informe a validade do produto.';$('fefoValidityHint').className='field-help';}
   if($('fefoProdutoPlaceholder')){$('fefoProdutoPlaceholder').classList.remove('hidden');$('fefoProdutoPlaceholder').textContent='Digite o código para carregar o produto.';}
@@ -5666,7 +5671,7 @@ saveFefoItem = async function(e){
   const btn=$('btnFefoSaveItem'),old=btn.textContent;btn.disabled=true;btn.textContent=fefoEditingItemId?'Atualizando…':'Salvando…';
   try{const args={p_count_id:fefoActiveCount.id,p_product_code:product.code,p_validity_date:validity,p_lot:'',p_street:$('fefoRua').value.trim(),p_pallet:fefoIntValue('fefoPalete'),p_layer:fefoIntValue('fefoLastro'),p_box:fefoIntValue('fefoCaixa'),p_loose_unit:fefoIntValue('fefoUnidadeQtd'),p_item_id:fefoEditingItemId||null};const {error}=await sb.rpc('save_fefo_item',args);if(error)throw error;toast(fefoEditingItemId?'Produto atualizado.':'Produto salvo na contagem.','success');clearFefoItemForm();fefoItems=await fetchFefoItemsForCount(fefoActiveCount.id);rememberFefoItems(fefoItems,[fefoActiveCount.id]);renderFefoCurrent();setTimeout(()=>$('fefoCodigo')?.focus(),80);}catch(err){toast(humanFefoError(err),'error');}finally{btn.disabled=false;btn.textContent=fefoEditingItemId?'Atualizar Produto':'Salvar Produto';}
 };
-clearFefoItemForm = function(){fefoEditingItemId=null;if($('fefoItemId'))$('fefoItemId').value='';clearOperationalProductSelection('fefo',false);if($('fefoValidade'))$('fefoValidade').value='';if($('fefoRua'))$('fefoRua').value='';['fefoPalete','fefoLastro','fefoCaixa','fefoUnidadeQtd'].forEach(id=>{if($(id))$(id).value='0';});if($('fefoItemFormTitle'))$('fefoItemFormTitle').textContent='Adicionar produto';if($('btnFefoSaveItem'))$('btnFefoSaveItem').textContent='Salvar Produto';if($('btnFefoCancelEdit'))$('btnFefoCancelEdit').classList.add('hidden');if($('fefoValidityHint')){$('fefoValidityHint').textContent='Informe a validade do produto.';$('fefoValidityHint').className='field-help';}};
+clearFefoItemForm = function(){fefoEditingItemId=null;if($('fefoItemId'))$('fefoItemId').value='';clearOperationalProductSelection('fefo',false);if($('fefoValidade'))$('fefoValidade').value='';if($('fefoRua'))$('fefoRua').value='';['fefoPalete','fefoLastro','fefoCaixa','fefoUnidadeQtd'].forEach(id=>{if($(id))$(id).value='0';});if($('fefoItemFormTitle'))$('fefoItemFormTitle').textContent='Adicionar produto';if($('btnFefoSaveItem'))$('btnFefoSaveItem').textContent='Adicionar à contagem';if($('btnFefoCancelEdit'))$('btnFefoCancelEdit').classList.add('hidden');if($('fefoValidityHint')){$('fefoValidityHint').textContent='Informe a validade do produto.';$('fefoValidityHint').className='field-help';}};
 editFefoItem = function(id){const x=fefoItems.find(r=>r.id===id);if(!x)return;fefoEditingItemId=x.id;$('fefoItemId').value=x.id;selectOperationalProductByCode('fefo',x.product_code);$('fefoValidade').value=formatFefoDateInput(x.validity_date);$('fefoRua').value=x.street||'';$('fefoPalete').value=x.pallet||0;$('fefoLastro').value=x.layer||0;$('fefoCaixa').value=x.box||0;$('fefoUnidadeQtd').value=x.loose_unit||0;$('fefoItemFormTitle').textContent='Atualizar Produto';$('btnFefoSaveItem').textContent='Atualizar Produto';$('btnFefoCancelEdit').classList.remove('hidden');paintFefoValidityHint();$('formFefoItem').scrollIntoView({behavior:'smooth',block:'start'});};
 
 
@@ -5700,12 +5705,12 @@ function aggregateRotatingAssetGrandTotal(entries,location){
   return total;
 }
 function assetLocationChoice(productId){
-  return `<div class="asset-location-choice choice-toggle" data-asset-location-choice="${productId}"><button type="button" class="choice-btn success-choice active" data-asset-location="PATIO" data-asset-location-product="${productId}">Pátio</button><button type="button" class="choice-btn danger-choice" data-asset-location="REFUGO" data-asset-location-product="${productId}">Refugo</button></div>`;
+  return `<div class="asset-location-choice choice-toggle" role="group" aria-label="Local do ativo" data-asset-location-choice="${productId}"><button type="button" class="choice-btn success-choice active" aria-pressed="true" data-asset-location="PATIO" data-asset-location-product="${productId}">Pátio</button><button type="button" class="choice-btn danger-choice" aria-pressed="false" data-asset-location="REFUGO" data-asset-location-product="${productId}">Refugo</button></div>`;
 }
 function setRotatingAssetLocation(productId,location){
   const row=document.querySelector(`[data-asset-product="${CSS.escape(String(productId))}"]`);if(!row)return;
   const loc=normalizeAssetLocation(location);row.dataset.assetLocation=loc;
-  row.querySelectorAll('[data-asset-location]').forEach(b=>b.classList.toggle('active',normalizeAssetLocation(b.dataset.assetLocation)===loc));
+  row.querySelectorAll('[data-asset-location]').forEach(button=>{const selected=normalizeAssetLocation(button.dataset.assetLocation)===loc;button.classList.toggle('active',selected);button.setAttribute('aria-pressed',String(selected));});
 }
 async function loadRotatingAssetProducts(silent=false){
   if(!canRotatingAsset()||!sb)return;
@@ -5748,11 +5753,19 @@ function renderRotatingAssetCurrent(){
   $('btnAssetFinish').disabled=!rotatingAssetEntries.length;
   $('assetProductGrid').innerHTML=rotatingAssetProducts.length?rotatingAssetProducts.map(p=>{
     const patio=patioTotals.get(p.id)||blankAssetTotal(),refugo=refugoTotals.get(p.id)||blankAssetTotal();
-    const qty=(field,label)=>`<label class="asset-mobile-label">${label}</label><input id="${assetInputId(p.id,field)}" class="asset-qty-input" type="number" min="0" step="1" inputmode="numeric" value="0">`;
-    return `<div class="asset-count-row" data-asset-product="${p.id}" data-asset-location="PATIO"><div data-label="COD. SAP">${esc(p.sap_code||'—')}</div><div data-label="COD.">${esc(p.asset_code||'—')}</div><div class="asset-desc" data-label="DESCRIÇÃO"><strong>${esc(p.description)}</strong><small>Pátio: ${patio.entries} • Refugo: ${refugo.entries} adição${patio.entries+refugo.entries===1?'':'ões'}</small></div><div class="asset-location-cell" data-label="LOCAL"><label class="asset-mobile-label">LOCAL DO ATIVO</label>${assetLocationChoice(p.id)}</div><div data-label="PALET/GFA">${qty('pallet','PALET/GFA')}</div><div data-label="LASTRO/GFA">${qty('layer','LASTRO/GFA')}</div><div data-label="CAIXA/GFA">${qty('box','CAIXA/GFA')}</div><div data-label="AVULSO">${qty('loose','AVULSO')}</div><div data-label="UNIDADES">${qty('units','UNIDADES')}</div><div class="asset-running-total" data-label="TOTAL ATUAL"><div class="asset-total-location patio"><span>Pátio</span><strong>${assetTotalLabel(patio)}</strong></div><div class="asset-total-location refugo"><span>Refugo</span><strong>${assetTotalLabel(refugo)}</strong></div></div><div data-label="AÇÃO"><button type="button" class="btn primary asset-add-btn" data-asset-add="${p.id}">Adicionar à contagem</button></div></div>`;
-  }).join(''):'<div class="empty-state">Nenhum ativo cadastrado. Execute o SQL 20.</div>';
+    const qty=(field,label)=>`<label class="asset-mobile-label" for="${assetInputId(p.id,field)}">${label}</label><input id="${assetInputId(p.id,field)}" class="asset-qty-input" type="number" min="0" step="1" inputmode="numeric" value="0">`;
+    return `<div class="asset-count-row" role="group" aria-labelledby="asset_label_${esc(p.id)}" data-asset-product="${esc(p.id)}" data-asset-location="PATIO" data-asset-search="${esc([p.description,p.sap_code,p.asset_code].filter(Boolean).join(' '))}"><div class="wh-asset-head"><div class="asset-desc"><strong id="asset_label_${esc(p.id)}">${esc(p.description)}</strong><div class="wh-asset-codes"><span>SAP ${esc(p.sap_code||'—')}</span><span>Cód. ${esc(p.asset_code||'—')}</span></div></div><div class="asset-location-cell">${assetLocationChoice(p.id)}</div></div><div class="wh-asset-quantities"><div>${qty('pallet','Palet/GFA')}</div><div>${qty('layer','Lastro/GFA')}</div><div>${qty('box','Caixa/GFA')}</div><div>${qty('loose','Avulso')}</div><div>${qty('units','Unidades')}</div></div><div class="wh-asset-footer"><div class="asset-running-total"><div class="asset-total-location patio"><span>Pátio · ${patio.entries} ${patio.entries===1?'adição':'adições'}</span><strong>${assetTotalLabel(patio)}</strong></div><div class="asset-total-location refugo"><span>Refugo · ${refugo.entries} ${refugo.entries===1?'adição':'adições'}</span><strong>${assetTotalLabel(refugo)}</strong></div></div><button type="button" class="btn primary asset-add-btn" data-asset-add="${esc(p.id)}">Adicionar à contagem</button></div></div>`;
+  }).join(''):'<div class="empty-state">Nenhum ativo disponível para contagem. Verifique o cadastro de produtos.</div>';
+  filterRotatingAssetProducts();
   const recent=[...rotatingAssetEntries].sort((a,b)=>new Date(b.created_at)-new Date(a.created_at)).slice(0,80);
   $('tbodyAssetEntries').innerHTML=recent.length?recent.map(e=>`<tr><td>${new Intl.DateTimeFormat('pt-BR',{timeZone:TZ,hour:'2-digit',minute:'2-digit',second:'2-digit'}).format(new Date(e.created_at))}</td><td><strong>${esc(e.product_description)}</strong><small>${esc(e.sap_code||'—')} • ${esc(e.asset_code||'—')}</small></td><td><span class="asset-location-badge ${assetLocationClass(e.location)}">${assetLocationLabel(e.location)}</span></td><td>${Number(e.pallet_gfa||0)}</td><td>${Number(e.layer_gfa||0)}</td><td>${Number(e.box_gfa||0)}</td><td>${Number(e.loose||0)}</td><td>${Number(e.units||0)}</td><td><button class="mini-btn danger" data-asset-delete="${e.id}">Excluir</button></td></tr>`).join(''):'<tr><td colspan="9">Nenhuma adição registrada.</td></tr>';
+}
+function filterRotatingAssetProducts(){
+  const grid=$('assetProductGrid');if(!grid)return;
+  const search=norm($('assetProductSearch')?.value||''),rows=[...grid.querySelectorAll('[data-asset-product]')];let visible=0;
+  for(const row of rows){const match=!search||norm(row.dataset.assetSearch||row.textContent).includes(search);row.classList.toggle('hidden',!match);if(match)visible++;}
+  if($('assetProductResultCount'))$('assetProductResultCount').textContent=visible===rows.length?visible+' ativo'+(visible===1?'':'s'):visible+' de '+rows.length+' ativos';
+  $('assetProductEmpty')?.classList.toggle('hidden',rows.length===0||visible>0);
 }
 async function startRotatingAssetCount(){
   const unit=$('assetStartUnit')?.value||'';if(!unit)return toast('Selecione a unidade da contagem.','error');
@@ -5798,8 +5811,8 @@ async function shareAssetReportPdf(count,entries){
     await ensurePullPdfLibrary();
     const images=assetReportImages(count,entries);
     const bytes=await window.DISB_REPORT_IMAGES.assetPdf(images,window.PDFLib);
-    const code=String(count.count_code||'contagem').replace(/[^A-Za-z0-9_-]+/g,'-');
-    await savePdfDocument(`ativo-giro-${code}.pdf`,bytes,{title:`Ativo de Giro ${count.count_code||''}`,dialogTitle:'Compartilhar PDF do Ativo de Giro',successMessage:'PDF do Ativo de Giro baixado. Anexe-o à conversa desejada.',webShare:true});
+    const verificationDate=fmtDate(count.count_date).replaceAll('/','-');
+    await savePdfDocument(`Ativo-giro-${verificationDate}.pdf`,bytes,{title:`Ativo de Giro ${count.count_code||''}`,dialogTitle:'Compartilhar PDF do Ativo de Giro',successMessage:'PDF do Ativo de Giro baixado. Anexe-o à conversa desejada.',webShare:true});
   }catch(error){if(error?.name!=='AbortError')toast(`Não foi possível compartilhar o PDF: ${humanError(error)}`,'error');}
   finally{assetPdfBusy.delete(count.id);}
 }
@@ -5825,7 +5838,7 @@ function filteredRotatingAssetHistory(){
   return rotatingAssetHistory.filter(c=>{if(unit&&c.unit!==unit)return false;if(from&&c.count_date<from)return false;if(to&&c.count_date>to)return false;if(q){const entries=rotatingAssetEntriesByCount.get(c.id)||[];const hay=[c.count_code,c.unit,c.counter_name,c.counter_username,...entries.flatMap(e=>[e.sap_code,e.asset_code,e.product_description,assetLocationLabel(e.location)])].join(' ').toLowerCase();if(!hay.includes(q))return false;}return true;});
 }
 function renderRotatingAssetHistory(){
-  if(!$('tbodyAssetHistory'))return;const rows=filteredRotatingAssetHistory();$('tbodyAssetHistory').innerHTML=rows.length?rows.map(c=>{const entries=rotatingAssetEntriesByCount.get(c.id)||[],patio=aggregateRotatingAssetGrandTotal(entries,'PATIO'),refugo=aggregateRotatingAssetGrandTotal(entries,'REFUGO');return `<tr><td><strong>${esc(c.count_code)}</strong></td><td>${fmtDate(c.count_date)}</td><td>${esc(c.unit)}</td><td>${esc(c.counter_name)}</td><td>${entries.length}</td><td><div class="asset-history-location-summary patio"><strong>${patio.entries} adições</strong><small>${assetTotalLabel(patio)}</small></div></td><td><div class="asset-history-location-summary refugo"><strong>${refugo.entries} adições</strong><small>${assetTotalLabel(refugo)}</small></div></td><td>${fmtDateTime(c.completed_at)}</td><td><div class="mini-actions"><button class="mini-btn" data-asset-history-view="${c.id}">Ver totais</button><button class="mini-btn" data-asset-history-csv="${c.id}">CSV</button></div></td></tr>`;}).join(''):'<tr><td colspan="9">Nenhuma contagem encontrada.</td></tr>';
+  if(!$('tbodyAssetHistory'))return;const rows=filteredRotatingAssetHistory();if($('assetHistoryResultCount'))$('assetHistoryResultCount').textContent=rows.length+' contagem'+(rows.length===1?'':'s')+' no filtro';$('tbodyAssetHistory').innerHTML=rows.length?rows.map(c=>{const entries=rotatingAssetEntriesByCount.get(c.id)||[],patio=aggregateRotatingAssetGrandTotal(entries,'PATIO'),refugo=aggregateRotatingAssetGrandTotal(entries,'REFUGO');return `<tr><td><strong>${esc(c.count_code)}</strong></td><td>${fmtDate(c.count_date)}</td><td>${esc(c.unit)}</td><td>${esc(c.counter_name)}</td><td>${entries.length}</td><td><div class="asset-history-location-summary patio"><strong>${patio.entries} adições</strong><small>${assetTotalLabel(patio)}</small></div></td><td><div class="asset-history-location-summary refugo"><strong>${refugo.entries} adições</strong><small>${assetTotalLabel(refugo)}</small></div></td><td>${fmtDateTime(c.completed_at)}</td><td><div class="mini-actions"><button class="mini-btn" data-asset-history-view="${c.id}">Ver totais</button><button class="mini-btn" data-asset-history-csv="${c.id}">CSV</button></div></td></tr>`;}).join(''):'<tr><td colspan="9">Nenhuma contagem encontrada.</td></tr>';
 }
 function rotatingAssetTotalRows(entries){
   const order=new Map(rotatingAssetProducts.map((p,i)=>[p.id,i])),entryMeta=new Map();(entries||[]).forEach(e=>{if(!entryMeta.has(e.product_id))entryMeta.set(e.product_id,e);});
@@ -8050,7 +8063,7 @@ addNriDraftItem = function(){
 };
 function assetRowByProductId(productId){return [...document.querySelectorAll('[data-asset-product]')].find(r=>String(r.dataset.assetProduct)===String(productId))||null;}
 assetLocationValue = function(productId){return normalizeAssetLocation(assetRowByProductId(productId)?.dataset.assetLocation||'PATIO');};
-setRotatingAssetLocation = function(productId,location){const row=assetRowByProductId(productId);if(!row)return;const loc=normalizeAssetLocation(location);row.dataset.assetLocation=loc;row.querySelectorAll('[data-asset-location]').forEach(b=>b.classList.toggle('active',normalizeAssetLocation(b.dataset.assetLocation)===loc));};
+setRotatingAssetLocation = function(productId,location){const row=assetRowByProductId(productId);if(!row)return;const loc=normalizeAssetLocation(location);row.dataset.assetLocation=loc;row.querySelectorAll('[data-asset-location]').forEach(button=>{const selected=normalizeAssetLocation(button.dataset.assetLocation)===loc;button.classList.toggle('active',selected);button.setAttribute('aria-pressed',String(selected));});};
 addRotatingAssetEntry = async function(productId,btn){
   if(!rotatingAssetActiveCount)return toast('Inicie uma contagem primeiro.','error');const product=rotatingAssetProducts.find(p=>String(p.id)===String(productId));if(!product)return toast('Ativo não encontrado. Atualize a tela e tente novamente.','error');const old=btn.textContent;btn.disabled=true;btn.textContent='Adicionando…';
   try{const args={p_count_id:rotatingAssetActiveCount.id,p_product_id:product.id,p_pallet_gfa:assetInputValue(product.id,'pallet'),p_layer_gfa:assetInputValue(product.id,'layer'),p_box_gfa:assetInputValue(product.id,'box'),p_loose:assetInputValue(product.id,'loose'),p_units:assetInputValue(product.id,'units'),p_location:assetLocationValue(product.id)};if(args.p_pallet_gfa+args.p_layer_gfa+args.p_box_gfa+args.p_loose+args.p_units<=0)return toast('Informe ao menos uma quantidade maior que zero.','error');const {data,error}=await sb.rpc('add_rotating_asset_entry',args);if(error)throw error;if(!data?.id)throw new Error('ATIVO_GIRO_LANCAMENTO_SEM_RETORNO');rotatingAssetEntries=[data,...rotatingAssetEntries.filter(x=>String(x.id)!==String(data.id))];['pallet','layer','box','loose','units'].forEach(f=>{const el=$(assetInputId(product.id,f));if(el)el.value='0';});renderRotatingAssetCurrent();toast(`${product.description} • ${assetLocationLabel(args.p_location)}: adição registrada.`,'success');}

@@ -7,7 +7,7 @@
  const failure=(code,detail,status=0)=>Object.assign(new Error(detail),{code,detail,status});
  function context(){const c=options?.context();if(!c?.user?.id||!c.profile?.active)throw failure('UNAUTHORIZED','Entre novamente no Disb Gestão.',401);return {...c,user:{...c.user},profile:{...c.profile},units:[...c.units]};}
  const permitted=(c,route)=>route.permission?c.hasPerm(route.permission):route.permissions.split(',').some(c.hasPerm);
- function session(c){return {user:{id:c.user.id,username:c.profile.username,name:c.profile.name,role:c.profile.role==='ADMIN'?'ADMIN':c.profile.role==='MOTORISTA_PUXADOR'?'DRIVER':'ANALYST',active:true,unitIds:[...c.units],allowedPages:Object.keys(routes).filter(k=>permitted(c,routes[k])),canEditGoals:c.hasPerm('PULL_GOALS'),canConfigure:c.hasPerm('PULL_CONFIG'),canAdjustTma:c.hasPerm('PULL_TMA_ADJUST'),canPlan:c.hasPerm('PULL_PLAN'),canCorrectLocation:c.hasPerm('PULL_FAROL')}};}
+ function session(c){return {user:{id:c.user.id,username:c.profile.username,name:c.profile.name,role:c.profile.role==='ADMIN'?'ADMIN':c.profile.role==='MOTORISTA_PUXADOR'?'DRIVER':c.profile.role==='CARRETA_PUXADA'?'VEHICLE':'ANALYST',active:true,unitIds:[...c.units],allowedPages:Object.keys(routes).filter(k=>permitted(c,routes[k])),canEditGoals:c.hasPerm('PULL_GOALS'),canConfigure:c.hasPerm('PULL_CONFIG'),canAdjustTma:c.hasPerm('PULL_TMA_ADJUST'),canPlan:c.hasPerm('PULL_PLAN'),canAdminUsers:c.hasPerm('ADMIN_USERS'),currentUnitId:c.unit,canCorrectLocation:c.hasPerm('PULL_FAROL')}};}
  function assertCurrent(c,epoch){const now=options?.context();if(epoch!==generation||now?.user?.id!==c.user.id||now?.unit!==c.unit)throw failure('CANCELLED','A sessão ou a unidade mudou. Os registros já salvos continuam no aparelho.');}
  function decodeError(error){
   if(error?.message==='PULL_APP_ERROR'){try{const e=JSON.parse(error.details||error.detail||'{}');return failure(e.code||'SERVER_ERROR',e.detail||'Não foi possível concluir.',e.status||422);}catch{}}
@@ -56,6 +56,15 @@
   const c=context(),epoch=generation;const url=new URL(path.startsWith('/api/')?path.slice(4):path,'https://puxada.local');
   if(url.origin!=='https://puxada.local')throw failure('INVALID_ENDPOINT','Destino de solicitação inválido.',400);
   const method=String(init.method||'GET').toUpperCase(),query=Object.fromEntries(url.searchParams);query.resourceId=decodeURIComponent(url.pathname.split('/').at(-1)||'');
+  if(url.pathname==='/vehicle-accounts'&&method==='POST'){
+   if(!c.hasPerm('ADMIN_USERS'))throw failure('FORBIDDEN','A criação de contas exige permissão para gerenciar usuários.',403);
+   if(!c.sb?.functions)throw failure('NETWORK','Conecte-se para criar as contas das carretas.');
+   const body=init.body||{},plate=String(body.plate||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
+   if(!/^[A-Z]{3}[0-9][A-Z0-9][0-9]{2}$/.test(plate)||typeof body.password!=='string'||body.password.length<6)throw failure('INVALID_ACCOUNT','Confira a placa e a senha inicial com pelo menos seis caracteres.',422);
+   if(!c.unit||!c.units.includes(c.unit)||(body.unitId&&body.unitId!==c.unit))throw failure('FORBIDDEN','Selecione uma unidade autorizada.',403);
+   const {data,error}=await c.sb.functions.invoke('admin-users',{body:{action:'create-vehicle',username:plate,name:'Carreta '+plate,role:'CARRETA_PUXADA',active:true,password:body.password,units:[c.unit]}});
+   assertCurrent(c,epoch);if(error)throw decodeError(error);if(!data?.ok)throw failure('ACCOUNT_CREATE_FAILED',String(data?.error||'Não foi possível criar esta conta.'),422);return {plate,alreadyExists:!!data.alreadyExists,active:data.active!==false,unitReady:data.unitReady!==false};
+  }
   if(url.pathname==='/auth/session'&&method==='GET')return session(c);
   if(url.pathname.startsWith('/auth/'))throw failure('SHARED_SESSION_REQUIRED','Use a conta e o botão Sair do Disb Gestão.',403);
   if(!c.sb)throw failure('NETWORK','Conecte-se para consultar os dados. Os registros salvos permanecem no aparelho.');

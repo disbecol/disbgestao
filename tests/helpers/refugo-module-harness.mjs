@@ -9,19 +9,24 @@ const html=`<html><body>
   <button id="refugoRefresh"></button><button id="refugoHistoryRefresh"></button>
   <input id="refugoHistoryDate"><button id="refugoDailyCsv"></button>
   <input id="refugoHistorySearch"><table><tbody id="refugoHistoryRows"></tbody></table>
+  <select id="refugoHistoryStatus"><option value=""></option><option value="OPEN">Em andamento</option><option value="COMPLETED">Finalizada</option><option value="CANCELLED">Cancelada</option></select><small id="refugoHistoryResultCount"></small>
+  <input id="refugoCatalogSearch"><small id="refugoCatalogResultCount"></small><strong id="refugoCatalogTitle"></strong>
   <form id="refugoCatalogForm"><input id="refugoCatalogId"><input id="refugoCatalogName">
     <select id="refugoCatalogKind"><option value="TYPE">Tipo</option><option value="REASON">Motivo</option></select>
     <select id="refugoCatalogActive"><option value="true">Ativo</option><option value="false">Inativo</option></select>
-    <div id="refugoMapFieldWrap"><select id="refugoMapField"></select></div>
+    <div id="refugoMapFieldWrap"><select id="refugoMapField"><option value=""></option><option value="g300">300ml</option><option value="g600_green">600ml Verde</option><option value="g600_brown">600ml Marrom</option><option value="g_litrao">Litrão</option><option value="keg30">30L</option><option value="keg50">50L</option></select></div>
   </form>
   <button id="refugoCatalogClear"></button><button id="refugoCatalogRefresh"></button>
   <div id="refugoCatalogRows"></div>
 </body></html>`;
 
-export function createRefugoHarness({catalog=[],openSessions=[],history=[],items=[],native=false}={}) {
+export function createRefugoHarness({catalog=[],openSessions=[],history=[],items=[],native=false,rpc}={}) {
   const {document,window}=parseHTML(html);
+  window.HTMLElement.prototype.scrollIntoView=()=>{};
+  const selectValue=Object.getOwnPropertyDescriptor(window.HTMLSelectElement.prototype,'value');
+  Object.defineProperty(window.HTMLSelectElement.prototype,'value',{configurable:true,get:selectValue.get,set(value){const options=[...this.querySelectorAll('option')];for(const option of options)option.selected=false;const selected=options.find(option=>option.value===String(value));if(selected)selected.selected=true;}});
   const calls=[],toasts=[];
-  let exported;
+  let exported,modal;
   const downloads={};
   const client={
     from(table) {
@@ -42,6 +47,7 @@ export function createRefugoHarness({catalog=[],openSessions=[],history=[],items
     },
     async rpc(name,args) {
       calls.push({type:'rpc',name,args});
+      if(rpc)return rpc(name,args);
       return {data:null,error:null};
     }
   };
@@ -77,7 +83,7 @@ export function createRefugoHarness({catalog=[],openSessions=[],history=[],items
     humanError:error=>String(error?.message||error),
     isNativeCapacitor:()=>native,
     downloadCsv:(name,matrix)=>{exported={name,matrix};},
-    openModal:()=>{},closeModal:()=>{},hasPermission:()=>false,
+    openModal:(...args)=>{modal=args;},closeModal:()=>{},hasPermission:()=>false,
     toast:(...args)=>toasts.push(args)
   });
   const click=async element=>{
@@ -88,6 +94,7 @@ export function createRefugoHarness({catalog=[],openSessions=[],history=[],items
   return {
     refugo,document,window,calls,toasts,downloads,client,click,
     get exported(){return exported;},
+    get modal(){return modal;},
     async enter(view){await refugo.enter(view);await flush();}
   };
 }

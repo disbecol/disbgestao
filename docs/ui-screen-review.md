@@ -100,3 +100,36 @@ Foram corrigidos os problemas encontrados de contraste em preços, Refugo, forne
 ## Validação
 
 553 testes do projeto e 27 do módulo React da Puxada passaram. Compilação TypeScript/Vite concluída. Fontes e estilos são locais e estão no precache. A prévia bloqueia mutações e acesso à produção. Não foi realizado teste em aparelho físico nem ensaio de todas as combinações de permissões.
+
+## Continuação — Armazém, 30/11/2026
+
+Nova organização de dez telas: cinco do NRI, três do FEFO e duas do Ativo de Giro. A rodada usa os controladores existentes e preserva IDs de campos, formulários, consultas, permissões e ações de gravação.
+
+- NRI: navegação interna entre cadastro, recebimentos, impressões, histórico e paletes avariados; dados e inclusão de produtos separados da revisão da carreta no computador. A fila mantém expansão por carreta, seleção e ordenação decrescente por código do produto, com contagem dos resultados filtrados.
+- FEFO: formulário e itens lado a lado em telas largas; campos e quantidades agrupados; históricos e relatórios com filtros compactos e navegação interna.
+- Ativo de Giro: cartões por ativo com identificação, localização, cinco quantidades, totais de pátio/refugo e ação de adicionar. A busca por nome ou código oculta os cartões sem remontá-los, preservando quantidades e localização já selecionadas. O local selecionado possui destaque e `aria-pressed`.
+- Nos três módulos: espaços, bordas, fontes e superfícies seguem o tema compartilhado; no celular, as áreas se empilham e as tabelas mantêm sua própria rolagem.
+
+A prévia usa renderizadores reais com dados fictícios e conexão/gravações em produção bloqueadas. A conferência abrange os dez destinos em duas larguras (1600 e 390 px) e dois temas escolhidos pelo controle real do aplicativo, além de início de contagem, busca, seleção, detalhes e relatórios. A revisão preservou todos os IDs existentes e verificou ausência de IDs duplicados. Os conflitos da antiga grade móvel do Ativo de Giro foram tratados no estilo específico dos cartões.
+
+A regressão geral executou 743 cenários. Os pontos encontrados de ordem/precache de estilos e fixtures antigas de Rating e jornada de teste foram corrigidos; as suítes afetadas passaram na reexecução. Os testes específicos também verificam que filtrar ativos mantém as quantidades e que a localização selecionada permanece coerente com o estado acessível. A cópia web inclui a folha de estilos nova para o uso offline e o APK.
+
+## Continuação — DTOs por ícones, 30/11/2026
+
+O acompanhamento de Formulários ganhou a visualização inicial **Ícones**, inspirada no painel de DTOs enviado pelo usuário. Os cartões são agrupados por Armazém, Entrega, Frota e Segurança; áreas adicionais continuam disponíveis. Cada processo recebe um ícone vetorial local, contagens de aplicações, conformidade, acesso às aplicações e exportação Excel. A opção **Lista** mantém a tabela anterior e persiste ao aplicar filtros durante a sessão do módulo.
+
+Os cartões usam o mesmo conjunto autorizado de aplicações filtradas e a mesma função de resumo da lista. Ausência de pontuação aparece como traço, distinta de conformidade zero. As consultas, permissões, regras de pontuação e exportações permanecem nos controladores existentes. Ícones e estilos são locais, incluídos no precache e na distribuição Android.
+
+A prévia conferiu 28 formulários fictícios nas quatro áreas, em 1600 e 390 px, nos temas claro e escuro escolhidos pelo controle real do aplicativo. Foram verificados ícones, largura da página, alternância de visualização, preservação do filtro de área e abertura do formulário correto. Os testes automatizados verificam agrupamento sem perda de registros, resultados zero e sem pontuação, filtros e Excel restrito ao formulário escolhido. Nenhuma conexão ou gravação em produção foi usada na prévia.
+
+## Continuação — Refugo, 30/11/2026
+
+As três páginas de Refugo receberam navegação interna e uma organização própria, seguindo as superfícies, cores e fontes compartilhadas do Armazém.
+
+- Aferição: início pelo mapa, dados do responsável e lista de mapas abertos; ao retomar, a lista fica recolhida. O mapa mostra etapas concluídas e unidades aferidas, refugadas e aproveitadas. O formulário do vasilhame fica ao lado dos resultados salvos em telas largas. Motivos e observação dos itens salvos são expansíveis; a conclusão do mapa tem uma área separada e explica os bloqueios enquanto há um vasilhame em andamento.
+- Histórico: busca por mapa/responsável, filtro por situação, quantidade de resultados e detalhes com totais. O CSV diário fica numa área própria, com o escopo explicado: itens concluídos dos mapas iniciados naquela data, em toda a unidade, independentemente dos filtros da lista.
+- Cadastros: editor ao lado das listas de tipos e motivos; busca que mantém os campos em edição; título diferencia cadastro novo de edição. O vínculo com a base MAPAS, situação e salvamento continuam usando os contratos existentes.
+
+Os IDs existentes, permissões, consultas e RPCs foram preservados. Saldo do mapa e limites de refugo continuam validados antes da gravação. Testes do fluxo completo cobrem iniciar mapa, iniciar e concluir vasilhame, finalizar mapa, filtros, preservação da edição e CSV. A prévia real, com dados fictícios e produção bloqueada, cobriu as três páginas e a aferição em andamento nas larguras 1600/390 px e nos temas claro/escuro, sem erros de JavaScript ou rolagem lateral da página. A folha de estilos é local e participa do precache e da cópia Android.
+
+A rodada final passou 26 testes e a compilação TypeScript/Vite. A conferência dos textos do editor encontrou contraste mínimo de 5,11:1; os campos por motivo usam 48 px de altura e fonte de 16 px no celular. O APK 1.8.1, código 302, foi gerado e comparado com os 903 arquivos da cópia web. Não houve ensaio em aparelho físico.

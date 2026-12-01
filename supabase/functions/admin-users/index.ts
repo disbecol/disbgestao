@@ -336,7 +336,7 @@ Deno.serve(async (req: Request) => {
 
     const body = await req.json();
     const action = String(body.action || '').toLowerCase();
-    const username = normalizeUsername(body.username);
+    let username = normalizeUsername(body.username);
     const name = String(body.name || '').trim();
     const role = String(body.role || '').trim().toUpperCase();
     const active = body.active !== false;
@@ -347,9 +347,18 @@ Deno.serve(async (req: Request) => {
     if (!allowedRoles.includes(role)) return json({ ok: false, error: 'PERFIL_INVALIDO' });
     if (!username || !name) return json({ ok: false, error: 'DADOS_OBRIGATORIOS' });
 
+    if (role === 'CARRETA_PUXADA') {
+      username = username.replace(/[^a-z0-9]/g, '');
+      if (!/^[a-z]{3}[0-9][a-z0-9][0-9]{2}$/.test(username)) return json({ ok: false, error: 'Informe a placa da carreta no campo Usuário.' });
+      const { data: vehicle, error: vehicleError } = await admin.from('pull_vehicles').select('plate,active').eq('plate', username.toUpperCase()).maybeSingle();
+      if (vehicleError) throwSupabase(vehicleError, 'CONSULTAR_CARRETA');
+      if (!vehicle || (active && !vehicle.active)) return json({ ok: false, error: 'Cadastre ou ative esta placa na Puxada antes de criar a conta da carreta.' });
+    }
+
     const email = `${username}@${domain}`;
 
-    if (action === 'create') {
+    if (action === 'create-vehicle' && role !== 'CARRETA_PUXADA') return json({ ok: false, error: 'PERFIL_INVALIDO' });
+    if (action === 'create' || action === 'create-vehicle') {
       if (password.length < 6) return json({ ok: false, error: 'SENHA_MIN_6' });
 
       // Recupera cadastros incompletos de tentativas anteriores.
@@ -360,9 +369,22 @@ Deno.serve(async (req: Request) => {
         .maybeSingle();
       if (existingProfileError) throwSupabase(existingProfileError, 'PERFIL_EXISTENTE');
 
+      if (action === 'create-vehicle' && existingProfile) {
+        if (existingProfile.role !== 'CARRETA_PUXADA') return json({ ok: false, error: 'Este usuário já pertence a outro perfil. Confira o cadastro em Usuários.' });
+        const { data: currentUnits, error: unitsError } = await admin.from('user_units').select('unit_name').eq('user_id', existingProfile.id);
+        if (unitsError) throwSupabase(unitsError, 'UNIDADES_DA_CARRETA');
+        let assignedUnits = (currentUnits || []).map((entry: { unit_name: string }) => entry.unit_name);
+        if (existingProfile.active && !assignedUnits.length) {
+          await saveUserUnits(caller, existingProfile.id, body.units, true);
+          assignedUnits = Array.isArray(body.units) ? body.units : [];
+        }
+        return json({ ok: true, id: existingProfile.id, alreadyExists: true, active: existingProfile.active, unitReady: Array.isArray(body.units) && body.units.every((unit: string) => assignedUnits.includes(unit)) });
+      }
+
       let userId = existingProfile?.id || null;
       if (!userId) {
         const authUser = await findAuthUserByEmail(admin, email);
+        if (action === 'create-vehicle' && authUser?.id) return json({ ok: false, error: 'Este acesso já existe sem perfil completo. Confira o cadastro em Usuários.' });
         if (authUser?.id) userId = authUser.id;
       }
 

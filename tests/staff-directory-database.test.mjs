@@ -186,7 +186,8 @@ test('equipes preservadas têm jornada fixa validada no servidor sem permitir fo
  const command=(action,payload={},id=null,revision=0,request=randomUUID())=>rpc('escala_command',[U,action,id,revision,JSON.stringify(payload),request],['','','::uuid','','::jsonb','::uuid']);const state=()=>rpc('escala_state',[U,month],['','::date']);
  await command('SETUP',{teams:10,trucks:9});for(let n=0;n<30;n++)await save(personPayload({name:'Equipe fixa fictícia '+String(n).padStart(2,'0'),job:n%3?'Ajudante':'Motorista',units:[U]}),null,0,U);
  let s=await state();assert.ok(s.trucks.every(t=>t.status==='UNAVAILABLE'));
- await command('RULES_SAVE',{collective_reference:'Regime de teste',reviewed_on:'2026-11-26'},s.rules.id,s.rules.revision);
+ // Esta fixture verifica os dias fixos, com jornada normal de 8h sem compensação.
+ await command('RULES_SAVE',{work_minutes:480,collective_reference:'Regime de teste',reviewed_on:'2026-11-26'},s.rules.id,s.rules.revision);
  const drivers=s.staff.filter(p=>p.job==='Motorista'),helpers=s.staff.filter(p=>p.job==='Ajudante');for(let n=0;n<2;n++)for(const p of [drivers[n],helpers[n*2],helpers[n*2+1]])await command('MEMBERSHIP_SAVE',{team_id:s.teams[n].id,staff_id:p.id,starts_on:'2026-01-01'});
  await command('TEAM_SAVE',{draw_enabled:false},s.teams[0].id,s.teams[0].revision);s=await state();const crew=drawCrew(s,month,'fixed-policy');await rpc('escala_save_composition',[U,month,s.composition_token,'fixed-policy',JSON.stringify(crew.assignments),0,'Entrega',randomUUID()],['','::date','','','::jsonb','','','::uuid']);s=await state();const generated=generateMonth(s,month,'fixed-policy-days');assert.deepEqual(generated.issues,[]);
  const request=randomUUID(),saved=await command('MONTH_SAVE',generated.plan,null,0,request);assert.deepEqual(await command('MONTH_SAVE',generated.plan,null,0,request),saved);

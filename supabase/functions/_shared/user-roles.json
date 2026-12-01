@@ -4,6 +4,7 @@
   {"code":"COLABORADOR_ENTREGA","label":"Motorista (cadastro anterior)","area":"Entrega"},
   {"code":"CONFERENTE","label":"Conferente","area":"Armazém"},
   {"code":"MOTORISTA_PUXADOR","label":"Motorista de puxada","area":"Puxada"},
+  {"code":"CARRETA_PUXADA","label":"Carreta de Puxada","area":"Puxada"},
   {"code":"VENDEDOR","label":"Vendedor","area":"Vendas"},
   {"code":"GERENTE_VENDAS","label":"Gerente de vendas","area":"Vendas"},
   {"code":"MOTORISTA","label":"Motorista","area":"Entrega","baseRole":"COLABORADOR_ENTREGA"},
