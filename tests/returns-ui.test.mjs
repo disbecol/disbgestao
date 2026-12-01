@@ -119,6 +119,44 @@ test('Devoluções auditadas importa tratativas só para devoluções existentes
  assert.equal(saved.length,1);assert.equal(saved[0].customer_code,'42');assert.equal(saved[0].driver_treatment,'Reentregar');assert.equal(saved[0].customer_name,'Loja <script>');
  assert.match(h.document.querySelector('#view-returns-audited').textContent,/1 auditorias criadas, 1 já auditadas, 1 sem devolução/);
 });
+test('importação usa a primeira aba do XLSX real e mostra a tratativa nos detalhes',async()=>{
+ const {zipSync,strToU8}=require('../vendor/fflate.min.js'),readXlsx=require('../vendor/read-excel-file.min.js'),saved=[];
+ const workbook={
+  'xl/workbook.xml':'<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Auditorias" sheetId="1" r:id="rId1"/></sheets></workbook>',
+  'xl/_rels/workbook.xml.rels':'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Target="worksheets/sheet1.xml" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet"/></Relationships>',
+  'xl/worksheets/sheet1.xml':`<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData><row r="1"><c r="A1" t="inlineStr"><is><t>DATA DA TENTATIVA DE ENTREGA</t></is></c><c r="B1" t="inlineStr"><is><t>Cód</t></is></c><c r="C1" t="inlineStr"><is><t>Mapa</t></is></c><c r="D1" t="inlineStr"><is><t>Motivo Motorista</t></is></c><c r="E1" t="inlineStr"><is><t>Tratativa</t></is></c></row><row r="2"><c r="A2" t="inlineStr"><is><t>${today}</t></is></c><c r="B2"><v>42</v></c><c r="C2"><v>1</v></c><c r="D2" t="inlineStr"><is><t>Fechado</t></is></c><c r="E2" t="inlineStr"><is><t>Reentregar</t></is></c></row></sheetData></worksheet>`
+ };
+ const bytes=zipSync(Object.fromEntries(Object.entries(workbook).map(([name,value])=>[name,strToU8(value)]))),file=new Blob([bytes]);file.name='auditorias.xlsx';
+ const base={...sample,cases:[],monitoring:[]},h=harness({rpc:async(name,args)=>{
+  if(name==='returns_save_case'){saved.push(args.p_data);base.cases.push({...args.p_data,id:args.p_id,revision:1});return {data:{},error:null};}
+  return {data:base,error:null};
+ }});
+ h.window.readXlsxFile=readXlsx;
+ await h.module.enter('returns-audited');const input=h.document.querySelector('[data-rt-treatment-file]');
+ Object.defineProperty(input,'files',{value:[file]});for(const fn of h.events.change||[])await fn({target:input});
+ assert.equal(saved.length,1);assert.equal(saved[0].driver_treatment,'Reentregar');
+ const root=h.document.querySelector('#view-returns-audited');assert.match(root.textContent,/1 auditorias criadas/);
+ await h.click(root.querySelector('[data-rt-action=inspect-audit]'));
+ assert.match(h.document.querySelector('#test-modal').textContent,/Tratativa:\s*Reentregar/);
+});
+test('erros de importação ficam visíveis na tela',async()=>{
+ const h=harness();await h.module.enter('returns-audited');const input=h.document.querySelector('[data-rt-treatment-file]');
+ const csv='coluna errada;outra coluna\n1;2';
+ Object.defineProperty(input,'files',{value:[{name:'inválido.csv',size:csv.length,arrayBuffer:async()=>new TextEncoder().encode(csv).buffer}]});
+ for(const fn of h.events.change||[])await fn({target:input});
+ assert.match(h.document.querySelector('#view-returns-audited [role=alert]').textContent,/Cabeçalho do relatório não encontrado/);
+ assert.equal(h.calls.filter(call=>call.name==='returns_save_case').length,0);
+});
+test('importação sem devoluções correspondentes exibe o resumo e orienta ajustar o período',async()=>{
+ const h=harness();await h.module.enter('returns-audited');const input=h.document.querySelector('[data-rt-treatment-file]');
+ const csv=`Data da tentativa de entrega;Cód;Mapa;Tratativa\n${today};999;1;Reentregar\n`;
+ Object.defineProperty(input,'files',{value:[{name:'sem-correspondencia.csv',size:csv.length,arrayBuffer:async()=>new TextEncoder().encode(csv).buffer}]});
+ for(const fn of h.events.change||[])await fn({target:input});
+ const root=h.document.querySelector('#view-returns-audited');
+ assert.match(root.querySelector('[role=alert]').textContent,/Ajuste as datas do filtro/);
+ assert.match(root.textContent,/1 sem devolução.*PDV 999/);
+ assert.equal(h.calls.filter(call=>call.name==='returns_save_case').length,0);
+});
 test('perfil de consulta vê as metas sem ação para editar',async()=>{
  const h=harness({permissions:['RETURNS_VIEW']});await h.module.enter('returns-goals');assert.ok(!h.document.querySelector('#view-returns-goals [data-rt-action=goal]'));
 });
