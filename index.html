@@ -36,7 +36,7 @@
   <link rel="stylesheet" href="src/avarias/damage-workspace.css?v=1.8.1-damage-workspace-v3">
 <link rel="stylesheet" href="src/puxada/app-bridge.css?v=1.8.1">
   <link rel="preload" href="assets/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="src/shared/screen-design.css?v=1.8.1">
+  <link rel="stylesheet" href="src/shared/screen-design.css?v=1.8.2-returns-nav">
   <link rel="stylesheet" href="src/shared/screen-warehouse.css?v=1.8.1">
   <link rel="stylesheet" href="src/shared/screen-delivery.css?v=1.8.1">
   <link rel="stylesheet" href="src/shared/screen-office.css?v=1.8.1">
@@ -158,13 +158,18 @@
           <div class="nav-module" data-module="devolucoes">
             <button type="button" class="nav-module-toggle" aria-expanded="false"><span class="module-icon">↩</span><span class="module-name">Devoluções</span><span class="module-chevron">⌄</span></button>
             <div class="nav-module-items">
-              <button class="nav-item" data-view="returns-followup" data-permission="RETURNS_VIEW"><span>◫</span>Acompanhamentos</button>
-              <button class="nav-item" data-view="returns-penalties" data-permission="RETURNS_VIEW"><span>◷</span>Devoluções reincidentes</button>
+              <div class="nav-group-label" role="heading" aria-level="3">Operação</div>
               <button class="nav-item" data-view="returns-monitoring" data-permission="RETURNS_VIEW"><span>◉</span>Monitoramento</button>
               <button class="nav-item" data-view="returns-audited" data-permission="RETURNS_VIEW"><span>✓</span>Devoluções auditadas</button>
+              <button class="nav-item" data-view="returns-penalties" data-permission="RETURNS_VIEW"><span>◷</span>Devoluções reincidentes</button>
+              <div class="nav-group-label" role="heading" aria-level="3">Análises</div>
+              <button class="nav-item" data-view="returns-followup" data-permission="RETURNS_VIEW"><span>◫</span>Acompanhamentos</button>
+              <div class="nav-group-label" role="heading" aria-level="3">Apoio diário</div>
               <button class="nav-item" data-view="returns-priority-sheet" data-permission="RETURNS_VIEW"><span>▣</span>Prioridades por motorista</button>
+              <div class="nav-group-label" role="heading" aria-level="3">Dados e metas</div>
               <button class="nav-item" data-view="returns-goals" data-permission="RETURNS_VIEW"><span>◎</span>Metas</button>
               <button class="nav-item" data-view="returns-import" data-permission="RETURNS_IMPORT"><span>↻</span>Bases do Google</button>
+              <div class="nav-group-label" role="heading" aria-level="3">Outros</div>
               <button class="nav-item" data-view="rating-clients" data-permission-any="RATING_VIEW,RATING_EDIT"><span>★</span>Rating de clientes</button>
               <button class="nav-item" data-view="queixas"><span>▥</span>Queixas</button>
             </div>
@@ -1859,7 +1864,7 @@
   <script src="src/devolucoes/returns.js?v=1.8.2-import"></script>
   <script src="src/devolucoes/returns-google.js?v=1.8.1"></script>
   <script src="src/devolucoes/returns-file.js?v=1.8.1"></script>
-  <script src="src/devolucoes/returns-ui.js?v=1.8.2-import"></script>
+  <script src="src/devolucoes/returns-ui.js?v=1.8.2-monitoring-clarity"></script>
   <script src="src/fdr/fdr.js?v=1.8.1"></script>
   <script src="src/fdr/fdr-ui.js?v=1.8.1"></script>
   <script src="src/shared/receipt-validation.js?v=1.8.1"></script>

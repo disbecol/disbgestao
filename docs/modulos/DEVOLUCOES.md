@@ -1,5 +1,10 @@
 # Devoluções
 
+## Organização e conferência do Monitoramento
+
+- A navegação está agrupada em Operação (Monitoramento, Devoluções auditadas e reincidentes), Análises (Acompanhamentos), Apoio diário (Prioridades por motorista), Dados e metas e Outros.
+- Em Monitoramento, **Conferência no relatório** compara unidade, data da ocorrência, código do cliente e mapa com o relatório 03.02.24. “Encontrada no relatório” confirma somente que há uma linha correspondente; não valida a justificativa nem altera a auditoria. “Sem correspondência” pode indicar que a planilha ainda não foi atualizada ou que data, código ou mapa não coincidem.
+
 ## Prioridades da Matriz pelo Google Planilhas
 
 - A guia `prioridades - matriz` (gid `641675492`) passa a ser a origem da lista de prioridades. Ela exige `DATA`, `COD`, `NOME`, `CIDADE`, `VENDEDOR`, `VALOR PEDIDO`, `DIA DE VISITA`, `FORA DE ROTA?`, `CLIENTE FOCO?` e `MOTIVO PRIORIDADE`.

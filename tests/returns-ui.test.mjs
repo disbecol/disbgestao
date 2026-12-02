@@ -109,6 +109,21 @@ test('Monitoramento avisa quando o código e a data são prioridade do dia',asyn
  const form=root.querySelector('[data-rt-monitor-form]');form.querySelector('[name=customer_code]').value='42';await h.click(root.querySelector('[data-rt-action=lookup-monitoring]'));
  assert.match(root.querySelector('.rt-priority-alert').textContent,/prioridade do dia/);assert.match(root.querySelector('.rt-priority-alert').textContent,/Pedido de alto valor/);
 });
+test('Monitoramento esclarece que a conferência encontra a linha da devolução no relatório',async()=>{
+ const monitoring=[
+ {operation_date:today,customer_code:'42',customer_name:'Loja A',map_number:'1',branch:'MATRIZ',driver_reason:'Fechado',driver_treatment:'Sem retorno',found_in_report:true,updated_by_name:'Ana',updated_at:new Date().toISOString()},
+ {operation_date:today,customer_code:'43',customer_name:'Loja B',map_number:'2',branch:'MATRIZ',driver_reason:'Fechado',driver_treatment:'Sem retorno',found_in_report:false,updated_by_name:'Ana',updated_at:new Date().toISOString()}
+ ];
+ const h=harness({rpc:async(name)=>name==='returns_monitoring_snapshot'?{data:{monitoring},error:null}:{data:sample,error:null}});
+ await h.module.enter('returns-monitoring');const root=h.document.querySelector('#view-returns-monitoring');
+ assert.match(root.textContent,/Conferência no relatório/);assert.match(root.textContent,/Encontrada no relatório/);assert.match(root.textContent,/Sem correspondência/);
+ assert.match(root.textContent,/unidade, data, código do cliente e mapa/);assert.match(root.textContent,/não valida a justificativa nem altera a auditoria/);
+});
+test('menu de Devoluções organiza as telas por tarefa',()=>{
+ const html=readFileSync(new URL('../index.html',import.meta.url),'utf8'),nav=parseHTML(html).document.querySelector('[data-module="devolucoes"] .nav-module-items');
+ assert.deepEqual([...nav.querySelectorAll('.nav-group-label')].map(label=>label.textContent),['Operação','Análises','Apoio diário','Dados e metas','Outros']);
+ assert.deepEqual([...nav.querySelectorAll('.nav-item')].map(item=>item.dataset.view),['returns-monitoring','returns-audited','returns-penalties','returns-followup','returns-priority-sheet','returns-goals','returns-import','rating-clients','queixas']);
+});
 test('Monitoramento oferece um modelo para cada motivo e permite recusá-lo sem perder o texto',async()=>{
  const reasons=['Horário de entrega','Não fez pedido','Cliente cancelou','PDV fechado (horário comercial)','Produto / quantidade errada','Sem dinheiro / cheque','NF errada','Endereço não encontrado','Forma de pagamento errada','Tempo insuficiente','Sem vasilhame','Pedido duplicado','Difícil acesso','Motivo operacional novo'],prompts=[];
  const h=harness({confirm:message=>{prompts.push(message);return true;}});h.setData({...sample,reason_catalog:reasons.map(description=>({description}))});await h.module.enter('returns-monitoring');const root=h.document.querySelector('#view-returns-monitoring');await h.click(root.querySelector('[data-rt-action=new-monitoring]'));

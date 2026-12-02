@@ -86,6 +86,7 @@
  #appShell #sidebar .nav-module-toggle{font-size:12.5px;font-weight:550;padding:10px;min-height:40px;border-radius:7px;color:var(--screen-text);background:transparent}
  #appShell #sidebar .nav-module.open>.nav-module-toggle{background:var(--screen-soft)}
  #appShell #sidebar .nav-module-items{margin:4px 0 8px 20px;border-left:1px solid var(--screen-border);padding-left:8px}
+ #appShell #sidebar .nav-group-label{padding:10px 10px 3px;color:var(--screen-muted);font-size:9px;font-weight:650;letter-spacing:.7px;text-transform:uppercase}
  #appShell #sidebar .nav-item{font-family:Inter,system-ui,sans-serif;font-size:12.5px;font-weight:450;min-height:38px;border-radius:7px;padding:9px 10px;line-height:1.45;color:var(--sidebar-link);gap:9px}
  #appShell #sidebar .nav-item.active{background:var(--screen-selected);color:var(--sidebar-active-text);box-shadow:none;font-weight:550}
  #appShell #sidebar :is(.nav-module-toggle,.nav-area-toggle,.nav-item):hover{background:var(--sidebar-hover);color:var(--screen-text)}
