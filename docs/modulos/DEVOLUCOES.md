@@ -4,6 +4,7 @@
 
 - A navegação está agrupada em Operação (Monitoramento, Devoluções auditadas e reincidentes), Análises (Acompanhamentos), Apoio diário (Prioridades por motorista), Dados e metas e Outros.
 - Em Monitoramento, **Conferência no relatório** compara unidade, data da ocorrência, código do cliente e mapa com o relatório 03.02.24. “Encontrada no relatório” confirma somente que há uma linha correspondente; não valida a justificativa nem altera a auditoria. “Sem correspondência” pode indicar que a planilha ainda não foi atualizada ou que data, código ou mapa não coincidem.
+- Ao abrir uma auditoria, se a tratativa do motorista estiver vazia, o formulário reaproveita a tratativa salva no Monitoramento para a mesma devolução (unidade, data, cliente e mapa). Uma tratativa já registrada na auditoria tem prioridade e não é substituída; a cópia pode ser editada antes de salvar.
 
 ## Prioridades da Matriz pelo Google Planilhas
 

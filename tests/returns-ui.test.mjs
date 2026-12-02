@@ -173,6 +173,18 @@ test('auditoria identifica a devolução e aceita o relato do motorista ou do cl
  const field=h.document.querySelector('[name=client_statement]').closest('label');
  assert.match(field.textContent,/Auditoria da devolução/);assert.equal(field.querySelector('textarea').getAttribute('placeholder'),'Relato do motorista ou do cliente');
 });
+test('auditoria preenche tratativa vazia com o texto do Monitoramento, sem substituir a já registrada',async()=>{
+ const existing=auditedCase();existing.driver_treatment='';
+ const monitor={operation_date:today,customer_code:'42',map_number:'1',driver_reason:'Recusa',driver_treatment:'Tratativa vinda do Monitoramento'};
+ const h=harness({rpc:async(name,args)=>{if(name==='returns_monitoring_snapshot')return {data:{monitoring:[monitor]},error:null};if(name==='returns_save_case')return {data:{},error:null};return {data:{...sample,cases:[existing]},error:null};}});
+ await h.module.enter('returns-audited');let root=h.document.querySelector('#view-returns-audited');
+ await h.click(root.querySelector('[data-rt-action=edit]'));let form=root.querySelector('[data-rt-case-form]');
+ assert.equal(form.querySelector('[name=driver_treatment]').value,'Tratativa vinda do Monitoramento');assert.match(root.textContent,/Tratativa copiada do Monitoramento/);
+ for(const fn of h.events.submit)await fn({target:form,preventDefault(){}});
+ assert.equal(h.calls.find(c=>c.name==='returns_save_case').args.p_data.driver_treatment,'Tratativa vinda do Monitoramento');
+ existing.driver_treatment='Tratativa já registrada';await h.module.enter('returns-audited');root=h.document.querySelector('#view-returns-audited');
+ await h.click(root.querySelector('[data-rt-action=edit]'));assert.equal(root.querySelector('[name=driver_treatment]').value,'Tratativa já registrada');
+});
 test('Devoluções auditadas oculta o status e preserva o valor interno ao editar',async()=>{
  let current=auditedCase();const h=harness({rpc:async(name,args)=>{if(name==='returns_save_case'){current={...current,...args.p_data,revision:current.revision+1};return {data:current,error:null};}return {data:{...sample,cases:[structuredClone(current)]},error:null};}});
  await h.module.enter('returns-audited');let root=h.document.querySelector('#view-returns-audited');
