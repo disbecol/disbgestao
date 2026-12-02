@@ -96,3 +96,19 @@ test('leitor XLSX extrai apenas aba solicitada, shared strings e valores armazen
  const files={'xl/workbook.xml':'<workbook><sheets><sheet name="03.02.24" r:id="r1"/><sheet name="Privada" r:id="r2"/></sheets></workbook>','xl/_rels/workbook.xml.rels':'<Relationships><Relationship Id="r1" Target="worksheets/sheet1.xml"/><Relationship Id="r2" Target="worksheets/sheet2.xml"/></Relationships>','xl/sharedStrings.xml':'<sst><si><t>Mapa</t></si></sst>','xl/worksheets/sheet1.xml':'<worksheet><sheetData><row r="1"><c r="A1" t="s"><v>0</v></c><c r="B1"><f>1+1</f><v>2</v></c></row><row r="1000000"><c r="A1000000"/></row></sheetData></worksheet>','xl/worksheets/sheet2.xml':'invalido'};
  const b=zipSync(Object.fromEntries(Object.entries(files).map(([k,v])=>[k,strToU8(v)]))),opened=F.open(b,{unzip:unzipSync,XML:DOMParser});assert.deepEqual(opened.read('03.02.24'),[['Mapa',2]]);assert.throws(()=>opened.read('inexistente'));
 });
+
+test('colagem do Excel confere cabeçalhos, linhas, duplicatas e correspondências exatas',()=>{
+ const report={operation_date:'2026-11-02',customer_code:'123',map_number:'45',customer_name:'Cliente',amount_cents:100,volume_hl:1};
+ const source='DATA DA MENSAGEM\tDATA DA TENTATIVA DE ENTREGA\tCód\tMapa\tMotivo Motorista\tTratativa\r\n'+
+  '01/11/2026\t02/11/2026\t123\t45\tFechado\t"Voltar\namanhã"\r\n'+
+  '01/11/2026\t02/11/2026\t123\t45\tFechado\tRepetida\r\n'+
+  '01/11/2026\t02/11/2026\t124\t46\tRecusa\tTratar\r\n'+
+  '01/11/2026\t#####\t125\t45\tRecusa\tTratar\r\n';
+ const rows=R.treatmentPaste(source,{reports:[report],cases:[]},'2026-11-01','2026-11-30');
+ assert.deepEqual(rows.map(r=>[r.line,r.result]),[[2,'Pronta'],[4,'Repetida nos dados colados'],[5,'Devolução não encontrada no período'],[6,'data inválida']]);
+ assert.equal(rows[0].driver_treatment,'Voltar amanhã');assert.equal(rows[0].report.customer_name,'Cliente');
+ assert.equal(R.treatmentPaste(source,{reports:[report],cases:[report]},'2026-11-01','2026-11-30')[0].result,'Já auditada; não será alterada');
+ assert.equal(R.treatmentPaste(source,{reports:[report],cases:[]},'2026-12-01','2026-12-31')[0].result,'Devolução não encontrada no período');
+ assert.throws(()=>R.treatmentPaste('Cód\tTratativa\n123\tTeste',{},'2026-11-01','2026-11-30'),/Cabeçalho/);
+ assert.throws(()=>R.treatmentPaste('Cód\tTratativa\n"123',{},'2026-11-01','2026-11-30'),/aspas/);
+});

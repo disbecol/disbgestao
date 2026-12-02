@@ -115,6 +115,56 @@ test('Devoluções auditadas não oferece importação de tratativas por arquivo
  assert.equal(root.querySelector('[data-rt-action=import-treatments]'),null);
  assert.equal(h.document.querySelector('[data-rt-treatment-file]'),null);
 });
+test('colagem mostra prévia antes de gravar apenas devoluções encontradas e não auditadas',async()=>{
+ const existing={...sample.reports[0],customer_code:'43'},base={...sample,reports:[sample.reports[0],existing],cases:[{...existing,id:'old',status:'DEVOLVIDO'}],monitoring:[]},saved=[];
+ const h=harness({rpc:async(name,args)=>{if(name==='returns_save_case'){saved.push(args.p_data);return {data:{},error:null};}return {data:base,error:null};}});
+ await h.module.enter('returns-audited');await h.click(h.document.querySelector('[data-rt-action=paste-treatments]'));
+ let input=h.document.querySelector('[data-rt-paste]');input.value=`DATA DA TENTATIVA DE ENTREGA\tCód\tMapa\tMotivo Motorista\tTratativa\n${today}\t42\t1\tFechado\tReentregar\n${today}\t43\t1\tRecusa\tManter\n${today}\t99\t1\tRecusa\tSem devolução`;
+ for(const fn of h.events.input)fn({target:input});
+ h.timers[0]();await flush();await flush();assert.match(h.document.querySelector('[data-rt-paste]').value,/Reentregar/);
+ await h.click(h.document.querySelector('[data-rt-action=preview-paste]'));
+ let root=h.document.querySelector('#view-returns-audited');
+ assert.match(root.textContent,/1 pronta/);assert.match(root.textContent,/Já auditada/);assert.match(root.textContent,/não encontrada no período/);assert.equal(saved.length,0);
+ await h.click(root.querySelector('[data-rt-action=save-paste]'));
+ assert.equal(saved.length,1);assert.equal(saved[0].customer_code,'42');assert.equal(saved[0].driver_treatment,'Reentregar');assert.equal(saved[0].status,'AGUARDANDO_REPASSE');
+ assert.match(h.document.querySelector('#view-returns-audited').textContent,/Gravada/);
+});
+test('colagem invalida a prévia editada e informa falhas de gravação',async()=>{
+ const h=harness({rpc:async(name)=>name==='returns_save_case'?{data:null,error:{message:'Falha no servidor'}}:{data:sample,error:null}});
+ await h.module.enter('returns-audited');await h.click(h.document.querySelector('[data-rt-action=paste-treatments]'));
+ const text=`DATA DA TENTATIVA DE ENTREGA\tCód\tMapa\tTratativa\n${today}\t42\t1\tRetorno`;
+ let input=h.document.querySelector('[data-rt-paste]');input.value=text;for(const fn of h.events.input)fn({target:input});
+ await h.click(h.document.querySelector('[data-rt-action=preview-paste]'));
+ input=h.document.querySelector('[data-rt-paste]');input.value=text+' alterado';for(const fn of h.events.input)fn({target:input});
+ assert.equal(h.document.querySelector('[data-rt-action=save-paste]'),null);
+ await h.click(h.document.querySelector('[data-rt-action=preview-paste]'));await h.click(h.document.querySelector('[data-rt-action=save-paste]'));
+ assert.match(h.document.querySelector('#view-returns-audited').textContent,/Falha: Falha no servidor/);
+ assert.ok(h.toasts.some(([message,type])=>type==='error'&&message.includes('1 com falha')));
+});
+test('colagem não grava se uma auditoria foi criada após a prévia',async()=>{
+ const h=harness();await h.module.enter('returns-audited');await h.click(h.document.querySelector('[data-rt-action=paste-treatments]'));
+ const input=h.document.querySelector('[data-rt-paste]');input.value=`DATA DA TENTATIVA DE ENTREGA\tCód\tMapa\tTratativa\n${today}\t42\t1\tRetorno`;for(const fn of h.events.input)fn({target:input});
+ await h.click(h.document.querySelector('[data-rt-action=preview-paste]'));
+ h.setData({...sample,cases:[{...sample.reports[0],id:'outro',status:'DEVOLVIDO'}]});h.timers[0]();await flush();await flush();
+ await h.click(h.document.querySelector('[data-rt-action=save-paste]'));
+ assert.equal(h.calls.filter(c=>c.name==='returns_save_case').length,0);
+ assert.match(h.document.querySelector('[data-rt-paste-error]').textContent,/mudaram/);
+});
+test('colagem exige permissão e confirmação antes de salvar',async()=>{
+ const viewer=harness({permissions:['RETURNS_VIEW']});await viewer.module.enter('returns-audited');
+ assert.equal(viewer.document.querySelector('[data-rt-action=paste-treatments]'),null);
+ const h=harness({confirm:()=>false});await h.module.enter('returns-audited');await h.click(h.document.querySelector('[data-rt-action=paste-treatments]'));
+ const input=h.document.querySelector('[data-rt-paste]');input.value=`DATA DA TENTATIVA DE ENTREGA\tCód\tMapa\tTratativa\n${today}\t42\t1\tRetorno`;for(const fn of h.events.input)fn({target:input});
+ await h.click(h.document.querySelector('[data-rt-action=preview-paste]'));await h.click(h.document.querySelector('[data-rt-action=save-paste]'));
+ assert.equal(h.calls.filter(c=>c.name==='returns_save_case').length,0);
+});
+test('prévia da colagem mostra todas as linhas mesmo acima de 100',async()=>{
+ const h=harness();await h.module.enter('returns-audited');await h.click(h.document.querySelector('[data-rt-action=paste-treatments]'));
+ const input=h.document.querySelector('[data-rt-paste]');input.value='DATA DA TENTATIVA DE ENTREGA\tCód\tMapa\tTratativa\n'+Array.from({length:101},(_,i)=>`${today}\t${i+1}\t1\tTratativa ${i+1}`).join('\n');
+ for(const fn of h.events.input)fn({target:input});await h.click(h.document.querySelector('[data-rt-action=preview-paste]'));
+ const preview=h.document.querySelector('[data-rt-paste-preview]');
+ assert.equal(preview.querySelectorAll('tbody tr').length,101);assert.match(preview.textContent,/Tratativa 101/);
+});
 test('perfil de consulta vê as metas sem ação para editar',async()=>{
  const h=harness({permissions:['RETURNS_VIEW']});await h.module.enter('returns-goals');assert.ok(!h.document.querySelector('#view-returns-goals [data-rt-action=goal]'));
 });
