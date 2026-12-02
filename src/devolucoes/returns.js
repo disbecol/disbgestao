@@ -78,23 +78,24 @@
     if(cell||cells.length){cells.push(cell.replace(/\r$/,''));rows.push({line:start,cells});}
     if(rows.length>1001)throw Error('Cole no máximo 1000 linhas de dados por vez.');
     const h=header(rows.map(r=>r.cells),[['data da tentativa de entrega'],['cod','codigo'],['mapa'],['tratativa']]);
-    const idx=(...names)=>column(h.names,...names),cols={date:idx('data da tentativa de entrega'),code:idx('cod','codigo'),map:idx('mapa'),reason:idx('motivo motorista'),treatment:idx('tratativa')};
+    const idx=(...names)=>column(h.names,...names),cols={date:idx('data da tentativa de entrega'),code:idx('cod','codigo'),map:idx('mapa'),name:idx('fantasia'),city:idx('cidade'),reason:idx('motivo motorista'),treatment:idx('tratativa')};
     const reports=occurrences((snapshot.reports||[]).filter(r=>r.operation_date>=from&&r.operation_date<=to)),byKey=new Map(reports.map(r=>[customerDay(r),r])),audits=new Set((snapshot.cases||[]).map(customerDay)),monitors=new Map((snapshot.monitoring||[]).map(r=>[customerDay(r),r])),seen=new Set(),results=[];
     for(const row of rows.slice(h.index+1)){
       if(!row.cells.some(v=>text(v)))continue;
-      const get=i=>i<0?'':row.cells[i],operation_date=day(get(cols.date)),customer_code=identifier(get(cols.code)),map_number=identifier(get(cols.map)),driver_reason=text(get(cols.reason)),driver_treatment=text(get(cols.treatment)),bad=[];
+      const get=i=>i<0?'':row.cells[i],operation_date=day(get(cols.date)),customer_code=identifier(get(cols.code)),map_number=identifier(get(cols.map)),customer_name=text(get(cols.name)),city=text(get(cols.city)),driver_reason=text(get(cols.reason)),driver_treatment=text(get(cols.treatment)),bad=[];
       if(!operation_date||operation_date<'2000-01-01'||operation_date>'2200-12-31')bad.push('data inválida');
       if(!customer_code||customer_code.length>40||/^#{2,}$/.test(customer_code))bad.push('código inválido');
       if(!map_number||map_number.length>40||/^#{2,}$/.test(map_number))bad.push('mapa inválido');
       if(!driver_treatment||/^#{2,}$/.test(driver_treatment)||driver_treatment.length>2000)bad.push('tratativa inválida');
       if(driver_reason.length>200||/^#{2,}$/.test(driver_reason))bad.push('motivo inválido');
-      const entry={line:row.line,operation_date,customer_code,map_number,driver_reason,driver_treatment};
+      if(customer_name.length>2000||city.length>2000)bad.push('cliente ou cidade muito longo');
+      if(operation_date&&(operation_date<from||operation_date>to))bad.push('data fora do período');
+      const entry={line:row.line,operation_date,customer_code,map_number,customer_name,city,driver_reason,driver_treatment};
       if(bad.length){entry.result=bad.join(', ');results.push(entry);continue;}
       const identity=customerDay(entry),report=byKey.get(identity);
       if(seen.has(identity))entry.result='Repetida nos dados colados';
-      else if(!report)entry.result='Devolução não encontrada no período';
       else if(audits.has(identity))entry.result='Já auditada; não será alterada';
-      else{entry.result='Pronta';entry.report=report;entry.monitor=monitors.get(identity)||null;}
+      else{entry.result=report?'Pronta':'Pronta sem vínculo com devolução';entry.report=report||null;entry.monitor=monitors.get(identity)||null;}
       seen.add(identity);results.push(entry);
     }
     if(!results.length)throw Error('Nenhuma linha de dados encontrada após o cabeçalho.');

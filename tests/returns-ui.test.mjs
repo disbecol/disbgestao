@@ -115,19 +115,35 @@ test('Devoluções auditadas não oferece importação de tratativas por arquivo
  assert.equal(root.querySelector('[data-rt-action=import-treatments]'),null);
  assert.equal(h.document.querySelector('[data-rt-treatment-file]'),null);
 });
-test('colagem mostra prévia antes de gravar apenas devoluções encontradas e não auditadas',async()=>{
+test('colagem permite gravar tratativas sem vínculo e preserva auditorias existentes',async()=>{
  const existing={...sample.reports[0],customer_code:'43'},base={...sample,reports:[sample.reports[0],existing],cases:[{...existing,id:'old',status:'DEVOLVIDO'}],monitoring:[]},saved=[];
  const h=harness({rpc:async(name,args)=>{if(name==='returns_save_case'){saved.push(args.p_data);return {data:{},error:null};}return {data:base,error:null};}});
  await h.module.enter('returns-audited');await h.click(h.document.querySelector('[data-rt-action=paste-treatments]'));
- let input=h.document.querySelector('[data-rt-paste]');input.value=`DATA DA TENTATIVA DE ENTREGA\tCód\tMapa\tMotivo Motorista\tTratativa\n${today}\t42\t1\tFechado\tReentregar\n${today}\t43\t1\tRecusa\tManter\n${today}\t99\t1\tRecusa\tSem devolução`;
+ let input=h.document.querySelector('[data-rt-paste]');input.value=`DATA DA TENTATIVA DE ENTREGA\tCód\tMapa\tFANTASIA\tCidade\tMotivo Motorista\tTratativa\n${today}\t42\t1\tCliente A\tCaicó\tFechado\tReentregar\n${today}\t43\t1\tCliente B\tCaicó\tRecusa\tManter\n${today}\t99\t1\tCliente C\tCaicó\tRecusa\tSem devolução`;
  for(const fn of h.events.input)fn({target:input});
  h.timers[0]();await flush();await flush();assert.match(h.document.querySelector('[data-rt-paste]').value,/Reentregar/);
  await h.click(h.document.querySelector('[data-rt-action=preview-paste]'));
  let root=h.document.querySelector('#view-returns-audited');
- assert.match(root.textContent,/1 pronta/);assert.match(root.textContent,/Já auditada/);assert.match(root.textContent,/não encontrada no período/);assert.equal(saved.length,0);
+ assert.match(root.textContent,/2 pronta/);assert.match(root.textContent,/Já auditada/);assert.match(root.textContent,/Pronta sem vínculo/);assert.equal(saved.length,0);
  await h.click(root.querySelector('[data-rt-action=save-paste]'));
- assert.equal(saved.length,1);assert.equal(saved[0].customer_code,'42');assert.equal(saved[0].driver_treatment,'Reentregar');assert.equal(saved[0].status,'AGUARDANDO_REPASSE');
+ assert.equal(saved.length,2);assert.equal(saved[0].customer_code,'42');assert.equal(saved[0].driver_treatment,'Reentregar');assert.equal(saved[0].status,'AGUARDANDO_REPASSE');
+ assert.equal(saved[1].customer_code,'99');assert.equal(saved[1].customer_name,'Cliente C');assert.equal(saved[1].city,'Caicó');assert.equal(saved[1].driver_treatment,'Sem devolução');
  assert.match(h.document.querySelector('#view-returns-audited').textContent,/Gravada/);
+});
+test('colagem somente com devoluções sem correspondência exibe botão e auditoria gravada',async()=>{
+ const base={...sample,reports:[],cases:[]},h=harness({rpc:async(name,args)=>{
+  if(name==='returns_save_case'){base.cases.push({...args.p_data,id:args.p_id,revision:1});return {data:{},error:null};}
+  return {data:base,error:null};
+ }});
+ await h.module.enter('returns-audited');await h.click(h.document.querySelector('[data-rt-action=paste-treatments]'));
+ const input=h.document.querySelector('[data-rt-paste]');input.value=`DATA DA TENTATIVA DE ENTREGA\tCód\tMapa\tFANTASIA\tTratativa\n${today}\t99\t1\tCliente\tTratativa histórica`;
+ for(const fn of h.events.input)fn({target:input});
+ await h.click(h.document.querySelector('[data-rt-action=preview-paste]'));
+ assert.match(h.document.querySelector('[data-rt-paste-preview]').textContent,/1 pronta/);
+ await h.click(h.document.querySelector('[data-rt-action=save-paste]'));
+ assert.equal(base.cases.length,1);assert.equal(base.cases[0].driver_treatment,'Tratativa histórica');
+ await h.click(h.document.querySelector('[data-rt-action=cancel-paste]'));
+ const unmatched=h.document.querySelector('.rt-more-data');assert.match(unmatched.textContent,/Auditorias sem linha correspondente/);assert.match(unmatched.textContent,/Tratativa histórica/);
 });
 test('colagem invalida a prévia editada e informa falhas de gravação',async()=>{
  const h=harness({rpc:async(name)=>name==='returns_save_case'?{data:null,error:{message:'Falha no servidor'}}:{data:sample,error:null}});

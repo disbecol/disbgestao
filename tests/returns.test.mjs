@@ -105,10 +105,11 @@ test('colagem do Excel confere cabeçalhos, linhas, duplicatas e correspondênci
   '01/11/2026\t02/11/2026\t124\t46\tRecusa\tTratar\r\n'+
   '01/11/2026\t#####\t125\t45\tRecusa\tTratar\r\n';
  const rows=R.treatmentPaste(source,{reports:[report],cases:[]},'2026-11-01','2026-11-30');
- assert.deepEqual(rows.map(r=>[r.line,r.result]),[[2,'Pronta'],[4,'Repetida nos dados colados'],[5,'Devolução não encontrada no período'],[6,'data inválida']]);
+ assert.deepEqual(rows.map(r=>[r.line,r.result]),[[2,'Pronta'],[4,'Repetida nos dados colados'],[5,'Pronta sem vínculo com devolução'],[6,'data inválida']]);
  assert.equal(rows[0].driver_treatment,'Voltar amanhã');assert.equal(rows[0].report.customer_name,'Cliente');
  assert.equal(R.treatmentPaste(source,{reports:[report],cases:[report]},'2026-11-01','2026-11-30')[0].result,'Já auditada; não será alterada');
- assert.equal(R.treatmentPaste(source,{reports:[report],cases:[]},'2026-12-01','2026-12-31')[0].result,'Devolução não encontrada no período');
+ assert.equal(R.treatmentPaste(source,{reports:[report],cases:[]},'2026-12-01','2026-12-31')[0].result,'data fora do período');
+ assert.equal(R.treatmentPaste(source,{reports:[],cases:[report]},'2026-11-01','2026-11-30')[0].result,'Já auditada; não será alterada');
  assert.throws(()=>R.treatmentPaste('Cód\tTratativa\n123\tTeste',{},'2026-11-01','2026-11-30'),/Cabeçalho/);
  assert.throws(()=>R.treatmentPaste('Cód\tTratativa\n"123',{},'2026-11-01','2026-11-30'),/aspas/);
 });
