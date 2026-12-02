@@ -107,9 +107,9 @@ test('colagem do Excel confere cabeçalhos, linhas, duplicatas e correspondênci
  const rows=R.treatmentPaste(source,{reports:[report],cases:[]},'2026-11-01','2026-11-30');
  assert.deepEqual(rows.map(r=>[r.line,r.result]),[[2,'Pronta'],[4,'Repetida nos dados colados'],[5,'Pronta sem vínculo com devolução'],[6,'data inválida']]);
  assert.equal(rows[0].driver_treatment,'Voltar amanhã');assert.equal(rows[0].report.customer_name,'Cliente');
- assert.equal(R.treatmentPaste(source,{reports:[report],cases:[report]},'2026-11-01','2026-11-30')[0].result,'Já auditada; não será alterada');
+ assert.equal(R.treatmentPaste(source,{reports:[report],cases:[report]},'2026-11-01','2026-11-30')[0].result,'Atualizar tratativa existente');
  assert.equal(R.treatmentPaste(source,{reports:[report],cases:[]},'2026-12-01','2026-12-31')[0].result,'data fora do período');
- assert.equal(R.treatmentPaste(source,{reports:[],cases:[report]},'2026-11-01','2026-11-30')[0].result,'Já auditada; não será alterada');
+ assert.equal(R.treatmentPaste(source,{reports:[],cases:[report]},'2026-11-01','2026-11-30')[0].result,'Atualizar tratativa existente');
  assert.throws(()=>R.treatmentPaste('Cód\tTratativa\n123\tTeste',{},'2026-11-01','2026-11-30'),/Cabeçalho/);
  assert.throws(()=>R.treatmentPaste('Cód\tTratativa\n"123',{},'2026-11-01','2026-11-30'),/aspas/);
 });

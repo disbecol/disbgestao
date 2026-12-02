@@ -124,10 +124,11 @@ test('colagem permite gravar tratativas sem vínculo e preserva auditorias exist
  h.timers[0]();await flush();await flush();assert.match(h.document.querySelector('[data-rt-paste]').value,/Reentregar/);
  await h.click(h.document.querySelector('[data-rt-action=preview-paste]'));
  let root=h.document.querySelector('#view-returns-audited');
- assert.match(root.textContent,/2 pronta/);assert.match(root.textContent,/Já auditada/);assert.match(root.textContent,/Pronta sem vínculo/);assert.equal(saved.length,0);
+ assert.match(root.textContent,/3 tratativa\(s\) pronta\(s\)/);assert.match(root.textContent,/Atualizar tratativa existente/);assert.match(root.textContent,/Pronta sem vínculo/);assert.equal(saved.length,0);
  await h.click(root.querySelector('[data-rt-action=save-paste]'));
- assert.equal(saved.length,2);assert.equal(saved[0].customer_code,'42');assert.equal(saved[0].driver_treatment,'Reentregar');assert.equal(saved[0].status,'AGUARDANDO_REPASSE');
- assert.equal(saved[1].customer_code,'99');assert.equal(saved[1].customer_name,'Cliente C');assert.equal(saved[1].city,'Caicó');assert.equal(saved[1].driver_treatment,'Sem devolução');
+ assert.equal(saved.length,3);assert.equal(saved[0].customer_code,'42');assert.equal(saved[0].driver_treatment,'Reentregar');assert.equal(saved[0].status,'AGUARDANDO_REPASSE');
+ assert.equal(saved[1].customer_code,'43');assert.equal(saved[1].driver_treatment,'Manter');assert.equal(saved[1].status,'DEVOLVIDO');
+ assert.equal(saved[2].customer_code,'99');assert.equal(saved[2].customer_name,'Cliente C');assert.equal(saved[2].city,'Caicó');assert.equal(saved[2].driver_treatment,'Sem devolução');
  assert.match(h.document.querySelector('#view-returns-audited').textContent,/Gravada/);
 });
 test('colagem somente com devoluções sem correspondência exibe botão e auditoria gravada',async()=>{
@@ -139,11 +140,24 @@ test('colagem somente com devoluções sem correspondência exibe botão e audit
  const input=h.document.querySelector('[data-rt-paste]');input.value=`DATA DA TENTATIVA DE ENTREGA\tCód\tMapa\tFANTASIA\tTratativa\n${today}\t99\t1\tCliente\tTratativa histórica`;
  for(const fn of h.events.input)fn({target:input});
  await h.click(h.document.querySelector('[data-rt-action=preview-paste]'));
- assert.match(h.document.querySelector('[data-rt-paste-preview]').textContent,/1 pronta/);
+ assert.match(h.document.querySelector('[data-rt-paste-preview]').textContent,/1 tratativa\(s\) pronta\(s\)/);
  await h.click(h.document.querySelector('[data-rt-action=save-paste]'));
  assert.equal(base.cases.length,1);assert.equal(base.cases[0].driver_treatment,'Tratativa histórica');
  await h.click(h.document.querySelector('[data-rt-action=cancel-paste]'));
  const unmatched=h.document.querySelector('.rt-more-data');assert.match(unmatched.textContent,/Auditorias sem linha correspondente/);assert.match(unmatched.textContent,/Tratativa histórica/);
+});
+test('colagem sempre mostra botão e atualiza somente a tratativa da auditoria existente',async()=>{
+ const existing={...sample.reports[0],id:'audit-1',revision:4,driver_reason:'Recusa',driver_treatment:'Antiga',client_reason:'Motivo preservado',client_statement:'Relato preservado',status:'DEVOLVIDO',updated_by_name:'Outro'};
+ const h=harness({rpc:async(name,args)=>name==='returns_save_case'?{data:{...existing,...args.p_data,revision:5},error:null}:{data:{...sample,cases:[existing]},error:null}});
+ await h.module.enter('returns-audited');await h.click(h.document.querySelector('[data-rt-action=paste-treatments]'));
+ const input=h.document.querySelector('[data-rt-paste]');input.value=`DATA DA TENTATIVA DE ENTREGA\tCód\tMapa\tMotivo Motorista\tTratativa\n${today}\t42\t1\t\tNova tratativa`;
+ for(const fn of h.events.input)fn({target:input});await h.click(h.document.querySelector('[data-rt-action=preview-paste]'));
+ assert.match(h.document.querySelector('[data-rt-paste-preview]').textContent,/Atualizar tratativa existente/);
+ await h.click(h.document.querySelector('[data-rt-action=save-paste]'));
+ const call=h.calls.find(c=>c.name==='returns_save_case');
+ assert.equal(call.args.p_id,'audit-1');assert.equal(call.args.p_revision,4);
+ assert.equal(call.args.p_data.driver_treatment,'Nova tratativa');assert.equal(call.args.p_data.status,'DEVOLVIDO');
+ assert.equal(call.args.p_data.client_reason,'Motivo preservado');assert.equal(call.args.p_data.client_statement,'Relato preservado');
 });
 test('colagem invalida a prévia editada e informa falhas de gravação',async()=>{
  const h=harness({rpc:async(name)=>name==='returns_save_case'?{data:null,error:{message:'Falha no servidor'}}:{data:sample,error:null}});
