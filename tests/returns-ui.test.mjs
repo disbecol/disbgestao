@@ -173,6 +173,14 @@ test('auditoria identifica a devolução e aceita o relato do motorista ou do cl
  const field=h.document.querySelector('[name=client_statement]').closest('label');
  assert.match(field.textContent,/Auditoria da devolução/);assert.equal(field.querySelector('textarea').getAttribute('placeholder'),'Relato do motorista ou do cliente');
 });
+test('auditoria mostra a tratativa importada sem classificá-la como motivo não informado',async()=>{
+ const item={...auditedCase(),client_reason:'',client_statement:'',driver_treatment:'Texto que registrei na importação'};
+ const h=harness();h.setData({...sample,cases:[item]});await h.module.enter('returns-audited');
+ const cell=h.document.querySelector('.rt-audit-table tbody td[data-label="Auditoria da devolução"]');
+ assert.match(cell.textContent,/Tratativa do motorista/);assert.match(cell.textContent,/Texto que registrei na importação/);assert.doesNotMatch(cell.textContent,/Motivo não informado/);
+ await h.click(h.document.querySelector('#view-returns-audited [data-rt-action=inspect-audit]'));
+ assert.match(h.document.querySelector('#test-modal').textContent,/Tratativa do motorista/);assert.match(h.document.querySelector('#test-modal').textContent,/Texto que registrei na importação/);
+});
 test('auditoria preenche tratativa vazia com o texto do Monitoramento, sem substituir a já registrada',async()=>{
  const existing=auditedCase();existing.driver_treatment='';
  const monitor={operation_date:today,customer_code:'42',map_number:'1',driver_reason:'Recusa',driver_treatment:'Tratativa vinda do Monitoramento'};
