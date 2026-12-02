@@ -61,6 +61,24 @@
     for(let i=0;i<source.length;i++){const c=source[i];if(quoted){if(c==='"'&&source[i+1]==='"'){cell+='"';i++;}else if(c==='"')quoted=false;else cell+=c;}else if(c==='"')quoted=true;else if(c===sep){row.push(cell);cell='';}else if(c==='\n'){row.push(cell.replace(/\r$/,''));if(row.some(x=>text(x)))rows.push(row);row=[];cell='';}else cell+=c;}
     if(quoted)throw Error('O CSV contém aspas sem fechamento.');if(cell||row.length){row.push(cell.replace(/\r$/,''));if(row.some(x=>text(x)))rows.push(row);}return rows;
   }
+  function treatmentImport(rows){
+    if(!Array.isArray(rows))throw Error('O arquivo de tratativas não contém linhas.');
+    const h=header(rows,[['data da tentativa de entrega'],['cod','codigo'],['tratativa']]),at=(...names)=>column(h.names,...names),cols={date:at('data da tentativa de entrega'),code:at('cod','codigo'),map:at('mapa'),name:at('fantasia'),city:at('cidade'),reason:at('motivo motorista'),treatment:at('tratativa')};
+    const records=[],errors=[];let skipped=0;
+    for(let i=h.index+1;i<rows.length;i++){
+      const row=rows[i]||[];if(!row.some(value=>text(value)))continue;
+      const get=index=>index<0?'':row[index],operation_date=day(get(cols.date)),customer_code=identifier(get(cols.code)),map_number=identifier(get(cols.map)),customer_name=text(get(cols.name)),city=text(get(cols.city)),driver_reason=text(get(cols.reason)),driver_treatment=text(get(cols.treatment)),invalid=[];
+      if(!operation_date)invalid.push('data inválida');
+      if(!customer_code||customer_code.length>40||/^#{2,}$/.test(customer_code))invalid.push('código inválido');
+      if(map_number.length>40||/^#{2,}$/.test(map_number))invalid.push('mapa inválido');
+      if(!driver_treatment||driver_treatment.length>2000||/^#{2,}$/.test(driver_treatment))invalid.push('tratativa inválida');
+      if(driver_reason.length>200||/^#{2,}$/.test(driver_reason))invalid.push('motivo inválido');
+      if(customer_name.length>2000||city.length>2000)invalid.push('cliente ou cidade muito longo');
+      if(invalid.length){skipped++;errors.push(`Linha ${i+1}: ${invalid.join(', ')}.`);continue;}
+      records.push({operation_date,customer_code,map_number:map_number==='-'?'':map_number,customer_name,city,driver_reason,driver_treatment});
+    }
+    return {records,errors,skipped};
+  }
   function treatmentPaste(source,snapshot,from,to){
     source=String(source||'').replace(/^\uFEFF/,'');
     if(!source.trim())throw Error('Cole os dados copiados do Excel, incluindo os cabeçalhos.');
@@ -139,7 +157,7 @@
       const v=rows[i]||[];if(!required.some(k=>text(v[k])))continue;if(unit&&branch>=0&&id(v[branch])!==expected)continue;if(['c','cancelado','cancelada'].includes(norm(v[c.status])))continue;sourceRows++;
       const r={operation_date:day(v[c.date]),map_number:id(v[c.map]),customer_code:id(v[c.code]),customer_name:text(v[c.name]),invoice_number:id(v[c.invoice]),invoice_series:id(v[c.series]),order_amount_cents:cents(v[c.amount]),driver_code:id(v[c.driver]),city:text(v[c.city]),seller:text(v[c.seller])};
       const invalid=[];if(!r.operation_date||overflow(v[c.date]))invalid.push('data');if(!r.map_number||overflow(v[c.map]))invalid.push('mapa');if(!r.customer_code||overflow(v[c.code]))invalid.push('cliente');if(!r.invoice_number||overflow(v[c.invoice]))invalid.push('nota');if(r.order_amount_cents===null||overflow(v[c.amount]))invalid.push('total');
-      if(invalid.length){skippedRows++;if(skipped.length<20)skipped.push(`linha ${i+1} (${invalid.join(', ')})`);continue;}
+      if(invalid.length){skippedRows++;if(skipped.length<20)skipped.push(`linha ${i+1}: ${invalid.join(', ')}`);continue;}
       r.row_key=key(r.operation_date,r.map_number,r.customer_code,r.invoice_number,r.invoice_series);
       const fingerprint=key(r.row_key,text(v[c.product]),text(v[c.quantity]),r.order_amount_cents);if(seen.has(fingerprint)){duplicates++;continue;}seen.add(fingerprint);
       const previous=groups.get(r.row_key);if(previous)previous.order_amount_cents+=r.order_amount_cents;else groups.set(r.row_key,r);
@@ -252,5 +270,5 @@
     const groups=field=>{const map=new Map();for(const r of selected){const label=(field==='city'?cityLabel(r[field]):text(r[field]))||'Não informado',key=norm(label);if(!map.has(key))map.set(key,{label,rows:[]});const g=map.get(key);g.label=preferredLabel(g.label,label);g.rows.push(r);}return [...map.values()].map(g=>({label:g.label,...counts(g.rows)})).sort((a,b)=>b.outside-a.outside||b.total-a.total||a.label.localeCompare(b.label,'pt-BR'));};
     return {available:true,rows:selected,totals:counts(selected),drivers:groups('driver'),cities:groups('city')};
   }
-  return {STATUS,PENALTY_STATUS,RADIUS_STATUS,VIEWS,FOLLOWUP_VIEWS,text,norm,reasonKey,reasonLabel,cityLabel,labels,esc,identifier,day,number,cents,volume,dateShift,ratio,csv,treatmentPaste,report,orders,journeys,routeTotals,routeReport,priorities,customers,filterRows,totals,occurrences,registrationAge,grouped,analytics,radiusAnalysis,toCSV,customerDay};
+  return {STATUS,PENALTY_STATUS,RADIUS_STATUS,VIEWS,FOLLOWUP_VIEWS,text,norm,reasonKey,reasonLabel,cityLabel,labels,esc,identifier,day,number,cents,volume,dateShift,ratio,csv,treatmentImport,treatmentPaste,report,orders,journeys,routeTotals,routeReport,priorities,customers,filterRows,totals,occurrences,registrationAge,grouped,analytics,radiusAnalysis,toCSV,customerDay};
 });
