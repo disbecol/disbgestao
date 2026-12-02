@@ -113,3 +113,20 @@ test('colagem do Excel confere cabeçalhos, linhas, duplicatas e correspondênci
  assert.throws(()=>R.treatmentPaste('Cód\tTratativa\n123\tTeste',{},'2026-11-01','2026-11-30'),/Cabeçalho/);
  assert.throws(()=>R.treatmentPaste('Cód\tTratativa\n"123',{},'2026-11-01','2026-11-30'),/aspas/);
 });
+test('colagem sem mapa resolve chave única e rejeita correspondências ambíguas',()=>{
+ const report={operation_date:'2026-10-01',customer_code:'1',map_number:'45',customer_name:'Cliente',amount_cents:100,volume_hl:1};
+ const audit={operation_date:'2026-10-01',customer_code:'2',map_number:'',id:'sem-mapa',status:'DEVOLVIDO'};
+ const source='DATA DA TENTATIVA DE ENTREGA\tCód\tMapa\tTratativa\n'+
+  '01/10/2026\t1\t-\tÚnica\n01/10/2026\t1\t45\tRepetida\n01/10/2026\t2\t\tExistente\n01/10/2026\t3\t-\tSem vínculo\n01/10/2026\t4\t-\tAmbígua\n08/09/2026\t5\t-\tFora do período\n01/10/2026\t6\t#####\tInválida';
+ const snapshot={reports:[report,{...report,customer_code:'4',map_number:'10'},{...report,customer_code:'4',map_number:'11'}],cases:[audit]};
+ const rows=R.treatmentPaste(source,snapshot,'2026-10-01','2026-10-31');
+ assert.deepEqual(rows.map(r=>[r.map_number,r.result]),[
+  ['45','Pronta'],['45','Repetida nos dados colados'],['','Atualizar tratativa existente'],['','Pronta sem vínculo com devolução'],
+  ['','mais de uma devolução ou auditoria; informe o mapa'],['','data fora do período'],['#####','mapa inválido']
+ ]);
+ assert.equal(rows[2].audit.id,'sem-mapa');
+ const noColumn='DATA DA TENTATIVA DE ENTREGA\tCód\tTratativa\n01/10/2026\t1\tÚnica';
+ assert.equal(R.treatmentPaste(noColumn,snapshot,'2026-10-01','2026-10-31')[0].map_number,'45');
+ const conflict={reports:[report],cases:[{...audit,customer_code:'1'}]};
+ assert.match(R.treatmentPaste(noColumn,conflict,'2026-10-01','2026-10-31')[0].result,/mais de uma/);
+});

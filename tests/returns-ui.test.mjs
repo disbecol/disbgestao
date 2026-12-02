@@ -146,6 +146,18 @@ test('colagem somente com devoluções sem correspondência exibe botão e audit
  await h.click(h.document.querySelector('[data-rt-action=cancel-paste]'));
  const unmatched=h.document.querySelector('.rt-more-data');assert.match(unmatched.textContent,/Auditorias sem linha correspondente/);assert.match(unmatched.textContent,/Tratativa histórica/);
 });
+test('colagem com mapa ausente grava sem mapa ou usa o mapa da devolução única',async()=>{
+ const base={...sample,reports:[sample.reports[0],{...sample.reports[0],customer_code:'44',map_number:'2'},{...sample.reports[0],customer_code:'44',map_number:'3'}],cases:[]},saved=[];
+ const h=harness({rpc:async(name,args)=>{if(name==='returns_save_case'){saved.push(args.p_data);return {data:{},error:null};}return {data:base,error:null};}});
+ await h.module.enter('returns-audited');await h.click(h.document.querySelector('[data-rt-action=paste-treatments]'));
+ const input=h.document.querySelector('[data-rt-paste]');input.value=`DATA DA TENTATIVA DE ENTREGA\tCód\tMapa\tTratativa\n${today}\t42\t-\tEncontrada\n${today}\t99\t-\tSem mapa\n${today}\t44\t-\tAmbígua`;
+ for(const fn of h.events.input)fn({target:input});
+ await h.click(h.document.querySelector('[data-rt-action=preview-paste]'));
+ assert.match(h.document.querySelector('[data-rt-paste-preview]').textContent,/2 tratativa\(s\) pronta\(s\)/);
+ assert.match(h.document.querySelector('[data-rt-paste-preview]').textContent,/mais de uma devolução ou auditoria/);
+ await h.click(h.document.querySelector('[data-rt-action=save-paste]'));
+ assert.deepEqual(saved.map(r=>[r.customer_code,r.map_number]),[['42','1'],['99','']]);
+});
 test('colagem sempre mostra botão e atualiza somente a tratativa da auditoria existente',async()=>{
  const existing={...sample.reports[0],id:'audit-1',revision:4,driver_reason:'Recusa',driver_treatment:'Antiga',client_reason:'Motivo preservado',client_statement:'Relato preservado',status:'DEVOLVIDO',updated_by_name:'Outro'};
  const h=harness({rpc:async(name,args)=>name==='returns_save_case'?{data:{...existing,...args.p_data,revision:5},error:null}:{data:{...sample,cases:[existing]},error:null}});

@@ -174,8 +174,8 @@
   }
   function pasteView(){
    const d=pasteDraft,rows=d.rows||[],ready=rows.filter(r=>['Pronta','Pronta sem vínculo com devolução','Atualizar tratativa existente'].includes(r.result)).length;
-   return panel('Colar tratativas',`<p class="rt-note">Unidade: ${E(ctx().unit)} · período consultado: ${date(filter.from)} até ${date(filter.to)}. Copie do Excel com os cabeçalhos DATA DA TENTATIVA DE ENTREGA, Cód, Mapa e Tratativa; Motivo Motorista é opcional. Cole até 1000 linhas por vez.</p>
-    <p class="rt-note">Linhas sem devolução correspondente também podem ser gravadas, mas ficam em “Auditorias sem linha correspondente na planilha”, sem vínculo até encontrarem uma devolução com a mesma data, código e mapa. Auditorias existentes não serão alteradas. Novas auditorias entram como Aguardando repasse; motivo e relato do cliente ficam vazios.</p>
+   return panel('Colar tratativas',`<p class="rt-note">Unidade: ${E(ctx().unit)} · período consultado: ${date(filter.from)} até ${date(filter.to)}. Copie do Excel com os cabeçalhos DATA DA TENTATIVA DE ENTREGA, Cód e Tratativa; Mapa e Motivo Motorista são opcionais. Cole até 1000 linhas por vez.</p>
+    <p class="rt-note">Sem mapa, buscamos uma única devolução ou auditoria pela data e código; se houver mais de uma, informe o mapa. Sem correspondência, a tratativa é gravada sem mapa e fica em “Auditorias sem linha correspondente na planilha”. Auditorias existentes têm a tratativa atualizada, preservando o status e o relato do cliente. Novas auditorias entram como Aguardando repasse.</p>
     <label class="rt-field"><span>Dados copiados do Excel</span><textarea data-rt-paste rows="8" ${busy?'disabled':''}>${E(d.text)}</textarea></label>
     <p class="rt-error" role="alert" data-rt-paste-error>${E(d.error||'')}</p><div class="rt-actions">${button('preview-paste','Conferir dados',busy?'disabled':'',true)}${button('cancel-paste','Fechar',busy?'disabled':'')}</div>
     ${d.rows?`<div data-rt-paste-preview><p class="rt-note" role="status">${num(ready)} tratativa(s) pronta(s); ${num(rows.length)} linha(s) conferida(s). Confira os resultados abaixo.</p>${button('save-paste',`Gravar tratativas (${num(ready)})`,busy?'disabled':'',true)}${table(['Linha','Data','PDV','Mapa','Cliente','Tratativa','Resultado'],rows.map(r=>[num(r.line),r.operation_date?date(r.operation_date):'—',E(r.customer_code),E(r.map_number),E(r.report?.customer_name||r.audit?.customer_name||r.customer_name||'—'),E(r.driver_treatment),E(r.result)]),{size:1000})}</div>`:''}`);
@@ -186,7 +186,7 @@
    if(signature(fresh)!==signature(d.rows)||d.from!==filter.from||d.to!==filter.to){d.rows=null;throw Error('As devoluções ou o período mudaram. Confira os dados novamente antes de gravar.');}
    const ready=fresh.filter(r=>['Pronta','Pronta sem vínculo com devolução','Atualizar tratativa existente'].includes(r.result));if(!ready.length)throw Error('Não há tratativas válidas para gravar. Confira data, código, mapa e tratativa.');
    const unmatched=ready.filter(r=>!r.report).length;
-   if(!confirm(`Gravar ${ready.length} auditorias em ${ctx().unit}, com status Aguardando repasse? ${unmatched} ficarão sem vínculo com devolução correspondente.`))return;
+   if(!confirm(`Gravar ${ready.length} tratativas em ${ctx().unit}? Novas auditorias terão status Aguardando repasse; auditorias existentes preservam o status. ${unmatched} ficarão sem vínculo com devolução correspondente.`))return;
    const token=generation,unitKey=key(),unit=ctx().unit;busy=true;render();let saved=0,failed=0;
    try{
     for(const entry of ready){
