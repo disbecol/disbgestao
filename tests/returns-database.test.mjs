@@ -11,6 +11,7 @@ const prioritiesMigration=await readFile(new URL('../supabase/91_returns_priorit
 const priorityRoutesMigration=await readFile(new URL('../supabase/92_returns_priority_routes.sql',import.meta.url),'utf8');
 const googlePrioritiesMigration=await readFile(new URL('../supabase/93_returns_google_priorities.sql',import.meta.url),'utf8');
 const googleMigration=await readFile(new URL('../supabase/88_returns_google_sources.sql',import.meta.url),'utf8');
+const sellerMigration=await readFile(new URL('../supabase/migrations/20261203120000_returns_seller_names.sql',import.meta.url),'utf8');
 const cityMigration=await readFile(new URL('../supabase/migrations/20261117170852_returns_city_names.sql',import.meta.url),'utf8');
 const partialMigration=await readFile(new URL('../supabase/migrations/20261117181315_returns_partial_status.sql',import.meta.url),'utf8');
 const customerMigration=await readFile(new URL('../supabase/migrations/20261117203259_customer_catalog_csv.sql',import.meta.url),'utf8');
@@ -25,7 +26,7 @@ before(async()=>{
  await db.exec(`create role anon;create role authenticated;create schema auth;
  create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;
  grant usage on schema auth to authenticated,anon;grant execute on function auth.uid() to authenticated,anon;
- create table profiles(id uuid primary key,name text,role text,active boolean default true);
+ create table profiles(id uuid primary key,username text unique,name text,role text,active boolean default true);
  create table units(name text primary key,active boolean default true);
  create table user_units(user_id uuid,unit_name text);
  create table permissions(code text primary key,module text,name text,description text,sort_order int,active boolean);
@@ -277,4 +278,18 @@ test('correção de cidades recusa uma função modificada sem sobrescrevê-la',
  await db.exec("begin;create or replace function public.returns_enrich(p_unit text,p_data jsonb) returns jsonb language sql as $$select p_data||jsonb_build_object('city','Customizada')$$;");
  try{await assert.rejects(()=>db.exec(cityRestore),/RETURNS_CITY_SOURCE_CHANGED/);}finally{await db.exec('rollback');}
  assert.equal((await query("select md5(prosrc) hash from pg_proc where oid='public.returns_enrich(text,jsonb)'::regprocedure"))[0].hash,before);
+});
+
+test('código do vendedor é resolvido pelo username sem esconder códigos sem perfil',async()=>{
+ await db.exec('reset role');await db.exec(sellerMigration);
+ const seller=randomUUID();await query("insert into profiles(id,username,name,role) values($1,'132','Ana Vendedora','VENDEDOR')",[seller]);
+ await as(editor);
+ await publish('ORDERS',[{row_key:'seller-name',operation_date:'2026-11-12',customer_code:'66',map_number:'500',invoice_number:'950',order_amount_cents:2000,city:'Caicó',seller:'132 / 999'}]);
+ await publish('REPORT',[row({row_key:'seller-name-report',operation_date:'2026-11-12',customer_code:'66',map_number:'500',invoice_number:'950',invoice_series:''})]);
+ const snapshot=await rpc('returns_snapshot',[A,'2026-11-01','2026-11-30']);
+ assert.equal(snapshot.reports.find(r=>r.row_key==='seller-name-report').seller,'Ana Vendedora / 999');
+ assert.equal((await rpc('returns_lookup',[A,'66','2026-11-12']))[0].seller,'Ana Vendedora / 999');
+ await db.exec('reset role');
+ const privileges=(await query("select has_function_privilege('anon','public.returns_seller_label(text)','EXECUTE') anon,has_function_privilege('authenticated','public.returns_seller_label(text)','EXECUTE') client"))[0];
+ assert.deepEqual(privileges,{anon:false,client:false});
 });
