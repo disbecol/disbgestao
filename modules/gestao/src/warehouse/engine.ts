@@ -11,7 +11,7 @@ const isoDate=(d:string)=>d.split('-').reverse().join('/');
 const hash=(s:string)=>{let n=2166136261;for(const c of s)n=Math.imul(n^c.charCodeAt(0),16777619);return n>>>0;};
 export const warehouseClosed=(state:Pick<WarehouseState,'holidays'>,date:string)=>weekday(date)===0||state.holidays.some(h=>h.date===date&&h.enabled&&h.kind!=='OPTIONAL'&&!h.operates);
 export const warehouseHoliday=(state:Pick<WarehouseState,'holidays'>,date:string)=>state.holidays.some(h=>h.date===date&&h.enabled&&h.kind!=='OPTIONAL'&&!h.operates);
-export function warehouseAvailable(person:WarehousePerson,date:string){return person.active&&!['INACTIVE','LEAVE'].includes(person.status)&&!(person.status==='VACATION'&&(!person.vacation_start||person.vacation_start<=date&&(!person.vacation_end||person.vacation_end>=date)));}
+export function warehouseAvailable(person:WarehousePerson,date:string){return person.active&&!['INACTIVE','LEAVE'].includes(person.status)&&!(person.status==='VACATION'&&(!person.vacation_start||person.vacation_start<=date&&(!person.vacation_end||person.vacation_end>=date)))&&!(person.unavailable||[]).some(p=>p.starts_on<=date&&p.ends_on>=date);}
 export function warehouseGoal(config:WarehouseConfig,date:string,role:WarehouseRole){const value=config.qlp.dates[date]?.[role]??config.qlp.weekdays[String(weekday(date))]?.[role];return value==null?null:value;}
 export function cycleWeek(config:WarehouseConfig,date:string,length:number){if(!config.anchor_date||!length)return 0;const diff=Math.round((Date.parse(weekStart(date)+'T12:00:00Z')-Date.parse(config.anchor_date+'T12:00:00Z'))/604800000);return ((diff%length)+length)%length;}
 export function generateWarehouse(state:WarehouseState,month:string,seed:string,preserveManual=false):WarehousePlan{

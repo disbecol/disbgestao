@@ -218,6 +218,7 @@ const viewMeta = {
   'warehouse-settings':['Escala · Armazém · Configurações','Turnos e folgas do armazém'],
   'warehouse-reports':['Escala · Armazém · Relatórios','Turnos e folgas do armazém'],
   'warehouse-history':['Escala · Armazém · Histórico','Turnos e folgas do armazém'],
+  'vacations-plan':['Escala · Férias','Planejamento anual de férias e capacidade'],
   'escala-calendar':['Escala · Calendário','Equipes e folgas por unidade'],
   'escala-teams':['Escala · Equipes','Equipes e folgas por unidade'],
   'escala-staff':['Escala · Funcionários','Equipes e folgas por unidade'],
@@ -1125,6 +1126,7 @@ async function logout(){
   clearAvariaRequest();
   escalaModule?.stop();
   warehouseModule?.stop();
+  vacationsModule?.stop();
   staffDirectoryModule?.stop();
   formsModule?.stop();
   returnsModule?.stop();
@@ -1403,6 +1405,7 @@ function openView(name,force=false){
   if(name==='home'&&(isPullDriver()||profile?.role==='CARRETA_PUXADA'))name='puxada-viagem';
   name=window.DISB_PULL_INTEGRATION?.redirect(name)||name;
   const v=$(`view-${name}`); if(!v||v.classList.contains('hidden'))return;
+  if(activeView==='vacations-plan'&&activeView!==name&&!vacationsModule?.canChangeUnit())return;
   if(activeView==='staff-directory'&&activeView!==name&&!staffDirectoryModule?.canChangeUnit())return;
   if(activeView.startsWith('returns-')&&activeView!==name&&!returnsModule.canLeave())return;
   if(activeView.startsWith('orders-')&&activeView!==name&&!ordersModule.canLeave())return;
@@ -1435,6 +1438,7 @@ function openView(name,force=false){
   if(name==='staff-directory')void staffDirectoryModule?.enter();else staffDirectoryModule?.stop();
   if(name.startsWith('escala-'))void escalaModule?.enter(name);else escalaModule?.stop();
   if(name.startsWith('warehouse-'))void warehouseModule?.enter(name);else warehouseModule?.stop();
+  if(name==='vacations-plan')void vacationsModule?.enter();else vacationsModule?.stop();
   if(name.startsWith('forms-'))void formsModule?.enter(name);
   if(name.startsWith('returns-'))void returnsModule?.enter(name);
   if(name.startsWith('orders-'))void ordersModule?.enter(name);
@@ -8542,6 +8546,7 @@ async function changeActiveUnit(next){
   if(staffDirectoryModule&&!staffDirectoryModule.canChangeUnit()){renderActiveUnitSelector();return;}
   if(escalaModule&&!escalaModule.canChangeUnit()){renderActiveUnitSelector();return;}
   if(warehouseModule&&!warehouseModule.canChangeUnit()){renderActiveUnitSelector();return;}
+  if(vacationsModule&&!vacationsModule.canChangeUnit()){renderActiveUnitSelector();return;}
   if(formsModule&&!formsModule.canChangeUnit()){renderActiveUnitSelector();return;}
   if(returnsModule&&!returnsModule.canChangeUnit()){renderActiveUnitSelector();return;}
   if(ordersModule&&!ordersModule.canChangeUnit()){renderActiveUnitSelector();return;}
@@ -8552,6 +8557,7 @@ async function changeActiveUnit(next){
   fdrModule?.stop();
   escalaModule?.stop();
   warehouseModule?.stop();
+  vacationsModule?.stop();
   staffDirectoryModule?.stop();
   formsModule?.stop();
   window.DISB_PULL_INTEGRATION?.suspend();
@@ -13029,6 +13035,7 @@ const escalaAdapter={
 };
 const escalaModule=window.DISB_FORMS_UI?.createEscala?.(escalaAdapter);
 const warehouseModule=window.DISB_FORMS_UI?.createWarehouseEscala?.(escalaAdapter);
+const vacationsModule=window.DISB_FORMS_UI?.createVacations?.(escalaAdapter);
 const formsModule=window.DISB_FORMS_UI?.create({
   context:()=>({client:sb,user:authUser,profile,unit:activeUnit,units:[...myUnits],roles:ROLE_LABELS}),
   hasPermission:hasPerm,openView,toast,

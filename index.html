@@ -49,6 +49,8 @@
 <link rel="stylesheet" href="src/estoque/materials-workspace.css?v=1.8.1-materials-workspace">
 <link rel="stylesheet" href="src/avarias/damage-experience.css?v=1.8.1-damage-experience">
 
+  <link rel="stylesheet" href="src/escala/vacations.css?v=1.8.1-vacations">
+  <link rel="stylesheet" href="src/avarias/damage-list.css?v=1.8.1-list-v4">
 </head>
 <body>
   <section id="loginScreen" class="login-screen">
@@ -268,7 +270,7 @@
         </div>
       </div>
 
-      <div class="nav-area" data-area="escala" data-permission-any="ESCALA_VIEW,ESCALA_MANAGE,ESCALA_CONFIG"><button type="button" class="nav-area-toggle" aria-expanded="false"><span class="area-icon">▦</span><span class="area-name">Escala</span><span class="area-subname">Equipes e folgas</span><span class="area-chevron">⌄</span></button><div class="nav-area-items"><div class="nav-module" data-module="escala" data-permission="ESCALA_VIEW"><button type="button" class="nav-module-toggle" aria-expanded="false"><span class="module-icon">◷</span><span class="module-name">Entrega</span><span class="module-chevron">⌄</span></button><div class="nav-module-items"><button class="nav-item" data-view="escala-calendar" data-permission="ESCALA_VIEW"><span>▦</span>Calendário</button><button class="nav-item" data-view="escala-teams" data-permission="ESCALA_VIEW"><span>♙</span>Equipes</button><button class="nav-item" data-view="escala-staff" data-permission="ESCALA_VIEW"><span>♙</span>Funcionários</button><button class="nav-item" data-view="escala-holidays" data-permission="ESCALA_VIEW"><span>◷</span>Feriados</button><button class="nav-item" data-view="escala-reports" data-permission="ESCALA_VIEW"><span>◫</span>Relatórios</button><button class="nav-item" data-view="escala-history" data-permission="ESCALA_VIEW"><span>↺</span>Histórico</button><button class="nav-item" data-view="escala-settings" data-permission="ESCALA_CONFIG"><span>⚙</span>Configurações</button></div></div><div class="nav-module" data-module="warehouse" data-permission="ESCALA_VIEW"><button type="button" class="nav-module-toggle" aria-expanded="false"><span class="module-icon">▤</span><span class="module-name">Armazém</span><span class="module-chevron">⌄</span></button><div class="nav-module-items"><button class="nav-item" data-view="warehouse-calendar" data-permission="ESCALA_VIEW"><span>▦</span>Calendário</button><button class="nav-item" data-view="warehouse-staff" data-permission="ESCALA_VIEW"><span>♙</span>Funcionários</button><button class="nav-item" data-view="warehouse-settings" data-permission="ESCALA_CONFIG"><span>⚙</span>Configurações</button><button class="nav-item" data-view="warehouse-reports" data-permission="ESCALA_VIEW"><span>◫</span>Relatórios</button><button class="nav-item" data-view="warehouse-history" data-permission="ESCALA_VIEW"><span>↺</span>Histórico</button></div></div></div></div>
+      <div class="nav-area" data-area="escala" data-permission-any="ESCALA_VIEW,ESCALA_MANAGE,ESCALA_CONFIG"><button type="button" class="nav-area-toggle" aria-expanded="false"><span class="area-icon">▦</span><span class="area-name">Escala</span><span class="area-subname">Equipes e folgas</span><span class="area-chevron">⌄</span></button><div class="nav-area-items"><div class="nav-module" data-module="escala" data-permission="ESCALA_VIEW"><button type="button" class="nav-module-toggle" aria-expanded="false"><span class="module-icon">◷</span><span class="module-name">Entrega</span><span class="module-chevron">⌄</span></button><div class="nav-module-items"><button class="nav-item" data-view="escala-calendar" data-permission="ESCALA_VIEW"><span>▦</span>Calendário</button><button class="nav-item" data-view="escala-teams" data-permission="ESCALA_VIEW"><span>♙</span>Equipes</button><button class="nav-item" data-view="escala-staff" data-permission="ESCALA_VIEW"><span>♙</span>Funcionários</button><button class="nav-item" data-view="escala-holidays" data-permission="ESCALA_VIEW"><span>◷</span>Feriados</button><button class="nav-item" data-view="escala-reports" data-permission="ESCALA_VIEW"><span>◫</span>Relatórios</button><button class="nav-item" data-view="escala-history" data-permission="ESCALA_VIEW"><span>↺</span>Histórico</button><button class="nav-item" data-view="escala-settings" data-permission="ESCALA_CONFIG"><span>⚙</span>Configurações</button></div></div><div class="nav-module" data-module="warehouse" data-permission="ESCALA_VIEW"><button type="button" class="nav-module-toggle" aria-expanded="false"><span class="module-icon">▤</span><span class="module-name">Armazém</span><span class="module-chevron">⌄</span></button><div class="nav-module-items"><button class="nav-item" data-view="warehouse-calendar" data-permission="ESCALA_VIEW"><span>▦</span>Calendário</button><button class="nav-item" data-view="warehouse-staff" data-permission="ESCALA_VIEW"><span>♙</span>Funcionários</button><button class="nav-item" data-view="warehouse-settings" data-permission="ESCALA_CONFIG"><span>⚙</span>Configurações</button><button class="nav-item" data-view="warehouse-reports" data-permission="ESCALA_VIEW"><span>◫</span>Relatórios</button><button class="nav-item" data-view="warehouse-history" data-permission="ESCALA_VIEW"><span>↺</span>Histórico</button></div></div><div class="nav-module" data-module="vacations" data-permission="ESCALA_VIEW"><button type="button" class="nav-module-toggle" aria-expanded="false"><span class="module-icon">☀</span><span class="module-name">Férias</span><span class="module-chevron">⌄</span></button><div class="nav-module-items"><button class="nav-item" data-view="vacations-plan" data-permission="ESCALA_VIEW"><span>▦</span>Planejamento anual</button></div></div></div></div>
       <div class="nav-area" data-area="configuracoes" data-permission-any="PULL_GOALS,PULL_CONFIG,ADMIN_USERS,ADMIN_BASES,STAFF_DIRECTORY_VIEW,STAFF_DIRECTORY_MANAGE">
         <button type="button" class="nav-area-toggle" aria-expanded="false"><span class="area-icon">⚙</span><span class="area-name">Configurações</span><span class="area-subname">Administração</span><span class="area-chevron">⌄</span></button>
         <div class="nav-area-items">
@@ -310,6 +312,7 @@
         <div class="card"><div class="section-title">Disponibilidade dos módulos</div><p id="moduleSettingsNote" class="module-settings-note"></p><div id="moduleSettingsGrid" class="module-settings-grid"></div></div>
       </section>
       <section id="view-staff-directory" class="view" data-permission-any="STAFF_DIRECTORY_VIEW,STAFF_DIRECTORY_MANAGE"></section>
+      <section id="view-vacations-plan" class="view" data-permission="ESCALA_VIEW"></section>
       <section id="view-escala-calendar" class="view" data-permission="ESCALA_VIEW"></section>
       <section id="view-escala-teams" class="view" data-permission="ESCALA_VIEW"></section>
       <section id="view-escala-staff" class="view" data-permission="ESCALA_VIEW"></section>
@@ -1279,7 +1282,7 @@
           <div class="damage-admin-filters"><div class="field"><label for="avAdminBusca">Buscar ocorrência</label><input id="avAdminBusca" type="search" placeholder="PDV, cliente, motorista, mapa, produto, lote ou código DGB"></div><div class="field"><label for="avAdminStatus">Situação da ocorrência</label><select id="avAdminStatus"><option value="">Todas as situações</option><option value="PENDENTE">Pendente</option><option value="PARCIAL">Parcial</option><option value="APROVADO">Aprovada</option><option value="LANCADO">Lançada no sistema</option><option value="ENTREGUE">Entregue</option><option value="REPROVADO">Reprovada</option><option value="CANCELADO">Cancelada</option></select></div></div>
           <p id="avReceiptSearchHint" class="filter-help" role="status"></p>
           <div class="damage-list-heading"><div><h2>Ocorrências <span id="damageAdminCount" aria-live="polite">Carregando…</span></h2><p id="damageAdminCaption">Abra uma ocorrência para conferir os produtos e executar a próxima ação.</p></div><button type="button" class="damage-list-all" data-damage-list-stage="all" aria-pressed="true">Todas as etapas</button></div>
-          <div class="table-wrap"><table><thead><tr><th>Cliente</th><th>Entrega / motorista</th><th>Produtos, lotes e andamento</th><th><span class="sr-only">Ações</span></th></tr></thead><tbody id="tbodyAvariasAdmin"></tbody></table></div>
+          <div class="table-wrap"><table><thead><tr><th>Cliente</th><th>Entrega / motorista</th><th>Produtos e lotes</th><th>Andamento</th><th><span class="sr-only">Ações</span></th></tr></thead><tbody id="tbodyAvariasAdmin"></tbody></table></div>
         </div>
       </section>
 
@@ -1830,7 +1833,7 @@
   <script src="src/conferencia/conference-workspace.js?v=1.8.1-conference-workspace"></script>
   <script src="src/forms/forms.js?v=1.8.1"></script>
   <script src="vendor/pdf-lib.min.js"></script>
-  <script src="src/gestao-app/forms-react.js?v=1.8.1-1e72fef6386a"></script>
+  <script src="src/gestao-app/forms-react.js?v=1.8.1-d24282eb1a43"></script>
   <script src="src/shared/sellers.js?v=1.8.1-seller-base"></script>
   <script src="src/devolucoes/returns.js?v=1.8.2-rlp"></script>
   <script src="src/devolucoes/returns-google.js?v=1.8.1"></script>
@@ -1847,7 +1850,7 @@
   <script src="src/avarias/damage-dashboard.js?v=1.8.1"></script>
   <script src="src/avarias/damage-dashboard-ui.js?v=1.8.1-damage-experience"></script>
   <script src="src/pedidos/orders-ui.js?v=1.8.1-orders-workspace"></script>
-  <script src="src/avarias/damage-workspace.js?v=1.8.1-damage-experience"></script>
+  <script src="src/avarias/damage-workspace.js?v=1.8.1-list-v4"></script>
   <script src="src/puxada/app-analytics.js?v=1.8.1"></script>
 <script src="src/puxada/app-bridge.js?v=1.8.1-pull-vehicle-accounts"></script>
   <script src="src/shared/screen-design.js?v=1.8.1-queixas"></script>
@@ -1856,6 +1859,6 @@
 <script src="src/estoque/fefo-reports.js?v=1.8.1-fefo-reports"></script>
 <script src="src/puxada/pull-cycle-delete.js?v=1.7.110-pull-cycle-delete"></script>
 <script src="src/estoque/materials-workspace.js?v=1.8.1-materials-workspace"></script>
-<script src="app.js?v=1.8.1-seller-base"></script>
+<script src="app.js?v=1.8.1-vacations"></script>
 </body>
 </html>
