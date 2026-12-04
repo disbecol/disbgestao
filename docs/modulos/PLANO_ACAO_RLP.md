@@ -52,7 +52,7 @@ As etapas abaixo estão ordenadas da menor para a maior estimativa de esforço. 
 ### 6. Criar a consulta de clientes reincidentes — esforço alto
 
 - Permitir escolher a quantidade exata de devoluções a consultar.
-- Contar reincidências por cliente dentro do período selecionado.
+- Contar reincidências por cliente dentro do período escolhido no filtro próprio de reincidências, independente do filtro do resumo.
 - Exibir código, cliente, cidade, vendedor e datas das devoluções.
 - Para cada devolução, mostrar motivo, tratativa e valor.
 - Calcular o início e o fim da penalidade de sete dias a partir da data da devolução, sem executar bloqueios no sistema.
@@ -72,7 +72,7 @@ As etapas abaixo estão ordenadas da menor para a maior estimativa de esforço. 
 ## Critérios de conclusão
 
 - Matriz e Filial não misturam seus dados.
-- Todos os relatórios respeitam o período selecionado.
+- O resumo, os motivos e as auditorias respeitam o período principal; as reincidências usam seu próprio período.
 - Os indicadores usam as fórmulas e metas especificadas.
 - As tratativas exibidas vêm das devoluções auditadas.
 - A reincidência mostra clientes com a quantidade exata selecionada e o histórico correspondente.
