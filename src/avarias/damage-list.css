@@ -1,65 +1,143 @@
 /* Uma ocorrência por linha; no máximo dois produtos na prévia. */
 @media screen{
- #appShell .damage-list-v4.damage-admin-workspace .damage-workload-grid{gap:10px;margin-bottom:16px}
- #appShell .damage-list-v4.damage-admin-workspace .damage-workload{min-height:70px;padding:12px 16px;box-shadow:none;grid-template-columns:30px 1fr auto;gap:2px 10px}
- #appShell .damage-list-v4.damage-admin-workspace .damage-workload-icon{grid-column:1;grid-row:1/3;width:30px;height:30px;border-radius:8px}
- #appShell .damage-list-v4.damage-admin-workspace .damage-workload-icon svg{width:17px;height:17px}
- #appShell .damage-list-v4.damage-admin-workspace .damage-workload-label{grid-column:2;grid-row:1;align-self:end}
- #appShell .damage-list-v4.damage-admin-workspace .damage-workload small{grid-column:2;grid-row:2}
- #appShell .damage-list-v4.damage-admin-workspace .damage-workload strong{grid-column:3;grid-row:1/3;align-self:center;font-size:25px;line-height:1.2;margin:0}
- #appShell .damage-list-v4.damage-admin-workspace .damage-admin-list{border-radius:10px;padding:0}
- #appShell .damage-list-v4.damage-admin-workspace .damage-admin-filters{padding:16px 18px;gap:12px}
- #appShell .damage-list-v4.damage-admin-workspace .damage-list-heading{padding:14px 18px;align-items:center;gap:12px}
- #appShell .damage-list-v4.damage-admin-workspace .damage-list-heading h2{font-size:14px}
- #appShell .damage-list-v4.damage-admin-workspace .damage-list-heading p{font-size:11px;margin:4px 0 0;line-height:1.5}
- #appShell .damage-list-v4.damage-admin-workspace .table-wrap{padding:0;margin:0;border-inline:0;border-radius:0}
- #appShell .damage-list-v4.damage-admin-workspace .table-wrap table{min-width:1060px;width:100%;table-layout:fixed;border-collapse:collapse}
- #appShell .damage-list-v4.damage-admin-workspace thead th{padding:11px 16px;font-size:11px;font-weight:550;letter-spacing:0;white-space:nowrap;border-bottom:1px solid var(--screen-border)}
- #appShell .damage-list-v4.damage-admin-workspace thead th:nth-child(1){width:21%}
- #appShell .damage-list-v4.damage-admin-workspace thead th:nth-child(2){width:16%}
- #appShell .damage-list-v4.damage-admin-workspace thead th:nth-child(3){width:auto}
- #appShell .damage-list-v4.damage-admin-workspace thead th:nth-child(4){width:130px}
- #appShell .damage-list-v4.damage-admin-workspace thead th:nth-child(5){width:86px}
- #appShell .damage-list-v4.damage-admin-workspace tbody td{padding:16px;vertical-align:top;line-height:1.5;font-size:12px;border-bottom:1px solid var(--screen-border);background:var(--screen-surface)}
- #appShell .damage-list-v4.damage-admin-workspace tbody tr:hover>td{background:var(--screen-soft)}
- #appShell .damage-list-v4.damage-admin-workspace .damage-list-customer strong{font-size:13px;font-weight:600;line-height:1.5;margin:4px 0 6px}
- #appShell .damage-list-v4.damage-admin-workspace .damage-list-customer small{font-size:10px;letter-spacing:.03em;margin:0}
- #appShell .damage-list-v4.damage-admin-workspace .damage-list-date>strong{font-size:12px;font-weight:550}
- #appShell .damage-list-v4.damage-admin-workspace .damage-list-date .dv-list-driver{margin-top:10px;font-size:11px;font-weight:500;color:var(--screen-text)}
- #appShell .damage-list-v4.damage-admin-workspace .dv-list-product-count{font-size:10px;margin:0 0 7px;color:var(--screen-muted)}
- #appShell .damage-list-v4.damage-admin-workspace .dv-list-product{grid-template-columns:minmax(0,1fr) 100px;gap:3px 12px;padding:9px 0;border-top:1px solid var(--screen-border);margin:0}
- #appShell .damage-list-v4.damage-admin-workspace .dv-list-product-main{gap:3px}
- #appShell .damage-list-v4.damage-admin-workspace .dv-list-product-main strong{font-size:12px;font-weight:550;line-height:1.45;overflow-wrap:normal}
- #appShell .damage-list-v4.damage-admin-workspace .dv-list-product-main>span{font-size:11px;line-height:1.4}
- #appShell .damage-list-v4.damage-admin-workspace .dv-list-product-meta{gap:4px;align-items:flex-end}
- #appShell .damage-list-v4.damage-admin-workspace .dv-list-quantity{font-size:12px;font-weight:600}
- #appShell .damage-list-v4.damage-admin-workspace .dv-list-item-status{background:transparent;padding:0;font-size:10px;line-height:1.4;border:0;color:var(--screen-muted)}
- #appShell .damage-list-v4.damage-admin-workspace .dv-list-lot-line{gap:4px 10px;font-size:11px;line-height:1.4}
- #appShell .damage-list-v4.damage-admin-workspace .dv-list-lot{font-size:10px;border:0;text-decoration:underline;text-underline-offset:3px;text-decoration-color:var(--screen-border);padding:0;min-height:20px}
- #appShell .damage-list-v4.damage-admin-workspace .dv-list-extra[hidden]{display:none!important}
- #appShell .damage-list-v4.damage-admin-workspace .dv-list-expand{display:inline-flex;padding:4px 0;margin:6px 0 0;border:0;background:transparent;color:var(--screen-accent);font:550 11px/1.5 Inter,system-ui,sans-serif;cursor:pointer}
- #appShell .damage-list-v4.damage-admin-workspace .dv-list-progress{padding-top:20px}
- #appShell .damage-list-v4.damage-admin-workspace .dv-list-stage{display:flex;align-items:baseline;gap:5px;margin-bottom:8px;color:var(--screen-muted);font-size:10px;line-height:1.5}
- #appShell .damage-list-v4.damage-admin-workspace .dv-list-stage b{font-size:12px;font-weight:650;font-variant-numeric:tabular-nums}
- #appShell .damage-list-v4.damage-admin-workspace .dv-list-stage.is-review{color:var(--screen-warn-text)}
- #appShell .damage-list-v4.damage-admin-workspace .dv-list-stage.is-launch{color:var(--screen-accent)}
- #appShell .damage-list-v4.damage-admin-workspace .dv-list-stage.is-deliver{color:var(--screen-good-text)}
- #appShell .damage-list-v4.damage-admin-workspace .damage-list-open{min-height:31px;padding:5px 9px;font-size:11px;background:transparent;border-color:var(--screen-border);color:var(--screen-accent);border-radius:7px}
- #appShell .damage-list-v4.damage-admin-workspace .dv-list-pagination{padding:12px 18px}
- #appShell .damage-list-v4.damage-admin-workspace :is(.page-head,.av-entry-heading){margin-bottom:17px}
- #appShell .damage-list-v4.damage-admin-workspace .dv-nav{margin-bottom:17px}
+ #appShell #view-avaria-admin.damage-list-v4 .damage-workload-grid{gap:10px;margin-bottom:16px}
+ #appShell #view-avaria-admin.damage-list-v4 .damage-workload{min-height:70px;padding:12px 16px;box-shadow:none;grid-template-columns:30px 1fr auto;gap:2px 10px}
+ #appShell #view-avaria-admin.damage-list-v4 .damage-workload-icon{grid-column:1;grid-row:1/3;width:30px;height:30px;border-radius:8px}
+ #appShell #view-avaria-admin.damage-list-v4 .damage-workload-icon svg{width:17px;height:17px}
+ #appShell #view-avaria-admin.damage-list-v4 .damage-workload-label{grid-column:2;grid-row:1;align-self:end}
+ #appShell #view-avaria-admin.damage-list-v4 .damage-workload small{grid-column:2;grid-row:2}
+ #appShell #view-avaria-admin.damage-list-v4 .damage-workload strong{grid-column:3;grid-row:1/3;align-self:center;font-size:25px;line-height:1.2;margin:0}
+ #appShell #view-avaria-admin.damage-list-v4 .damage-admin-list{border-radius:10px;padding:0}
+ #appShell #view-avaria-admin.damage-list-v4 .damage-admin-filters{padding:16px 18px;gap:12px}
+ #appShell #view-avaria-admin.damage-list-v4 .damage-list-heading{padding:14px 18px;align-items:center;gap:12px}
+ #appShell #view-avaria-admin.damage-list-v4 .damage-list-heading h2{font-size:14px}
+ #appShell #view-avaria-admin.damage-list-v4 .damage-list-heading p{font-size:11px;margin:4px 0 0;line-height:1.5}
+ #appShell #view-avaria-admin.damage-list-v4 .table-wrap{padding:0;margin:0;border-inline:0;border-radius:0}
+ #appShell #view-avaria-admin.damage-list-v4 .table-wrap table{min-width:1060px;width:100%;table-layout:fixed;border-collapse:collapse}
+ #appShell #view-avaria-admin.damage-list-v4 thead th{padding:11px 16px;font-size:11px;font-weight:550;letter-spacing:0;white-space:nowrap;border-bottom:1px solid var(--screen-border)}
+ #appShell #view-avaria-admin.damage-list-v4 thead th:nth-child(1){width:21%}
+ #appShell #view-avaria-admin.damage-list-v4 thead th:nth-child(2){width:16%}
+ #appShell #view-avaria-admin.damage-list-v4 thead th:nth-child(3){width:auto}
+ #appShell #view-avaria-admin.damage-list-v4 thead th:nth-child(4){width:130px}
+ #appShell #view-avaria-admin.damage-list-v4 thead th:nth-child(5){width:86px}
+ #appShell #view-avaria-admin.damage-list-v4 tbody td{padding:16px;vertical-align:top;line-height:1.5;font-size:12px;border-bottom:1px solid var(--screen-border);background:var(--screen-surface)}
+ #appShell #view-avaria-admin.damage-list-v4 tbody tr:hover>td{background:var(--screen-soft)}
+ #appShell #view-avaria-admin.damage-list-v4 .damage-list-customer strong{font-size:13px;font-weight:600;line-height:1.5;margin:4px 0 6px}
+ #appShell #view-avaria-admin.damage-list-v4 .damage-list-customer small{font-size:10px;letter-spacing:.03em;margin:0}
+ #appShell #view-avaria-admin.damage-list-v4 .damage-list-date>strong{font-size:12px;font-weight:550}
+ #appShell #view-avaria-admin.damage-list-v4 .damage-list-date .dv-list-driver{margin-top:10px;font-size:11px;font-weight:500;color:var(--screen-text)}
+ #appShell #view-avaria-admin.damage-list-v4 .dv-list-product-count{font-size:10px;margin:0 0 7px;color:var(--screen-muted)}
+ #appShell #view-avaria-admin.damage-list-v4 .dv-list-product{grid-template-columns:minmax(0,1fr) 100px;gap:3px 12px;padding:9px 0;border-top:1px solid var(--screen-border);margin:0}
+ #appShell #view-avaria-admin.damage-list-v4 .dv-list-product-main{gap:3px}
+ #appShell #view-avaria-admin.damage-list-v4 .dv-list-product-main strong{font-size:12px;font-weight:550;line-height:1.45;overflow-wrap:normal}
+ #appShell #view-avaria-admin.damage-list-v4 .dv-list-product-main>span{font-size:11px;line-height:1.4}
+ #appShell #view-avaria-admin.damage-list-v4 .dv-list-product-meta{gap:4px;align-items:flex-end}
+ #appShell #view-avaria-admin.damage-list-v4 .dv-list-quantity{font-size:12px;font-weight:600}
+ #appShell #view-avaria-admin.damage-list-v4 .dv-list-item-status{background:transparent;padding:0;font-size:10px;line-height:1.4;border:0;color:var(--screen-muted)}
+ #appShell #view-avaria-admin.damage-list-v4 .dv-list-lot-line{gap:4px 10px;font-size:11px;line-height:1.4}
+ #appShell #view-avaria-admin.damage-list-v4 .dv-list-lot{font-size:10px;border:0;text-decoration:underline;text-underline-offset:3px;text-decoration-color:var(--screen-border);padding:0;min-height:20px}
+ #appShell #view-avaria-admin.damage-list-v4 .dv-list-extra[hidden]{display:none!important}
+ #appShell #view-avaria-admin.damage-list-v4 .dv-list-expand{display:inline-flex;padding:4px 0;margin:6px 0 0;border:0;background:transparent;color:var(--screen-accent);font:550 11px/1.5 Inter,system-ui,sans-serif;cursor:pointer}
+ #appShell #view-avaria-admin.damage-list-v4 .dv-list-progress{padding-top:20px}
+ #appShell #view-avaria-admin.damage-list-v4 .dv-list-stage{display:flex;align-items:baseline;gap:5px;margin-bottom:8px;color:var(--screen-muted);font-size:10px;line-height:1.5}
+ #appShell #view-avaria-admin.damage-list-v4 .dv-list-stage b{font-size:12px;font-weight:650;font-variant-numeric:tabular-nums}
+ #appShell #view-avaria-admin.damage-list-v4 .dv-list-stage.is-review{color:var(--screen-warn-text)}
+ #appShell #view-avaria-admin.damage-list-v4 .dv-list-stage.is-launch{color:var(--screen-accent)}
+ #appShell #view-avaria-admin.damage-list-v4 .dv-list-stage.is-deliver{color:var(--screen-good-text)}
+ #appShell #view-avaria-admin.damage-list-v4 .damage-list-open{min-height:31px;padding:5px 9px;font-size:11px;background:transparent;border-color:var(--screen-border);color:var(--screen-accent);border-radius:7px}
+ #appShell #view-avaria-admin.damage-list-v4 .dv-list-pagination{padding:12px 18px}
+ #appShell #view-avaria-admin.damage-list-v4 :is(.page-head,.av-entry-heading){margin-bottom:17px}
+ #appShell #view-avaria-admin.damage-list-v4 .dv-nav{margin-bottom:17px}
 }
 @media screen and (max-width:760px){
- #appShell .damage-list-v4.damage-admin-workspace .table-wrap table,#appShell .damage-list-v4.damage-admin-workspace :is(tbody,tr,td){display:block;min-width:0;width:100%;max-width:none}
- #appShell .damage-list-v4.damage-admin-workspace thead{display:none}
- #appShell .damage-list-v4.damage-admin-workspace tbody>tr{display:grid;grid-template-columns:minmax(0,1fr) minmax(100px,.65fr);gap:0;padding:16px;border-bottom:1px solid var(--screen-border)}
- #appShell .damage-list-v4.damage-admin-workspace tbody td{padding:0;border:0!important}
- #appShell .damage-list-v4.damage-admin-workspace tbody .dv-list-products{grid-column:1/-1;margin-top:12px;padding:10px 0;border-top:1px solid var(--screen-border)!important}
- #appShell .damage-list-v4.damage-admin-workspace tbody .dv-list-progress{display:flex;flex-wrap:wrap;gap:0 12px;grid-column:1;align-items:center;padding:8px 0 0}
- #appShell .damage-list-v4.damage-admin-workspace tbody .damage-list-action{grid-column:2;text-align:right;padding-top:6px}
- #appShell .damage-list-v4.damage-admin-workspace .damage-list-date{text-align:right}
- #appShell .damage-list-v4.damage-admin-workspace .damage-list-customer:before,#appShell .damage-list-v4.damage-admin-workspace .damage-list-date:before,#appShell .damage-list-v4.damage-admin-workspace .dv-list-products:before{display:none!important}
- #appShell .damage-list-v4.damage-admin-workspace .dv-list-product{grid-template-columns:minmax(0,1fr) 82px}
- #appShell .damage-list-v4.damage-admin-workspace .damage-list-customer strong{font-size:12px}
- #appShell .damage-list-v4.damage-admin-workspace .damage-list-empty{grid-column:1/-1}
+ #appShell #view-avaria-admin.damage-list-v4 .table-wrap table,#appShell #view-avaria-admin.damage-list-v4 :is(tbody,tr,td){display:block;min-width:0;width:100%;max-width:none}
+ #appShell #view-avaria-admin.damage-list-v4 thead{display:none}
+ #appShell #view-avaria-admin.damage-list-v4 tbody>tr{display:grid;grid-template-columns:minmax(0,1fr) minmax(100px,.65fr);gap:0;padding:16px;border-bottom:1px solid var(--screen-border)}
+ #appShell #view-avaria-admin.damage-list-v4 tbody td{padding:0;border:0!important}
+ #appShell #view-avaria-admin.damage-list-v4 tbody .dv-list-products{grid-column:1/-1;margin-top:12px;padding:10px 0;border-top:1px solid var(--screen-border)!important}
+ #appShell #view-avaria-admin.damage-list-v4 tbody .dv-list-progress{display:flex;flex-wrap:wrap;gap:0 12px;grid-column:1;align-items:center;padding:8px 0 0}
+ #appShell #view-avaria-admin.damage-list-v4 tbody .damage-list-action{grid-column:2;text-align:right;padding-top:6px}
+ #appShell #view-avaria-admin.damage-list-v4 .damage-list-date{text-align:right}
+ #appShell #view-avaria-admin.damage-list-v4 .damage-list-customer:before,#appShell #view-avaria-admin.damage-list-v4 .damage-list-date:before,#appShell #view-avaria-admin.damage-list-v4 .dv-list-products:before{display:none!important}
+ #appShell #view-avaria-admin.damage-list-v4 .dv-list-product{grid-template-columns:minmax(0,1fr) 82px}
+ #appShell #view-avaria-admin.damage-list-v4 .damage-list-customer strong{font-size:12px}
+ #appShell #view-avaria-admin.damage-list-v4 .damage-list-empty{grid-column:1/-1}
+}
+/* Contexto, produtos e próxima ação em cartões de ocorrência. */
+@media screen{
+ #appShell #view-avaria-admin.damage-list-v4{font-size:14px}
+ #appShell #view-avaria-admin.damage-list-v4 .damage-workload{min-height:82px;padding:15px 18px;grid-template-columns:36px 1fr auto;gap:3px 12px}
+ #appShell #view-avaria-admin.damage-list-v4 .damage-workload-icon{width:36px;height:36px;border-radius:10px}
+ #appShell #view-avaria-admin.damage-list-v4 .damage-workload-label{font-size:14px}
+ #appShell #view-avaria-admin.damage-list-v4 .damage-workload small{font-size:12px}
+ #appShell #view-avaria-admin.damage-list-v4 .damage-workload strong{font-size:28px}
+ #appShell #view-avaria-admin.damage-list-v4 .damage-admin-list{background:transparent;border:0;box-shadow:none;padding:0}
+ #appShell #view-avaria-admin.damage-list-v4 .damage-admin-filters{border:1px solid var(--screen-border);border-radius:12px;background:var(--screen-surface);padding:18px;gap:14px}
+ #appShell #view-avaria-admin.damage-list-v4 .damage-admin-filters :is(label,input,select,button){font-size:13px}
+ #appShell #view-avaria-admin.damage-list-v4 .damage-list-heading{padding:20px 0 14px;border:0}
+ #appShell #view-avaria-admin.damage-list-v4 .damage-list-heading h2{font-size:17px}
+ #appShell #view-avaria-admin.damage-list-v4 .damage-list-heading p{font-size:13px;margin:5px 0 0}
+ #appShell #view-avaria-admin.damage-list-v4 .table-wrap{padding:0;margin:0;border:0;border-radius:0;overflow:visible;background:transparent}
+ #appShell #view-avaria-admin.damage-list-v4 .table-wrap table{display:block;min-width:0;width:100%;table-layout:auto;border:0;background:transparent}
+ #appShell #view-avaria-admin.damage-list-v4 thead{display:table-header-group;position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+ #appShell #view-avaria-admin.damage-list-v4 tbody{display:grid;gap:12px;width:100%}
+ #appShell #view-avaria-admin.damage-list-v4 tbody>tr{display:grid;grid-template-columns:minmax(200px,.9fr) minmax(300px,1.65fr) 205px;grid-template-rows:auto 1fr;gap:0;padding:0;background:var(--screen-surface);border:1px solid var(--screen-border);border-radius:12px;overflow:hidden;box-shadow:0 2px 4px #17314f04;width:100%;min-width:0}
+ #appShell #view-avaria-admin.damage-list-v4 tbody td{display:block;width:auto;max-width:none;min-width:0;padding:18px 20px;line-height:1.5;font-size:14px;border:0;background:transparent!important}
+ #appShell #view-avaria-admin.damage-list-v4 .damage-list-customer{grid-column:1;grid-row:1;padding-bottom:8px}
+ #appShell #view-avaria-admin.damage-list-v4 .damage-list-customer strong{display:block;font-size:16px;font-weight:650;line-height:1.35;margin:5px 0 6px;color:var(--screen-text)}
+ #appShell #view-avaria-admin.damage-list-v4 .damage-list-customer small{font-size:11px;letter-spacing:.3px;margin:0;color:var(--screen-muted)}
+ #appShell #view-avaria-admin.damage-list-v4 .damage-list-customer>span{font-size:12px;color:var(--screen-muted)}
+ #appShell #view-avaria-admin.damage-list-v4 .damage-list-date{grid-column:1;grid-row:2;padding-top:4px;padding-bottom:18px;text-align:left}
+ #appShell #view-avaria-admin.damage-list-v4 .damage-list-date>strong{display:inline;font-size:12px;font-weight:550;color:var(--screen-muted)}
+ #appShell #view-avaria-admin.damage-list-v4 .damage-list-date>small{display:inline;font-size:12px;margin-left:8px}
+ #appShell #view-avaria-admin.damage-list-v4 .damage-list-date .dv-list-driver{display:block;margin-top:8px;font-size:13px;font-weight:600;color:var(--screen-text)}
+ #appShell #view-avaria-admin.damage-list-v4 tbody .dv-list-products{grid-column:2;grid-row:1/3;border-left:1px solid var(--screen-border)!important;border-right:1px solid var(--screen-border)!important;border-top:0!important;margin:0;padding:18px 20px}
+ #appShell #view-avaria-admin.damage-list-v4 .dv-list-product-count{font-size:12px;margin:0 0 10px;font-weight:500}
+ #appShell #view-avaria-admin.damage-list-v4 .dv-list-product{display:grid;grid-template-columns:minmax(0,1fr) 85px;gap:4px 14px;padding:12px 0;border:0;border-top:1px solid var(--screen-border);margin:0;background:transparent}
+ #appShell #view-avaria-admin.damage-list-v4 .dv-list-product-main{display:grid;gap:5px}
+ #appShell #view-avaria-admin.damage-list-v4 .dv-list-product-main strong{font-size:14px;font-weight:600;line-height:1.5;color:var(--screen-text);overflow-wrap:anywhere}
+ #appShell #view-avaria-admin.damage-list-v4 .dv-list-product-main>span{font-size:12px;line-height:1.5}
+ #appShell #view-avaria-admin.damage-list-v4 .dv-list-product-meta{display:flex;align-items:flex-end;justify-content:flex-start;gap:7px}
+ #appShell #view-avaria-admin.damage-list-v4 .dv-list-quantity{font-size:15px;font-weight:650;white-space:nowrap;color:var(--screen-text);background:var(--screen-soft);padding:4px 9px;border-radius:7px}
+ #appShell #view-avaria-admin.damage-list-v4 .dv-list-item-status{font-size:11px}
+ #appShell #view-avaria-admin.damage-list-v4 .dv-list-lot-line{display:flex;align-items:center;flex-wrap:wrap;gap:6px 12px;grid-column:1/-1;font-size:12px;line-height:1.5;margin-top:5px}
+ #appShell #view-avaria-admin.damage-list-v4 .dv-list-lot{font-size:12px;border:1px solid var(--screen-border);background:var(--screen-soft);padding:4px 9px;min-height:30px;border-radius:6px;text-decoration:none;cursor:pointer}
+ #appShell #view-avaria-admin.damage-list-v4 .dv-list-expand{padding:7px 10px;margin:5px 0 0;border:1px solid var(--screen-border);border-radius:7px;font-size:12px;font-weight:600}
+ #appShell #view-avaria-admin.damage-list-v4 tbody .dv-list-progress{display:block;grid-column:3;grid-row:1;padding:18px 20px 4px}
+ #appShell #view-avaria-admin.damage-list-v4 .dv-list-progress:before{content:'ANDAMENTO';display:block;font-size:10px;font-weight:600;letter-spacing:.7px;color:var(--screen-muted);margin-bottom:10px}
+ #appShell #view-avaria-admin.damage-list-v4 .dv-list-stage{font-size:13px;margin-bottom:7px}
+ #appShell #view-avaria-admin.damage-list-v4 .dv-list-stage b{font-size:15px}
+ #appShell #view-avaria-admin.damage-list-v4 tbody .damage-list-action{grid-column:3;grid-row:2;display:flex;align-items:flex-end;padding:10px 20px 18px}
+ #appShell #view-avaria-admin.damage-list-v4 .damage-list-open{width:100%;min-height:38px;padding:8px 12px;font-size:13px;font-weight:600;background:var(--blue);border:1px solid var(--blue);color:white;border-radius:8px;justify-content:center}
+ #appShell #view-avaria-admin.damage-list-v4 .dv-list-pagination{padding:16px 0}
+ #appShell #view-avaria-admin.damage-list-v4 .damage-list-empty{grid-column:1/-1;padding:32px;text-align:center}
+ #appShell #view-avaria-admin.damage-list-v4 :is(.damage-list-customer,.damage-list-date,.dv-list-products):before{display:none!important}
+}
+@media screen and (max-width:1100px){
+ #appShell #view-avaria-admin.damage-list-v4 tbody>tr{grid-template-columns:minmax(180px,.9fr) minmax(240px,1.4fr) 160px}
+ #appShell #view-avaria-admin.damage-list-v4 tbody td{padding:16px}
+}
+@media screen and (max-width:850px){
+ #appShell #view-avaria-admin.damage-list-v4 tbody>tr{grid-template-columns:minmax(0,1fr) minmax(110px,.7fr);grid-template-rows:auto auto auto}
+ #appShell #view-avaria-admin.damage-list-v4 .damage-list-customer{grid-column:1;grid-row:1;padding-bottom:12px}
+ #appShell #view-avaria-admin.damage-list-v4 .damage-list-date{grid-column:2;grid-row:1;padding-top:16px;text-align:right}
+ #appShell #view-avaria-admin.damage-list-v4 .damage-list-date>small{display:block;margin:4px 0}
+ #appShell #view-avaria-admin.damage-list-v4 tbody .dv-list-products{grid-column:1/-1;grid-row:2;border:0!important;border-top:1px solid var(--screen-border)!important;border-bottom:1px solid var(--screen-border)!important;padding:12px 16px}
+ #appShell #view-avaria-admin.damage-list-v4 tbody .dv-list-progress{grid-column:1;grid-row:3;padding:16px 4px 16px 16px}
+ #appShell #view-avaria-admin.damage-list-v4 .dv-list-progress:before{display:none}
+ #appShell #view-avaria-admin.damage-list-v4 tbody .damage-list-action{grid-column:2;grid-row:3;padding:16px 16px 16px 4px;align-items:center}
+ #appShell #view-avaria-admin.damage-list-v4 .damage-list-open{font-size:12px;padding:7px}
+ #appShell #view-avaria-admin.damage-list-v4 .damage-list-customer strong{font-size:15px}
+}
+
+@media screen{
+ #appShell #view-avaria-admin.damage-list-v4 .damage-list-customer{grid-row:1/3}
+ #appShell #view-avaria-admin.damage-list-v4 .damage-list-customer .damage-list-date{display:block;padding:0;margin-top:16px;text-align:left}
+ #appShell #view-avaria-admin.damage-list-v4 tbody .damage-list-action{width:auto;justify-self:stretch}
+}
+@media screen and (max-width:850px){
+ #appShell #view-avaria-admin.damage-list-v4 .damage-list-customer{grid-column:1/-1;grid-row:1}
+ #appShell #view-avaria-admin.damage-list-v4 .damage-list-customer .damage-list-date{margin-top:10px;display:flex;flex-wrap:wrap;align-items:center;gap:5px 10px}
+ #appShell #view-avaria-admin.damage-list-v4 .damage-list-date>small{display:inline;margin:0}
+ #appShell #view-avaria-admin.damage-list-v4 .damage-list-date .dv-list-driver{margin:0;flex-basis:100%}
 }

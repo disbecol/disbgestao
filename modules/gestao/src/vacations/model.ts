@@ -1,9 +1,10 @@
 import type {Staff,Holiday,Unavailability} from '../escala/model';
+import type {WarehouseCapacity,WarehouseContext} from './planning';
 export type CapacityInput={month:number;beer_hl:number;nab_hl:number;market_hl:number;counter_hl:number;working_days:number;productivity_hl:number;planned_fleet:number;helper_factor:number;reserve_drivers:number;mode:'VOLUME'|'PLANNED'};
 export type Vacation={id:string;staff_id:string;starts_on:string;ends_on:string;status:'DRAFT'|'CONFIRMED'|'CANCELLED';accrual_start:string|null;accrual_end:string|null;entitlement_days:number;sold_days:number;notice_date:string|null;split_agreed:boolean;notes:string;revision:number};
 export type Source={filename:string;sha256:string;imported_at?:string;sheets:{name:string;hidden:boolean;formulas:number;errors:number}[];references:{month:number;role:string;name:string;cell:string;sheet:string}[];cells?:{sheet:string;ref:string;value:string|null;formula?:string|null}[];notes:string[]};
 export type Forecast={year:number;months:CapacityInput[];source:Source|null;revision:number};
-export type VacationState={staff:Staff[];vacations:Vacation[];forecast:Forecast|null;holidays:Holiday[];unavailable:Unavailability[]};
+export type VacationState={staff:Staff[];vacations:Vacation[];forecast:Forecast|null;holidays:Holiday[];unavailable:Unavailability[];warehouse?:WarehouseCapacity|null;warehouse_context?:WarehouseContext|null;planning_token?:string};
 export const months=['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
 export const normalized=(s:string)=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase();
 export function deliveryRole(p:Pick<Staff,'job'|'area'>):'DRIVER'|'HELPER'|null{if(normalized(p.area||'')!=='entrega'||/intermitente/i.test(p.job))return null;return /^motorista/i.test(p.job)?'DRIVER':/^ajudante/i.test(p.job)?'HELPER':null;}

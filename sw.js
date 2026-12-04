@@ -1,5 +1,5 @@
 // Áreas dinâmicas e resultados privados por colaborador.
-const CACHE='disb-gestao-v1.8.1-vacations-20261204';
+const CACHE='disb-gestao-v1.8.1-capacity-cards-20261204';
 const IMAGE_CACHE=`${CACHE}-images`;
 const IMAGE_CACHE_LIMIT=200;
 const RETURNS_WORKSPACE_ASSET='src/devolucoes/returns-workspace.css?v=1.8.2-rlp-period';
@@ -13,7 +13,7 @@ STATIC.push('src/avarias/damage-experience.css?v=1.8.1-damage-experience');
 STATIC.push('src/estoque/materials-workspace.css?v=1.8.1-materials-workspace','src/estoque/materials-workspace.js?v=1.8.1-materials-workspace');
 STATIC.push('src/estoque/refugo-workspace.css?v=1.8.1-refugo-workspace');
 STATIC.push('src/estoque/warehouse-workspace.css?v=1.8.1-warehouse-workspace');
-STATIC.push('src/shared/design-system.css?v=1.8.1','src/avarias/damage-workspace.css?v=1.8.1-damage-workspace-v3','src/avarias/damage-workspace.js?v=1.8.1-list-v4');
+STATIC.push('src/shared/design-system.css?v=1.8.1','src/avarias/damage-workspace.css?v=1.8.1-damage-workspace-v3','src/avarias/damage-workspace.js?v=1.8.1-cards-v5');
 STATIC.push('src/avarias/damage-entry.css?v=1.8.1');
 STATIC.push('src/shared/professional-ui.css?v=1.8.1');
 STATIC.push('src/shared/appearance.css?v=1.8.1','src/shared/appearance.js?v=1.8.1');
@@ -24,8 +24,8 @@ STATIC.push('src/escala/escala.css?v=1.8.1');
 STATIC.push('src/forms/forms.css?v=1.8.1','src/forms/forms.js?v=1.8.1');
 STATIC.push('src/shared/workspace-theme.css?v=1.8.1','src/avarias/damage-review.css?v=1.8.1','src/shared/workspace-theme.js?v=1.8.1','assets/fonts/dm-sans-latin.woff2','assets/fonts/dm-sans-latin-ext.woff2','assets/fonts/manrope-latin.woff2','assets/fonts/manrope-latin-ext.woff2');
 STATIC.push('src/devolucoes/returns.js?v=1.8.2-rlp','src/devolucoes/returns-google.js?v=1.8.1','src/devolucoes/returns-file.js?v=1.8.1','src/devolucoes/returns-ui.js?v=1.8.1-seller-base','src/devolucoes/returns.css?v=1.8.1','vendor/fflate.min.js');
-STATIC.push('src/avarias/damage-list.css?v=1.8.1-list-v4');
-STATIC.push('src/escala/vacations.css?v=1.8.1-vacations');
+STATIC.push('src/avarias/damage-list.css?v=1.8.1-cards-v5');
+STATIC.push('src/escala/vacations.css?v=1.8.1-capacity-auto');
 STATIC.push('src/shared/sellers.js?v=1.8.1-seller-base');
 STATIC.push('src/shared/customer-import.js?v=1.8.1-seller-base');
 STATIC.push('src/fdr/fdr.js?v=1.8.1','src/fdr/fdr-ui.js?v=1.8.1-seller-base','src/fdr/fdr.css?v=1.8.1');
@@ -52,7 +52,7 @@ STATIC.push('src/shared/screen-design.js?v=1.8.1-queixas','src/shared/screen-des
 STATIC.push('src/estoque/fefo-reports.js?v=1.8.1-fefo-reports');
 // BEGIN GENERATED FRONTEND ASSETS
 STATIC.push(...[
-  "src/gestao-app/forms-react.js?v=1.8.1-d24282eb1a43"
+  "src/gestao-app/forms-react.js?v=1.8.1-659ffc01cd62"
 ]);
 // END GENERATED FRONTEND ASSETS
 const STATIC_URLS=new Set(STATIC.map(path=>new URL(path,self.registration.scope).href));
