@@ -13,6 +13,22 @@
  #appShell .rt-period-presets .btn{min-height:29px;font-size:10px;padding:5px 9px;border-radius:6px;border-color:transparent;background:var(--surface-soft);color:var(--muted);font-weight:500}
  #appShell .rt-period-presets .btn:hover{background:var(--screen-selected);color:var(--blue)}
  .rt-filter-main{display:grid;grid-template-columns:minmax(140px,.55fr) minmax(140px,.55fr) minmax(230px,1.3fr) auto;gap:12px;align-items:end}
+ #appShell .rt-rlp-period-main{grid-template-columns:minmax(140px,220px) minmax(140px,220px) auto;justify-content:start}
+ #appShell #view-returns-rlp .rt-rlp-overview{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(280px,1fr);gap:18px;align-items:start}
+ #appShell #view-returns-rlp .rt-panel>header h2{font-size:16px}
+ #appShell #view-returns-rlp .rt-panel>header p{font-size:12px}
+ #appShell #view-returns-rlp .rt-rlp-summary-table th,#appShell #view-returns-rlp .rt-rlp-summary-table td{white-space:nowrap}
+ #appShell #view-returns-rlp .rt-rlp-summary-table td strong{font-size:13px}
+ #appShell #view-returns-rlp .rt-rlp-reasons-table td:last-child,#appShell #view-returns-rlp .rt-rlp-reasons-table th:last-child{text-align:right}
+ #appShell #view-returns-rlp .rt-rlp-recurrence-filter{display:flex;flex-wrap:wrap;gap:12px;align-items:end;padding:16px;background:var(--surface-soft);border-radius:8px}
+ #appShell #view-returns-rlp .rt-rlp-recurrence-filter .rt-field{flex:1 1 150px;max-width:230px;margin:0}
+ #appShell #view-returns-rlp .rt-rlp-recurrence-filter .btn{min-height:41px}
+ #appShell #view-returns-rlp .rt-rlp-period{color:var(--muted);font-size:12px;margin:12px 0 16px}
+ #appShell #view-returns-rlp .rt-rlp-period strong{color:var(--text)}
+ #appShell #view-returns-rlp .rt-rlp-history summary{color:var(--blue);cursor:pointer;white-space:nowrap}
+ #appShell #view-returns-rlp .rt-rlp-history .rt-table-wrap{margin-top:10px;max-width:70vw}
+ #appShell #view-returns-rlp .rt-rlp-audited-table table{min-width:1000px}
+ #appShell #view-returns-rlp .rt-rlp-recurring-table table{min-width:750px}
  .rt-filter-card .rt-field{min-width:0;margin:0}
  #appShell .rt-filter-card .rt-field>span{font-size:11px;font-weight:500;color:var(--text);margin-bottom:6px}
  #appShell .rt-filter-card .rt-field :is(input,select){min-height:41px;font:400 12px Inter,system-ui,sans-serif;border-radius:7px}
@@ -115,9 +131,11 @@
  .rt-detail-facts small{font-size:10px;color:var(--muted)}
  .rt-detail-facts strong{font-size:12px;font-weight:500;overflow-wrap:anywhere;color:var(--text)}
  @media(max-width:1100px){.rt-filter-main{grid-template-columns:1fr 1fr 1.5fr}.rt-filter-buttons{grid-column:1/-1}.rt-filter-extra{grid-template-columns:repeat(2,minmax(0,1fr))}#appShell .rt-redesign .rt-columns{grid-template-columns:1fr}#appShell .rt-redesign .rt-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.rt-section-label{align-items:flex-start;flex-direction:column;gap:4px}}
+ @media(max-width:900px){#appShell #view-returns-rlp .rt-rlp-overview{grid-template-columns:1fr}}
  @media(max-width:700px){
   #appShell .rt-redesign .page-head{align-items:flex-start;gap:14px;margin-bottom:10px}#appShell .rt-redesign .page-head h1{font-size:23px}
   #appShell .rt-filter-card{padding:15px}.rt-filter-heading{align-items:flex-start;flex-direction:column;gap:11px}.rt-filter-main{grid-template-columns:1fr 1fr;gap:12px}.rt-filter-main>.rt-field:nth-child(3){grid-column:1/-1}.rt-filter-buttons{grid-column:1/-1}.rt-filter-buttons .btn{flex:1}.rt-filter-extra{grid-template-columns:1fr}.rt-filter-applied{line-height:1.8}#appShell .rt-filter-card .rt-field :is(input,select){font-size:14px;min-height:45px}
+  #appShell .rt-rlp-period-main{grid-template-columns:1fr 1fr}#appShell .rt-rlp-period-main .rt-filter-buttons{grid-column:1/-1}
   #appShell .rt-redesign .rt-kpis,#appShell .rt-workspace.rt-redesign .rt-kpis.rt-radius-kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.rt-compact-metrics{gap:14px}#appShell .rt-redesign .rt-kpi{padding:14px;gap:7px}#appShell .rt-redesign .rt-kpi-icon{width:25px;height:25px;flex-basis:25px}#appShell .rt-redesign .rt-kpi-icon svg{width:15px;height:15px}#appShell .rt-redesign .rt-kpi-copy>strong{font-size:21px}#appShell .rt-redesign .rt-panel{padding:15px}
   #appShell .rt-redesign .rt-tabs [role=tab]{min-height:43px;font-size:11px;padding:9px 12px}.rt-detail-facts{grid-template-columns:1fr 1fr;padding:12px;gap:12px}
   #appShell .rt-redesign .rt-audit-table{max-height:none;overflow:visible;border:0}#appShell .rt-redesign .rt-audit-table :is(table,tbody){display:block;min-width:0;width:100%}#appShell .rt-redesign .rt-audit-table thead{display:none}#appShell .rt-redesign .rt-audit-table tbody tr{display:grid;grid-template-columns:1fr 1fr;gap:13px 16px;padding:17px 0;border-top:1px solid var(--border)}#appShell .rt-redesign .rt-audit-table tbody td{display:block;width:auto!important;min-width:0;max-width:none;border:0;padding:0;background:transparent}#appShell .rt-redesign .rt-audit-table td:before{content:attr(data-label);display:block;font-size:10px;color:var(--muted);margin-bottom:5px}#appShell .rt-redesign .rt-audit-table td:nth-child(1){grid-column:1/-1}#appShell .rt-redesign .rt-audit-table td:nth-child(n+4){grid-column:1/-1}#appShell .rt-redesign .rt-row-actions{flex-direction:row;flex-wrap:wrap}#appShell .rt-redesign .rt-row-actions .btn{flex:1;min-height:43px;font-size:11px}#appShell .rt-redesign .rt-status-select{min-height:43px;max-width:none}.rt-audit-scopes{gap:6px}#appShell .rt-audit-scopes .btn{min-height:41px;font-size:10px}

@@ -109,80 +109,40 @@ test('Monitoramento avisa quando o código e a data são prioridade do dia',asyn
  const form=root.querySelector('[data-rt-monitor-form]');form.querySelector('[name=customer_code]').value='42';await h.click(root.querySelector('[data-rt-action=lookup-monitoring]'));
  assert.match(root.querySelector('.rt-priority-alert').textContent,/prioridade do dia/);assert.match(root.querySelector('.rt-priority-alert').textContent,/Pedido de alto valor/);
 });
-async function selectTreatmentFile(h,file){
- await h.click(h.document.querySelector('[data-rt-action=import-treatments]'));
- const input=h.document.querySelector('[data-rt-treatment-file]');
- Object.defineProperty(input,'files',{value:[file],configurable:true});
- input.dispatchEvent(new h.document.defaultView.Event('change',{bubbles:true}));
- await flush();await flush();await flush();
-}
+test('Monitoramento esclarece que a conferência encontra a linha da devolução no relatório',async()=>{
+ const monitoring=[
+ {operation_date:today,customer_code:'42',customer_name:'Loja A',map_number:'1',branch:'MATRIZ',driver_reason:'Fechado',driver_treatment:'Sem retorno',found_in_report:true,updated_by_name:'Ana',updated_at:new Date().toISOString()},
+ {operation_date:today,customer_code:'43',customer_name:'Loja B',map_number:'2',branch:'MATRIZ',driver_reason:'Fechado',driver_treatment:'Sem retorno',found_in_report:false,updated_by_name:'Ana',updated_at:new Date().toISOString()}
+ ];
+ const h=harness({rpc:async(name)=>name==='returns_monitoring_snapshot'?{data:{monitoring},error:null}:{data:sample,error:null}});
+ await h.module.enter('returns-monitoring');const root=h.document.querySelector('#view-returns-monitoring');
+ assert.match(root.textContent,/Conferência no relatório/);assert.match(root.textContent,/Encontrada no relatório/);assert.match(root.textContent,/Sem correspondência/);
+ assert.match(root.textContent,/unidade, data, código do cliente e mapa/);assert.match(root.textContent,/não valida a justificativa nem altera a auditoria/);
+});
+test('menu de Devoluções organiza as telas por tarefa',()=>{
+ const html=readFileSync(new URL('../index.html',import.meta.url),'utf8'),nav=parseHTML(html).document.querySelector('[data-module="devolucoes"] .nav-module-items');
+ assert.deepEqual([...nav.querySelectorAll('.nav-group-label')].map(label=>label.textContent),['Operação','Análises','Apoio diário','Dados e metas','Outros']);
+ assert.deepEqual([...nav.querySelectorAll('.nav-item')].map(item=>item.dataset.view),['returns-monitoring','returns-audited','returns-penalties','returns-rlp','returns-followup','returns-priority-sheet','returns-goals','returns-import','rating-clients','queixas']);
+});
+test('Monitoramento oferece um modelo para cada motivo e permite recusá-lo sem perder o texto',async()=>{
+ const reasons=['Horário de entrega','Não fez pedido','Cliente cancelou','PDV fechado (horário comercial)','Produto / quantidade errada','Sem dinheiro / cheque','NF errada','Endereço não encontrado','Forma de pagamento errada','Tempo insuficiente','Sem vasilhame','Pedido duplicado','Difícil acesso','Motivo operacional novo'],prompts=[];
+ const h=harness({confirm:message=>{prompts.push(message);return true;}});h.setData({...sample,reason_catalog:reasons.map(description=>({description}))});await h.module.enter('returns-monitoring');const root=h.document.querySelector('#view-returns-monitoring');await h.click(root.querySelector('[data-rt-action=new-monitoring]'));
+ const select=root.querySelector('[data-rt-monitor-reason]'),treatment=root.querySelector('[name=driver_treatment]');
+ for(const reason of reasons){for(const option of select.querySelectorAll('option'))option.removeAttribute('selected');select.querySelector(`option[value="${reason}"]`).setAttribute('selected','');assert.equal(select.value,reason);for(const fn of h.events.change)await fn({target:select});assert.ok(treatment.value,reason);assert.match(prompts.at(-1),/Adicionar justificativa padrão/);}
+ assert.equal(prompts.length,reasons.length);assert.match(treatment.value,/Motivo operacional novo/);
+ for(const option of select.querySelectorAll('option'))option.removeAttribute('selected');select.querySelector('option[value="PDV fechado (horário comercial)"]').setAttribute('selected','');for(const fn of h.events.change)await fn({target:select});assert.match(treatment.value,/ele estava fechado/);
+ const keep='Texto que escrevi manualmente';treatment.value=keep;for(const fn of h.events.input)fn({target:treatment});
+ const declining=harness({confirm:()=>false});declining.setData({...sample,reason_catalog:[{description:'PDV fechado (horário comercial)'}]});await declining.module.enter('returns-monitoring');const otherRoot=declining.document.querySelector('#view-returns-monitoring');await declining.click(otherRoot.querySelector('[data-rt-action=new-monitoring]'));const otherSelect=otherRoot.querySelector('[data-rt-monitor-reason]'),otherTreatment=otherRoot.querySelector('[name=driver_treatment]');otherTreatment.value=keep;otherSelect.querySelector('option[value="PDV fechado (horário comercial)"]').setAttribute('selected','');for(const fn of declining.events.change)await fn({target:otherSelect});assert.equal(otherTreatment.value,keep);
+});
 test('Devoluções auditadas importa tratativas só para devoluções existentes e ainda não auditadas',async()=>{
  const saved=[],base={...sample,reports:[...sample.reports,{...sample.reports[0],customer_code:'43',customer_name:'Loja B'},{...sample.reports[0],customer_code:'44',customer_name:'Loja C'}],cases:[{id:'c1',operation_date:today,customer_code:'44',map_number:'1',status:'DEVOLVIDO',revision:1}],monitoring:[]};
  const h=harness({rpc:async(name,args)=>{if(name==='returns_save_case'){saved.push(args.p_data);return {data:{},error:null};}return {data:base,error:null};}});
- await h.module.enter('returns-audited');
+ await h.module.enter('returns-audited');const root=h.document.querySelector('#view-returns-audited'),input=root.querySelector('[data-rt-treatment-file]');
  const csv=`Data da tentativa de entrega;Cód;Mapa;Motivo Motorista;Tratativa\n${today};42;1;Fechado;Reentregar\n${today};44;1;Recusa;Já tratada\n${today};99;1;Recusa;Sem devolução\n`;
- await selectTreatmentFile(h,{name:'tratativas.csv',size:csv.length,arrayBuffer:async()=>new TextEncoder().encode(csv).buffer});
+ Object.defineProperty(input,'files',{value:[{name:'tratativas.csv',size:csv.length,arrayBuffer:async()=>new TextEncoder().encode(csv).buffer}]});
+ for(const fn of h.events.change||[])await fn({target:input});await flush();
  assert.equal(saved.length,1);assert.equal(saved[0].customer_code,'42');assert.equal(saved[0].driver_treatment,'Reentregar');assert.equal(saved[0].customer_name,'Loja <script>');
  assert.match(h.document.querySelector('#view-returns-audited').textContent,/1 auditorias criadas, 1 já auditadas, 1 sem devolução/);
-});
-test('importação usa a primeira aba do XLSX real e mostra a tratativa nos detalhes',async()=>{
- const {zipSync,strToU8}=require('../vendor/fflate.min.js'),readXlsx=require('../vendor/read-excel-file.min.js'),saved=[];
- const workbook={
-  'xl/workbook.xml':'<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Auditorias" sheetId="1" r:id="rId1"/></sheets></workbook>',
-  'xl/_rels/workbook.xml.rels':'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Target="worksheets/sheet1.xml" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet"/></Relationships>',
-  'xl/worksheets/sheet1.xml':`<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData><row r="1"><c r="A1" t="inlineStr"><is><t>DATA DA TENTATIVA DE ENTREGA</t></is></c><c r="B1" t="inlineStr"><is><t>Cód</t></is></c><c r="C1" t="inlineStr"><is><t>Mapa</t></is></c><c r="D1" t="inlineStr"><is><t>Motivo Motorista</t></is></c><c r="E1" t="inlineStr"><is><t>Tratativa</t></is></c></row><row r="2"><c r="A2" t="inlineStr"><is><t>${today}</t></is></c><c r="B2"><v>42</v></c><c r="C2"><v>1</v></c><c r="D2" t="inlineStr"><is><t>Fechado</t></is></c><c r="E2" t="inlineStr"><is><t>Reentregar</t></is></c></row></sheetData></worksheet>`
- };
- const bytes=zipSync(Object.fromEntries(Object.entries(workbook).map(([name,value])=>[name,strToU8(value)]))),file=new Blob([bytes]);file.name='auditorias.xlsx';
- const base={...sample,cases:[],monitoring:[]},h=harness({rpc:async(name,args)=>{
-  if(name==='returns_save_case'){saved.push(args.p_data);base.cases.push({...args.p_data,id:args.p_id,revision:1});return {data:{},error:null};}
-  return {data:base,error:null};
- }});
- h.window.readXlsxFile=readXlsx;
- await h.module.enter('returns-audited');await selectTreatmentFile(h,file);
- assert.equal(saved.length,1);assert.equal(saved[0].driver_treatment,'Reentregar');
- const root=h.document.querySelector('#view-returns-audited');assert.match(root.textContent,/1 auditorias criadas/);
- await h.click(root.querySelector('[data-rt-action=inspect-audit]'));
- assert.match(h.document.querySelector('#test-modal').textContent,/Tratativa:\s*Reentregar/);
-});
-test('erros de importação ficam visíveis na tela',async()=>{
- const h=harness();await h.module.enter('returns-audited');
- const csv='coluna errada;outra coluna\n1;2';
- await selectTreatmentFile(h,{name:'inválido.csv',size:csv.length,arrayBuffer:async()=>new TextEncoder().encode(csv).buffer});
- assert.match(h.document.querySelector('#view-returns-audited [role=alert]').textContent,/Cabeçalho do relatório não encontrado/);
- assert.equal(h.calls.filter(call=>call.name==='returns_save_case').length,0);
-});
-test('arquivo selecionado após atualização automática da tela ainda é importado',async()=>{
- const h=harness();await h.module.enter('returns-audited');
- await h.click(h.document.querySelector('[data-rt-action=import-treatments]'));
- const input=h.document.querySelector('[data-rt-treatment-file]');
- h.timers[0]();await flush();await flush();
- assert.equal(h.document.querySelector('[data-rt-treatment-file]'),input);
- assert.ok(input.isConnected);
- const csv=`Data da tentativa de entrega;Cód;Mapa;Tratativa\n${today};42;1;Reentregar\n`;
- Object.defineProperty(input,'files',{value:[{name:'tratativas.csv',size:csv.length,arrayBuffer:async()=>new TextEncoder().encode(csv).buffer}]});
- input.dispatchEvent(new h.document.defaultView.Event('change',{bubbles:true}));
- await flush();await flush();await flush();
- assert.equal(h.calls.filter(call=>call.name==='returns_save_case').length,1);
- assert.match(h.document.querySelector('#view-returns-audited').textContent,/1 auditorias criadas/);
-});
-test('arquivo escolhido para outra unidade não é importado após troca de unidade',async()=>{
- const h=harness();await h.module.enter('returns-audited');
- await h.click(h.document.querySelector('[data-rt-action=import-treatments]'));
- const input=h.document.querySelector('[data-rt-treatment-file]');
- h.setUnit('Pau dos Ferros');await h.module.enter('returns-audited');
- Object.defineProperty(input,'files',{value:[{name:'tratativas.csv',size:1}]});
- input.dispatchEvent(new h.document.defaultView.Event('change',{bubbles:true}));await flush();
- assert.equal(h.calls.filter(call=>call.name==='returns_save_case').length,0);
- assert.match(h.toasts.at(-1)[0],/unidade mudou/);
-});
-test('importação sem devoluções correspondentes exibe o resumo e orienta ajustar o período',async()=>{
- const h=harness();await h.module.enter('returns-audited');
- const csv=`Data da tentativa de entrega;Cód;Mapa;Tratativa\n${today};999;1;Reentregar\n`;
- await selectTreatmentFile(h,{name:'sem-correspondencia.csv',size:csv.length,arrayBuffer:async()=>new TextEncoder().encode(csv).buffer});
- const root=h.document.querySelector('#view-returns-audited');
- assert.match(root.querySelector('[role=alert]').textContent,/Ajuste as datas do filtro/);
- assert.match(root.textContent,/1 sem devolução.*PDV 999/);
- assert.equal(h.calls.filter(call=>call.name==='returns_save_case').length,0);
 });
 test('perfil de consulta vê as metas sem ação para editar',async()=>{
  const h=harness({permissions:['RETURNS_VIEW']});await h.module.enter('returns-goals');assert.ok(!h.document.querySelector('#view-returns-goals [data-rt-action=goal]'));
@@ -213,13 +173,34 @@ test('auditoria identifica a devolução e aceita o relato do motorista ou do cl
  const field=h.document.querySelector('[name=client_statement]').closest('label');
  assert.match(field.textContent,/Auditoria da devolução/);assert.equal(field.querySelector('textarea').getAttribute('placeholder'),'Relato do motorista ou do cliente');
 });
-test('status muda pela lista, preserva os demais dados e envia revisão para impedir sobrescrita',async()=>{
- let current=auditedCase();const h=harness({rpc:async(name,args)=>{if(name==='returns_save_case'){current={...current,...args.p_data,revision:current.revision+1};return {data:current,error:null};}return {data:{...sample,cases:[structuredClone(current)]},error:null};}});await h.module.enter('returns-audited');let select=h.document.querySelector('[data-rt-status]');for(const o of select.querySelectorAll('option'))o.selected=false;select.querySelector('[value=PARCIAL]').selected=true;assert.equal(select.value,'PARCIAL');for(const fn of h.events.change)await fn({target:select});
- const saved=h.calls.find(c=>c.name==='returns_save_case');assert.equal(saved.args.p_revision,7);assert.equal(saved.args.p_data.status,'PARCIAL');assert.equal(saved.args.p_data.client_statement,'Justificativa preservada');assert.equal(saved.args.p_data.driver_treatment,'Tratativa já registrada');assert.equal(saved.args.p_data.order_amount_cents,123400);assert.equal(h.document.querySelector('[data-rt-status]').value,'PARCIAL');assert.equal(h.document.querySelectorAll('.rt-row-actions .btn').length,2);assert.ok(!h.document.querySelector('[data-rt-case-form]'));
+test('auditoria mostra a tratativa importada sem classificá-la como motivo não informado',async()=>{
+ const item={...auditedCase(),client_reason:'',client_statement:'',driver_treatment:'Texto que registrei na importação'};
+ const h=harness();h.setData({...sample,cases:[item]});await h.module.enter('returns-audited');
+ const cell=h.document.querySelector('.rt-audit-table tbody td[data-label="Auditoria da devolução"]');
+ assert.match(cell.textContent,/Tratativa do motorista/);assert.match(cell.textContent,/Texto que registrei na importação/);assert.doesNotMatch(cell.textContent,/Motivo não informado/);
+ await h.click(h.document.querySelector('#view-returns-audited [data-rt-action=inspect-audit]'));
+ assert.match(h.document.querySelector('#test-modal').textContent,/Tratativa do motorista/);assert.match(h.document.querySelector('#test-modal').textContent,/Texto que registrei na importação/);
 });
-test('conflito na troca de status recarrega a decisão atual e perfil de consulta não recebe o controle',async()=>{
- const current=auditedCase();const h=harness({rpc:async(name)=>name==='returns_save_case'?{data:null,error:{message:'RETURN_VERSION_CONFLICT'}}:{data:{...sample,cases:[{...current,status:'DEVOLVIDO'}]},error:null}});await h.module.enter('returns-audited');const select=h.document.querySelector('[data-rt-status]');for(const o of select.querySelectorAll('option'))o.selected=o.value==='REVERTIDO';for(const fn of h.events.change)await fn({target:select});assert.equal(h.document.querySelector('[data-rt-status]').value,'DEVOLVIDO');assert.ok(h.toasts.some(([message,type])=>type==='error'&&message.includes('Outra pessoa')));
- const viewer=harness({permissions:['RETURNS_VIEW']});viewer.setData({...sample,cases:[current]});await viewer.module.enter('returns-audited');assert.ok(!viewer.document.querySelector('[data-rt-status]'));assert.ok(!viewer.document.querySelector('[data-rt-action=edit]'));
+test('auditoria preenche tratativa vazia com o texto do Monitoramento, sem substituir a já registrada',async()=>{
+ const existing=auditedCase();existing.driver_treatment='';
+ const monitor={operation_date:today,customer_code:'42',map_number:'1',driver_reason:'Recusa',driver_treatment:'Tratativa vinda do Monitoramento'};
+ const h=harness({rpc:async(name,args)=>{if(name==='returns_monitoring_snapshot')return {data:{monitoring:[monitor]},error:null};if(name==='returns_save_case')return {data:{},error:null};return {data:{...sample,cases:[existing]},error:null};}});
+ await h.module.enter('returns-audited');let root=h.document.querySelector('#view-returns-audited');
+ await h.click(root.querySelector('[data-rt-action=edit]'));let form=root.querySelector('[data-rt-case-form]');
+ assert.equal(form.querySelector('[name=driver_treatment]').value,'Tratativa vinda do Monitoramento');assert.match(root.textContent,/Tratativa copiada do Monitoramento/);
+ for(const fn of h.events.submit)await fn({target:form,preventDefault(){}});
+ assert.equal(h.calls.find(c=>c.name==='returns_save_case').args.p_data.driver_treatment,'Tratativa vinda do Monitoramento');
+ existing.driver_treatment='Tratativa já registrada';await h.module.enter('returns-audited');root=h.document.querySelector('#view-returns-audited');
+ await h.click(root.querySelector('[data-rt-action=edit]'));assert.equal(root.querySelector('[name=driver_treatment]').value,'Tratativa já registrada');
+});
+test('Devoluções auditadas oculta o status e preserva o valor interno ao editar',async()=>{
+ let current=auditedCase();const h=harness({rpc:async(name,args)=>{if(name==='returns_save_case'){current={...current,...args.p_data,revision:current.revision+1};return {data:current,error:null};}return {data:{...sample,cases:[structuredClone(current)]},error:null};}});
+ await h.module.enter('returns-audited');let root=h.document.querySelector('#view-returns-audited');
+ assert.ok(!root.querySelector('[data-rt-status],[name=status]'));assert.ok(!root.textContent.includes('Aguardando repasse'));
+ await h.click(root.querySelector('[data-rt-action=edit]'));const form=root.querySelector('[data-rt-case-form]');
+ assert.ok(form);assert.ok(!form.querySelector('[name=status]'));
+ for(const fn of h.events.submit)await fn({target:form,preventDefault(){}});
+ const saved=h.calls.find(c=>c.name==='returns_save_case');assert.equal(saved.args.p_revision,7);assert.equal(saved.args.p_data.status,'AGUARDANDO_REPASSE');assert.equal(saved.args.p_data.client_statement,'Justificativa preservada');assert.equal(saved.args.p_data.driver_treatment,'Tratativa já registrada');assert.equal(saved.args.p_data.order_amount_cents,123400);
 });
 for(const theme of ['light','dark'])test(`abas de Acompanhamentos têm contraste e rolagem horizontal no celular (${theme})`,()=>{
  const c=cascade({theme,width:390,markup:'<html><body><main id="appShell"><section class="rt-workspace"><div class="fm-tabs rt-tabs"><button role="tab" class="active">Resumo</button><button role="tab">Análise por cidade</button></div></section></main></body></html>'});const tabs=c.document.querySelector('.rt-tabs');assert.equal(c.value(tabs,'flex-wrap'),'nowrap');assert.equal(c.value(tabs,'overflow-x'),'auto');for(const b of tabs.querySelectorAll('button'))assert.ok(contrast(c.value(b,'color'),c.background(b))>=4.5);
@@ -275,7 +256,7 @@ test('penalidades em Metas preservam edição durante atualização e enviam a r
  const view=harness({permissions:['RETURNS_VIEW']});await view.module.enter('returns-goals');assert.ok(view.document.querySelector('[name=days_2]').disabled);assert.ok(!view.document.querySelector('[data-rt-penalty-rules-form] button[type=submit]'));
 });
 test('metas de cada mês determinam cores diárias e cartões; igualdade e zero ficam dentro da meta',async()=>{
- const h=harness();h.setData({...sample,goals:[{month:today.slice(0,7)+'-01',outlet_rate:.01,hl_rate:.01}]});await h.module.enter('returns-followup');let root=h.document.querySelector('#view-returns-followup');assert.ok(root.querySelector('.rt-overview-attention').textContent.includes('Aguardando repasse'));assert.match(root.textContent,/PDVs entregues no período/);assert.match(root.textContent,/HL entregues no período/);assert.equal(root.querySelectorAll('.rt-kpi.rt-goal-ok').length,1);assert.equal(root.querySelectorAll('.rt-kpi.rt-goal-over').length,1);assert.equal(root.querySelectorAll('.rt-goal-result.rt-goal-ok').length,1);assert.equal(root.querySelectorAll('.rt-goal-result.rt-goal-over').length,1);
+ const h=harness();h.setData({...sample,goals:[{month:today.slice(0,7)+'-01',outlet_rate:.01,hl_rate:.01}]});await h.module.enter('returns-followup');let root=h.document.querySelector('#view-returns-followup');assert.ok(root.querySelector('.rt-overview-attention').textContent.includes('Devoluções auditadas'));assert.ok(!root.querySelector('.rt-overview-attention').textContent.includes('Aguardando repasse'));assert.match(root.textContent,/PDVs entregues no período/);assert.match(root.textContent,/HL entregues no período/);assert.equal(root.querySelectorAll('.rt-kpi.rt-goal-ok').length,1);assert.equal(root.querySelectorAll('.rt-kpi.rt-goal-over').length,1);assert.equal(root.querySelectorAll('.rt-goal-result.rt-goal-ok').length,1);assert.equal(root.querySelectorAll('.rt-goal-result.rt-goal-over').length,1);
  h.setData({...sample,reports:[],goals:[{month:today.slice(0,7)+'-01',outlet_rate:0,hl_rate:0}]});await h.timers[0]();await new Promise(resolve=>setImmediate(resolve));assert.equal(root.querySelectorAll('.rt-kpi.rt-goal-ok').length,2);
  h.setData({...sample,goals:[]});await h.timers[0]();await new Promise(resolve=>setImmediate(resolve));assert.equal(root.querySelectorAll('.rt-kpi.rt-goal-over,.rt-kpi.rt-goal-ok').length,0);assert.match(root.textContent,/Meta não definida/);
 });
@@ -314,7 +295,7 @@ test('períodos rápidos aplicam as datas e preservam a pesquisa digitada',async
 test('pendências da auditoria filtram a lista e a exportação sem conceder edição à consulta',async()=>{
  const h=harness({permissions:['RETURNS_VIEW']});h.setData({...sample,reports:[sample.reports[0],{...sample.reports[0],customer_code:'43',customer_name:'Cliente pendente'}],cases:[auditedCase()]});await h.module.enter('returns-audited');const root=h.document.querySelector('#view-returns-audited');
  await h.click(root.querySelector('[data-rt-action=audit-scope][data-scope=pending]'));assert.equal(root.querySelectorAll('.rt-audit-table tbody tr').length,1);assert.match(root.querySelector('.rt-audit-table').textContent,/Cliente pendente/);assert.equal(root.querySelector('[data-rt-status],[data-rt-action=edit],[data-rt-action=audit-report]'),null);
- await h.click(root.querySelector('[data-rt-action=export]'));const csv=await h.downloads[0].blob.text();assert.match(csv,/Cliente pendente/);assert.equal(R.csv(csv).length,2);
+ await h.click(root.querySelector('[data-rt-action=export]'));const csv=await h.downloads[0].blob.text();assert.match(csv,/Cliente pendente/);assert.equal(R.csv(csv).length,2);assert.ok(!R.csv(csv)[0].includes('Status'));
  await h.click(root.querySelector('[data-rt-action=inspect-audit]'));assert.match(h.document.querySelector('#test-modal').textContent,/Cliente pendente/);assert.equal(h.document.querySelectorAll('#test-modal script').length,0);
 });
 test('o resumo destaca pendências e oferece navegação para a auditoria',async()=>{

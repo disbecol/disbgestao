@@ -1,5 +1,12 @@
 # Devoluções
 
+## Organização e conferência do Monitoramento
+
+- A navegação está agrupada em Operação (Monitoramento, Devoluções auditadas e reincidentes), Análises (Acompanhamentos), Apoio diário (Prioridades por motorista), Dados e metas e Outros.
+- Em Monitoramento, **Conferência no relatório** compara unidade, data da ocorrência, código do cliente e mapa com o relatório 03.02.24. “Encontrada no relatório” confirma somente que há uma linha correspondente; não valida a justificativa nem altera a auditoria. “Sem correspondência” pode indicar que a planilha ainda não foi atualizada ou que data, código ou mapa não coincidem.
+- Ao abrir uma auditoria, se a tratativa do motorista estiver vazia, o formulário reaproveita a tratativa salva no Monitoramento para a mesma devolução (unidade, data, cliente e mapa). Uma tratativa já registrada na auditoria tem prioridade e não é substituída; a cópia pode ser editada antes de salvar.
+- Tratativas importadas são exibidas como **Tratativa do motorista** na auditoria, separadas do motivo e do relato do cliente. Um campo de motivo vazio não oculta mais a tratativa registrada.
+
 ## Prioridades da Matriz pelo Google Planilhas
 
 - A guia `prioridades - matriz` (gid `641675492`) passa a ser a origem da lista de prioridades. Ela exige `DATA`, `COD`, `NOME`, `CIDADE`, `VENDEDOR`, `VALOR PEDIDO`, `DIA DE VISITA`, `FORA DE ROTA?`, `CLIENTE FOCO?` e `MOTIVO PRIORIDADE`.
@@ -108,7 +115,7 @@ Acrescentar os indicadores do acompanhamento: aguardando repasse, devolvido, rev
 - Importação tem prévia e validação; nova importação não duplica notas nem altera justificativas e decisões manuais.
 - Valores são acumulados em centavos; porcentagens usam totais do período, não a média de percentuais diários. Denominador ausente não vira zero.
 - PDVs são contados por cliente + data + mapa, sem multiplicar por número de notas.
-- Registro auditado mantém motivo do motorista, tratativa, motivo/justificativa do cliente e status. Dados desconhecidos ficam pendentes, sem preencher valores inventados.
+- Registro auditado mantém motivo do motorista, tratativa e motivo/justificativa do cliente. O status interno permanece salvo para compatibilidade dos indicadores, mas não é exibido nem editável: os registros desta área já são devoluções realizadas.
 - Edição usa revisão otimista. Uma alteração concorrente preserva o formulário local e exige recarregar o registro antes de salvar.
 - Cada alteração registra autor, data e valores anteriores/novos. Não há exclusão física na interface.
 - Realtime por unidade, atualização ao voltar à tela e consulta periódica de recuperação. A tela informa conexão e atualização pendente.
@@ -127,6 +134,6 @@ Acrescentar os indicadores do acompanhamento: aguardando repasse, devolvido, rev
 1. Em Entrega > Devoluções > Bases do Google, conferir a unidade e abrir a aba correspondente. Em 03.02.24, colar os dados de F:Y em A:T, abaixo do cabeçalho. As quatro abas de cada unidade têm cabeçalhos e instruções próprios.
 2. Preencher PEDIDOS para a busca por cliente/data, incluindo cidade e vendedor quando disponíveis. BASE JORNADA LIQ associa motorista e ajudantes por mapa/data. O fallback para MAPAS continua somente de leitura e exige referência inequívoca da unidade.
 3. Preencher 17.03 com totais diários ou o relatório original e o mês de referência. Com a área Devoluções aberta por um perfil autorizado a atualizar bases, aguardar a verificação automática ou clicar em “Atualizar bases agora”. Erros são exibidos por aba e preservam a última base válida. Não há importação por arquivo na interface vigente.
-4. Devolução auditada > Cadastrar devolução: buscar cliente/data; escolher o mapa quando houver mais de um; preencher tratativas e status. Editar e Histórico permanecem disponíveis após salvar.
+4. No Monitoramento, selecionar um motivo pergunta se deseja inserir a justificativa padrão correspondente; o texto pode ser editado e, ao recusar, o relato atual é preservado. Em Devoluções auditadas, importar as tratativas ou cadastrar uma auditoria para uma devolução existente; buscar cliente/data e escolher o mapa quando houver mais de um. Editar e Histórico permanecem disponíveis após salvar, sem controle de status.
 
 As bases do Google substituem suas próprias linhas nos meses recebidos, preservando períodos anteriores e dados de outras origens. Abas totalmente vazias não excluem dados. As importações antigas por arquivo permanecem preservadas. Percentuais por rota usam a base diária da unidade e são suspensos ao filtrar cidade, motorista, motivo ou pesquisa. Metas são configuradas por mês, sem assumir as metas de novembro para outros meses.

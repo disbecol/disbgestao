@@ -31,7 +31,7 @@ test('pedidos ignoram linhas com campos obrigatórios exibidos como hashes',()=>
  const h=['Mapa','Cliente','Emissao','Nota','Total'];
  const p=R.orders([h,[1,42,'01/11/2026',10,100],[2,43,'#####',11,200],[3,44,'02/11/2026','#####',300],[4,45,'02/11/2026',13,'#####'],[5,46,'',14,400]]);
  assert.equal(p.rows.length,1);assert.equal(p.errors.length,0);assert.equal(p.sourceRows,5);assert.equal(p.skippedRows,4);
- assert.match(p.warnings[0],/linha 3 \(data\)/);assert.match(p.warnings[0],/linha 6 \(data\)/);
+ assert.match(p.warnings[0],/linha 3: data/);assert.match(p.warnings[0],/linha 6: data/);
 });
 test('equipe distingue os dois ajudantes e não usa linhas sem mapa de fórmulas auxiliares',()=>{
  const p=R.journeys([['DATA','MAPA','MOTORISTA','AJUDANTE','AJUDANTE','ROTA'],['01/11/2026',1,'Motorista','A','B','DROP'],['01/11/2026','','','','','#REF!']]);assert.equal(p.errors.length,0);assert.equal(p.rows[0].helper2,'B');assert.equal(p.rows[0].is_drop,true);
@@ -97,23 +97,36 @@ test('leitor XLSX extrai apenas aba solicitada, shared strings e valores armazen
  const b=zipSync(Object.fromEntries(Object.entries(files).map(([k,v])=>[k,strToU8(v)]))),opened=F.open(b,{unzip:unzipSync,XML:DOMParser});assert.deepEqual(opened.read('03.02.24'),[['Mapa',2]]);assert.throws(()=>opened.read('inexistente'));
 });
 
-test('importação de tratativas lê as colunas da planilha e reporta linhas ruins', () => {
-  const rows = [
-    ['DATA DA MENSAGEM', 'DATA DA TENTATIVA DE ENTREGA', 'Cód', 'Mapa', 'Revenda', 'Cidade', 'FANTASIA', 'Motivo Motorista', 'Tratativa'],
-    ['01/11/2026', '02/11/2026', 123, 45, 'Matriz', 'Caicó', 'Mercado A', 'Loja fechada', 'Voltar amanhã'],
-    ['01/11/2026', '02/11/2026', 123, 45, 'Matriz', 'Caicó', 'Mercado A', 'Loja fechada', 'Repetida'],
-    ['01/11/2026', '#####', 124, 45, 'Matriz', 'Caicó', 'Mercado B', 'Sem dinheiro', 'Cobrar'],
-    ['01/11/2026', '02/11/2026', 126, 45, 'Matriz', 'Caicó', 'Mercado D', 'Recusa', ''],
-    [null, null, null, null, null, null, null, null, null],
-    ['03/11/2026', '03/11/2026', 125, '', 'Filial', 'Currais Novos', 'Mercado C', '', 'Reentrega']
-  ];
-  const result = R.treatmentImport(rows);
-  assert.deepEqual(result.records, [
-    { operation_date: '2026-11-02', customer_code: '123', map_number: '45', driver_reason: 'Loja fechada', driver_treatment: 'Voltar amanhã' },
-    { operation_date: '2026-11-03', customer_code: '125', map_number: '', driver_reason: 'Não informado', driver_treatment: 'Reentrega' }
-  ]);
-  assert.equal(result.skipped, 3);
-  assert.match(result.errors.join(' '), /linha 3 \(repetida no arquivo\)/);
-  assert.match(result.errors.join(' '), /linha 4 \(data\)/);
-  assert.match(result.errors.join(' '), /linha 5 \(tratativa\)/);
+test('colagem do Excel confere cabeçalhos, linhas, duplicatas e correspondências exatas',()=>{
+ const report={operation_date:'2026-11-02',customer_code:'123',map_number:'45',customer_name:'Cliente',amount_cents:100,volume_hl:1};
+ const source='DATA DA MENSAGEM\tDATA DA TENTATIVA DE ENTREGA\tCód\tMapa\tMotivo Motorista\tTratativa\r\n'+
+  '01/11/2026\t02/11/2026\t123\t45\tFechado\t"Voltar\namanhã"\r\n'+
+  '01/11/2026\t02/11/2026\t123\t45\tFechado\tRepetida\r\n'+
+  '01/11/2026\t02/11/2026\t124\t46\tRecusa\tTratar\r\n'+
+  '01/11/2026\t#####\t125\t45\tRecusa\tTratar\r\n';
+ const rows=R.treatmentPaste(source,{reports:[report],cases:[]},'2026-11-01','2026-11-30');
+ assert.deepEqual(rows.map(r=>[r.line,r.result]),[[2,'Pronta'],[4,'Repetida nos dados colados'],[5,'Pronta sem vínculo com devolução'],[6,'data inválida']]);
+ assert.equal(rows[0].driver_treatment,'Voltar amanhã');assert.equal(rows[0].report.customer_name,'Cliente');
+ assert.equal(R.treatmentPaste(source,{reports:[report],cases:[report]},'2026-11-01','2026-11-30')[0].result,'Atualizar tratativa existente');
+ assert.equal(R.treatmentPaste(source,{reports:[report],cases:[]},'2026-12-01','2026-12-31')[0].result,'data fora do período');
+ assert.equal(R.treatmentPaste(source,{reports:[],cases:[report]},'2026-11-01','2026-11-30')[0].result,'Atualizar tratativa existente');
+ assert.throws(()=>R.treatmentPaste('Cód\tTratativa\n123\tTeste',{},'2026-11-01','2026-11-30'),/Cabeçalho/);
+ assert.throws(()=>R.treatmentPaste('Cód\tTratativa\n"123',{},'2026-11-01','2026-11-30'),/aspas/);
+});
+test('colagem sem mapa resolve chave única e rejeita correspondências ambíguas',()=>{
+ const report={operation_date:'2026-10-01',customer_code:'1',map_number:'45',customer_name:'Cliente',amount_cents:100,volume_hl:1};
+ const audit={operation_date:'2026-10-01',customer_code:'2',map_number:'',id:'sem-mapa',status:'DEVOLVIDO'};
+ const source='DATA DA TENTATIVA DE ENTREGA\tCód\tMapa\tTratativa\n'+
+  '01/10/2026\t1\t-\tÚnica\n01/10/2026\t1\t45\tRepetida\n01/10/2026\t2\t\tExistente\n01/10/2026\t3\t-\tSem vínculo\n01/10/2026\t4\t-\tAmbígua\n08/09/2026\t5\t-\tFora do período\n01/10/2026\t6\t#####\tInválida';
+ const snapshot={reports:[report,{...report,customer_code:'4',map_number:'10'},{...report,customer_code:'4',map_number:'11'}],cases:[audit]};
+ const rows=R.treatmentPaste(source,snapshot,'2026-10-01','2026-10-31');
+ assert.deepEqual(rows.map(r=>[r.map_number,r.result]),[
+  ['45','Pronta'],['45','Repetida nos dados colados'],['','Atualizar tratativa existente'],['','Pronta sem vínculo com devolução'],
+  ['','mais de uma devolução ou auditoria; informe o mapa'],['','data fora do período'],['#####','mapa inválido']
+ ]);
+ assert.equal(rows[2].audit.id,'sem-mapa');
+ const noColumn='DATA DA TENTATIVA DE ENTREGA\tCód\tTratativa\n01/10/2026\t1\tÚnica';
+ assert.equal(R.treatmentPaste(noColumn,snapshot,'2026-10-01','2026-10-31')[0].map_number,'45');
+ const conflict={reports:[report],cases:[{...audit,customer_code:'1'}]};
+ assert.match(R.treatmentPaste(noColumn,conflict,'2026-10-01','2026-10-31')[0].result,/mais de uma/);
 });

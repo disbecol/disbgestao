@@ -36,18 +36,19 @@
   <link rel="stylesheet" href="src/avarias/damage-workspace.css?v=1.8.1-damage-workspace-v3">
 <link rel="stylesheet" href="src/puxada/app-bridge.css?v=1.8.1">
   <link rel="preload" href="assets/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="src/shared/screen-design.css?v=1.8.1">
+  <link rel="stylesheet" href="src/shared/screen-design.css?v=1.8.2-returns-nav">
   <link rel="stylesheet" href="src/shared/screen-warehouse.css?v=1.8.1">
   <link rel="stylesheet" href="src/shared/screen-delivery.css?v=1.8.1">
   <link rel="stylesheet" href="src/shared/screen-office.css?v=1.8.1">
 <link rel="stylesheet" href="src/forms/form-results.css?v=1.8.1-process-cards">
 <link rel="stylesheet" href="src/estoque/refugo-workspace.css?v=1.8.1-refugo-workspace">
 <link rel="stylesheet" href="src/estoque/warehouse-workspace.css?v=1.8.1-warehouse-workspace">
-<link rel="stylesheet" href="src/devolucoes/returns-workspace.css?v=1.8.1-returns-workspace">
+<link rel="stylesheet" href="src/devolucoes/returns-workspace.css?v=1.8.2-rlp-period">
 <link rel="stylesheet" href="src/pedidos/orders-workspace.css?v=1.8.1-orders-workspace">
 <link rel="stylesheet" href="src/conferencia/conference-workspace.css?v=1.8.1-conference-workspace">
 <link rel="stylesheet" href="src/estoque/materials-workspace.css?v=1.8.1-materials-workspace">
 <link rel="stylesheet" href="src/avarias/damage-experience.css?v=1.8.1-damage-experience">
+
 </head>
 <body>
   <section id="loginScreen" class="login-screen">
@@ -162,13 +163,19 @@
           <div class="nav-module" data-module="devolucoes">
             <button type="button" class="nav-module-toggle" aria-expanded="false"><span class="module-icon">↩</span><span class="module-name">Devoluções</span><span class="module-chevron">⌄</span></button>
             <div class="nav-module-items">
-              <button class="nav-item" data-view="returns-followup" data-permission="RETURNS_VIEW"><span>◫</span>Acompanhamentos</button>
-              <button class="nav-item" data-view="returns-penalties" data-permission="RETURNS_VIEW"><span>◷</span>Devoluções reincidentes</button>
+              <div class="nav-group-label" role="heading" aria-level="3">Operação</div>
               <button class="nav-item" data-view="returns-monitoring" data-permission="RETURNS_VIEW"><span>◉</span>Monitoramento</button>
               <button class="nav-item" data-view="returns-audited" data-permission="RETURNS_VIEW"><span>✓</span>Devoluções auditadas</button>
+              <button class="nav-item" data-view="returns-penalties" data-permission="RETURNS_VIEW"><span>◷</span>Devoluções reincidentes</button>
+              <div class="nav-group-label" role="heading" aria-level="3">Análises</div>
+              <button class="nav-item" data-view="returns-rlp" data-permission="RETURNS_VIEW"><span>▤</span>RLP</button>
+              <button class="nav-item" data-view="returns-followup" data-permission="RETURNS_VIEW"><span>◫</span>Acompanhamentos</button>
+              <div class="nav-group-label" role="heading" aria-level="3">Apoio diário</div>
               <button class="nav-item" data-view="returns-priority-sheet" data-permission="RETURNS_VIEW"><span>▣</span>Prioridades por motorista</button>
+              <div class="nav-group-label" role="heading" aria-level="3">Dados e metas</div>
               <button class="nav-item" data-view="returns-goals" data-permission="RETURNS_VIEW"><span>◎</span>Metas</button>
               <button class="nav-item" data-view="returns-import" data-permission="RETURNS_IMPORT"><span>↻</span>Bases do Google</button>
+              <div class="nav-group-label" role="heading" aria-level="3">Outros</div>
               <button class="nav-item" data-view="rating-clients" data-permission-any="RATING_VIEW,RATING_EDIT"><span>★</span>Rating de clientes</button>
               <button class="nav-item" data-view="queixas"><span>▥</span>Queixas</button>
             </div>
@@ -337,6 +344,7 @@
       <!-- NRI CADASTRO -->
       <section id="view-forms-manage" class="view" data-permission="FORMS_MANAGE"></section>
       <section id="view-returns-summary" class="view" data-permission="RETURNS_VIEW"></section>
+      <section id="view-returns-rlp" class="view" data-permission="RETURNS_VIEW"></section>
       <section id="view-returns-followup" class="view" data-permission="RETURNS_VIEW"></section>
       <section id="view-returns-panel" class="view" data-permission="RETURNS_VIEW"></section>
       <section id="view-returns-new-clients" class="view" data-permission="RETURNS_VIEW"></section>
@@ -1823,10 +1831,10 @@
   <script src="src/forms/forms.js?v=1.8.1"></script>
   <script src="vendor/pdf-lib.min.js"></script>
   <script src="src/gestao-app/forms-react.js?v=1.8.1-1e72fef6386a"></script>
-  <script src="src/devolucoes/returns.js?v=1.8.3-import-feedback"></script>
+  <script src="src/devolucoes/returns.js?v=1.8.2-rlp"></script>
   <script src="src/devolucoes/returns-google.js?v=1.8.1"></script>
   <script src="src/devolucoes/returns-file.js?v=1.8.1"></script>
-  <script src="src/devolucoes/returns-ui.js?v=1.8.4-import-picker"></script>
+  <script src="src/devolucoes/returns-ui.js?v=1.8.2-rlp-period"></script>
   <script src="src/fdr/fdr.js?v=1.8.1"></script>
   <script src="src/fdr/fdr-ui.js?v=1.8.1"></script>
   <script src="src/shared/receipt-validation.js?v=1.8.1"></script>
