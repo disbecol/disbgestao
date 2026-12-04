@@ -26,7 +26,7 @@
      result.push(...(data||[]));if(!data||data.length<1000)break;offset+=data.length;
     }
     if(token!==generation||loadId!==request||unit!==ctx().unit)return;
-    rows=result;
+    rows=result.map(row=>window.DISB_SELLERS?.enrichRow(row,unit)||row);
    }catch(e){if(token===generation&&loadId===request)error=message(e);}
    finally{if(token===generation&&loadId===request){loading=false;render();}}
   }
@@ -93,7 +93,7 @@
     const {data,error:rpcError}=await ctx().client.rpc('fdr_lookup',{p_unit:unit,p_customer:customer,p_date:reportDate});
     if(rpcError)throw rpcError;
     if(token!==generation||unit!==ctx().unit||draft!==editorDraft||lookupKey!==requestedKey||draft.customer_code.trim()!==customer||draft.report_date!==reportDate)return;
-    matches=Array.isArray(data)?data:[];
+    matches=Array.isArray(data)?data.map(row=>window.DISB_SELLERS?.enrichRow(row,unit)||row):[];
     if(matches.length)applyMatch(matches[0]);else draft.lookupMessage='Não encontramos dados automáticos para este cliente e data. Você pode preencher os campos manualmente.';
    }catch(e){if(token===generation&&unit===ctx().unit&&lookupKey===requestedKey){draft.lookupMessage=message(e);adapter.toast(message(e),'error');}}
    finally{if(token===generation)render();}

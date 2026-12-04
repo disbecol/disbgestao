@@ -50,14 +50,14 @@
   function recordValues(row) {
     const source=row.source || {};
     return {date:displayDate(source.date),treatment_date:displayDate(row.treatment_date),days:displayDays(row),
-      code:source.code,unit:source.unit,city:source.city,name:source.name,seller:source.seller,
+      code:source.code,unit:source.unit,city:source.city,name:source.name,seller:globalThis.DISB_SELLERS?globalThis.DISB_SELLERS.enrichRow({customer_code:source.code,seller:source.seller},source.unit).seller:source.seller,
       channel:source.channel,type:source.type,complaint:source.complaint,treatment:row.treatment,status:row.status};
   }
 
   function counts(rows, field) {
     const map=new Map();
     for (const row of rows) {
-      const label=clean(row.source?.[field]), normalized=key(label);
+      const label=clean(field==='seller'?recordValues(row).seller:row.source?.[field]), normalized=key(label);
       if (!normalized || normalized === '-' || normalized === '#n/d') continue;
       const item=map.get(normalized) || {label,count:0};
       item.count++; map.set(normalized,item);

@@ -1793,7 +1793,7 @@
       <section id="view-bases" class="view admin-only" data-permission="ADMIN_BASES">
         <div class="page-head"><div><div class="breadcrumb">Admin / Dados</div><h1>Bases e importações</h1><p>Importe relatórios CSV para atualizar as bases sem digitação manual.</p></div><span class="page-chip admin">MIGRAÇÃO</span></div>
         <div class="card">
-          <div class="notice"><strong>Importação rápida:</strong> selecione o tipo de base e o arquivo CSV. Para CLIENTES, o sistema aceita o relatório PY050094 e associa as filiais 1 e 6 às unidades corretas.</div>
+          <div class="notice"><strong>Importação rápida:</strong> selecione o tipo de base e o arquivo CSV. Para CLIENTES, o sistema aceita o relatório PY050094, associa as filiais 1 e 6 às unidades corretas e busca o vendedor pelo Setor VDE. Os nomes são consultados na aba Base do Google Planilhas.</div>
           <div class="grid grid-3"><div class="field"><label>Tipo de base</label><select id="importTipo"><option value="products">PRODUTOS</option><option value="units">UNIDADES</option><option value="drivers">MOTORISTAS</option><option value="factories">FABRICAS</option><option value="customers">CLIENTES</option><option value="maps">MAPAS</option><option value="nris">HISTÓRICO NRIS</option><option value="conferences">HISTÓRICO CONFERÊNCIAS</option></select></div><div class="field span-2"><label>Arquivo CSV</label><input id="importFile" type="file" accept=".csv,text/csv"></div></div>
           <div class="actions right"><button id="btnImportarBase" class="btn primary">Importar para Supabase</button></div>
           <div id="importResult" class="import-result" role="status" aria-live="polite"></div>
@@ -1824,24 +1824,25 @@
   <script src="src/estoque/stock-validity.js?v=1.7.41"></script>
   <script src="src/vendas/sales-pricing.js?v=1.7.52"></script>
   <script src="src/ratings/rating.js?v=1.8.1-rating-filters"></script>
-  <script src="src/queixas/queixas.js?v=7"></script>
+  <script src="src/queixas/queixas.js?v=1.8.1-seller-base"></script>
   <script src="src/shared/asset-conversion.js?v=1.7.49"></script>
   <script src="src/conferencia/conference.js?v=1.7.60"></script>
   <script src="src/conferencia/conference-workspace.js?v=1.8.1-conference-workspace"></script>
   <script src="src/forms/forms.js?v=1.8.1"></script>
   <script src="vendor/pdf-lib.min.js"></script>
   <script src="src/gestao-app/forms-react.js?v=1.8.1-1e72fef6386a"></script>
+  <script src="src/shared/sellers.js?v=1.8.1-seller-base"></script>
   <script src="src/devolucoes/returns.js?v=1.8.2-rlp"></script>
   <script src="src/devolucoes/returns-google.js?v=1.8.1"></script>
   <script src="src/devolucoes/returns-file.js?v=1.8.1"></script>
-  <script src="src/devolucoes/returns-ui.js?v=1.8.2-rlp-period"></script>
+  <script src="src/devolucoes/returns-ui.js?v=1.8.1-seller-base"></script>
   <script src="src/fdr/fdr.js?v=1.8.1"></script>
-  <script src="src/fdr/fdr-ui.js?v=1.8.1"></script>
+  <script src="src/fdr/fdr-ui.js?v=1.8.1-seller-base"></script>
   <script src="src/shared/receipt-validation.js?v=1.8.1"></script>
   <script src="src/shared/table-scroll-dock.js?v=1.8.1"></script>
   <script src="src/shared/workspace-theme.js?v=1.8.1"></script>
   <script src="src/shared/signature-pad.js?v=1.8.1"></script>
-  <script src="src/shared/customer-import.js?v=1.8.1"></script>
+  <script src="src/shared/customer-import.js?v=1.8.1-seller-base"></script>
   <script src="src/pedidos/orders.js?v=1.8.1"></script>
   <script src="src/avarias/damage-dashboard.js?v=1.8.1"></script>
   <script src="src/avarias/damage-dashboard-ui.js?v=1.8.1-damage-experience"></script>
@@ -1855,6 +1856,6 @@
 <script src="src/estoque/fefo-reports.js?v=1.8.1-fefo-reports"></script>
 <script src="src/puxada/pull-cycle-delete.js?v=1.7.110-pull-cycle-delete"></script>
 <script src="src/estoque/materials-workspace.js?v=1.8.1-materials-workspace"></script>
-<script src="app.js?v=1.8.1-damage-experience"></script>
+<script src="app.js?v=1.8.1-seller-base"></script>
 </body>
 </html>

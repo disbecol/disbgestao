@@ -10,13 +10,14 @@ const require=createRequire(import.meta.url),R=require('../src/devolucoes/return
 const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Fortaleza'}).format(new Date());
 const flush=()=>new Promise(resolve=>setImmediate(resolve));
 const sample={reports:[{operation_date:today,customer_code:'42',customer_name:'Loja <script>',map_number:'1',city:'Caicó',driver:'Pessoa',helper1:'A',amount_cents:123400,volume_hl:3.5,reason:'Recusa',seller:'Vendedor'}],cases:[],routes:[{operation_date:today,planned_outlets:100,planned_hl:300}],goals:[],penalties:[],penalty_rules:{rules:{'2':7,'3':10,'4':20,'5':30,'6':35,'7':40},revision:0},window_from:R.dateShift(today,-59),window_to:today,imports:[],at:new Date().toISOString()};
-function harness({rpc,permissions=['RETURNS_VIEW','RETURNS_EDIT','RETURNS_IMPORT'],confirm=()=>true}={}){
+function harness({rpc,permissions=['RETURNS_VIEW','RETURNS_EDIT','RETURNS_IMPORT'],confirm=()=>true,sellers}={}){
  const {document}=parseHTML(`<html><body><main id="appShell">${Object.keys(R.VIEWS).map(v=>`<section id="view-${v}" class="view active"></section>`).join('')}</main></body></html>`),window={},events={},wevents={},calls=[],timers=[],toasts=[],downloads=[],navigations=[];let printCalls=0;window.print=()=>{printCalls++;};
  let unit='Matriz Caicó',data=structuredClone(sample);
  const client={rpc:async(name,args)=>{calls.push({name,args});return rpc?rpc(name,args):{data:structuredClone(name==='returns_penalty_rules'?data.penalty_rules:name==='returns_reason_catalog'?(data.reason_catalog||[]):data),error:null};},from:table=>{const filters={};return {select(){return this;},eq(name,value){filters[name]=value;return this;},order(){return this;},limit(){return this;},then(resolve,reject){calls.push({name:'select:'+table,args:filters});return Promise.resolve({data:structuredClone(table==='delivery_return_penalty_audit'?data.penalty_history||[]:(data.goals||[]).filter(g=>g.month===filters.month)),error:null}).then(resolve,reject);}};},channel:()=>({on(){return this;},subscribe(){return this;}}),removeChannel:()=>{}};
  document.addEventListener=(name,fn)=>{(events[name]||=[]).push(fn);};window.addEventListener=(name,fn)=>{wevents[name]=fn;};window.DISB_RETURNS=R;window.DISB_RETURNS_GOOGLE={...G,create:()=>({sync:async()=>({skipped:true}),stop(){},pending:()=>false})};
  class FormData {constructor(form){this.items=[...form.querySelectorAll('input,select,textarea')].filter(e=>e.name&&!e.disabled).map(e=>[e.name,e.value||'']);} [Symbol.iterator](){return this.items[Symbol.iterator]();}}
  const ctx=vm.createContext({window,document,console,Intl,Date,Blob,TextEncoder,TextDecoder,crypto:webcrypto,FormData,structuredClone,confirm,setInterval:fn=>{timers.push(fn);return timers.length;},clearInterval:()=>{},fetch:async()=>({ok:true,text:async()=>''})});
+ if(sellers)window.DISB_SELLERS=sellers;
  vm.runInContext(code,ctx);
  const module=window.DISB_RETURNS_UI.create({context:()=>({client,user:{id:'u1'},unit}),hasPermission:p=>permissions.includes(p),toast:(...x)=>toasts.push(x),modal:options=>{document.getElementById('test-modal')?.remove();const box=document.createElement('div');box.id='test-modal';box.innerHTML=options.html;document.body.append(box);},closeModal:()=>document.getElementById('test-modal')?.remove(),loadScript:()=>{},navigate:destination=>navigations.push(destination),download:(name,blob)=>downloads.push({name,blob})});
  const click=async(el)=>{for(const fn of events.click||[])await fn({target:el});};
@@ -26,6 +27,13 @@ test('as visões, auditoria e importação renderizam sem HTML de dados ou objet
  const h=harness();for(const v of Object.keys(R.VIEWS)){await h.module.enter(v);const root=h.document.getElementById('view-'+v);assert.ok(root.querySelector('h1'));assert.ok(!root.innerHTML.includes('[object Object]'),v);assert.equal(root.querySelectorAll('script').length,0);}
  assert.equal(h.document.querySelectorAll('#view-returns-import .rt-source').length,6);assert.equal(h.document.querySelectorAll('#view-returns-import input[type=file]').length,0);
 });
+test('nomes da Base aparecem nos rankings, CSV e preenchimento automático da Filial',async()=>{
+ const S=require('../src/shared/sellers.js');S.install(S.parse([['Matriz','','','Filial'],[130,'Nome matriz','',301,'Nome filial']]));S.setCustomers([{code:'42',branch:'Pau dos Ferros',seller_code:'301'}]);
+ const h=harness({sellers:S,rpc:async name=>({data:name==='returns_lookup'?[{...sample.reports[0],seller:'999'}]:name==='returns_priority_lookup'?null:structuredClone(sample),error:null})});h.setUnit('Filial Pau dos Ferros');
+ await h.module.enter('returns-sellers');const root=h.document.querySelector('#view-returns-sellers');assert.match(root.textContent,/Nome filial/);assert.doesNotMatch(root.textContent,/Nome matriz/);await h.click(root.querySelector('[data-rt-action=export]'));assert.match(await h.downloads[0].blob.text(),/Nome filial/);
+ await h.module.enter('returns-monitoring');const monitor=h.document.querySelector('#view-returns-monitoring');await h.click(monitor.querySelector('[data-rt-action=new-monitoring]'));monitor.querySelector('[name=customer_code]').value='42';await h.click(monitor.querySelector('[data-rt-action=lookup-monitoring]'));assert.equal(monitor.querySelector('[name=seller]').value,'Nome filial');h.module.stop();
+});
+
 test('Rating aparece em Devoluções e oferece links diretos para as abas Matriz e Filial',async()=>{
  const h=harness();await h.module.enter('returns-import');
  const grid=h.document.querySelector('#view-returns-import .rt-source-grid');
