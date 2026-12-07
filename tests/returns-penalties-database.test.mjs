@@ -30,10 +30,13 @@ before(async()=>{
  await q('insert into units(name) values($1),($2)',[A,B]);
  for(const [id,name] of [[editor,'Analista'],[viewer,'Consulta']]){await q("insert into profiles(id,name,role) values($1,$2,'CONFERENTE')",[id,name]);await q('insert into user_units values($1,$2)',[id,A]);}
  await db.exec(await readFile(new URL('../supabase/87_delivery_returns.sql',import.meta.url),'utf8'));
+ await db.exec(`create table delivery_return_monitoring(id uuid primary key,unit text,operation_date date,customer_code text,map_number text,data jsonb);
+ create table delivery_return_monitoring_audit(id bigint generated always as identity primary key,monitoring_id uuid,unit text,actor_name text,previous jsonb,next jsonb,created_at timestamptz default now());`);
  for(const p of ['RETURNS_VIEW','RETURNS_EDIT'])await q('insert into user_permissions values($1,$2,true)',[editor,p]);
  await q("insert into user_permissions values($1,'RETURNS_VIEW',true)",[viewer]);
  await db.exec(await readFile(new URL('../supabase/migrations/20261118115342_returns_recurrence_penalties.sql',import.meta.url),'utf8'));
  await db.exec(await readFile(new URL('../supabase/migrations/20261118130424_returns_reason_owners_and_exclusions.sql',import.meta.url),'utf8'));
+ await db.exec(await readFile(new URL('../supabase/migrations/20261207131800_returns_penalty_period_snapshot.sql',import.meta.url),'utf8'));
  today=(await q("select (now() at time zone 'America/Sao_Paulo')::date::text d"))[0].d;
 });
 after(()=>db.close());
@@ -57,6 +60,23 @@ test('dez notas no mesmo mapa e dia contam como uma ocorrência; outras rotas co
 test('a janela inclui ocorrências de até 60 dias atrás e a tabela de penalidade limita em 40 a partir de sete',async()=>{
  await seed('fora-60',2,{start:shift(today,-60)});assert.equal(await row('fora-60'),undefined);
  for(const [count,days] of [[3,10],[4,20],[5,30],[6,35],[7,40],[9,40]]){const code='faixa-'+count;await seed(code,count);assert.equal((await row(code)).penalty_days,days);}
+});
+test('a consulta personalizada encontra reincidências antigas e devolve tratativas preservadas sem recalcular penalidades',async()=>{
+ const from=shift(today,-100),to=shift(today,-90);await seed('periodo-antigo',3,{start:to});
+ const reportDate=to,map='map-0',caseId=randomUUID(),old='Tratativa histórica original',current='Tratativa atual';
+ await db.exec('reset role');
+ await q(`insert into delivery_return_cases(id,unit,operation_date,customer_code,map_number,data,status,created_by,updated_by,updated_by_name)
+  values($1,$2,$3,'periodo-antigo',$4,$5,'DEVOLVIDO',$6,$6,'Analista')`,
+  [caseId,A,reportDate,map,JSON.stringify({driver_treatment:current}),editor]);
+ await q(`insert into delivery_return_audit(case_id,unit,actor_id,actor_name,previous,next)
+  values($1,$2,$3,'Analista',$4,$5)`,
+  [caseId,A,editor,JSON.stringify({data:{driver_treatment:old}}),JSON.stringify({data:{driver_treatment:current}})]);
+ await as();
+ const result=await rpc('returns_penalty_period_snapshot',[A,from,to]);
+ assert.equal(result.rows.length,3);assert.equal(result.rows.find(r=>r.map_number===map).driver_treatment,current);
+ assert.deepEqual(result.rows.find(r=>r.map_number===map).treatment_history.map(r=>r.treatment).sort(),[current,old].sort());
+ assert.equal(await row('periodo-antigo'),undefined);
+ await assert.rejects(()=>rpc('returns_penalty_period_snapshot',[A,shift(today,-500),today]),/INVALID_PERIOD/);
 });
 test('o limite de 60 dias da planilha inclui o dia do limite e descarta o dia anterior',async()=>{
  await seed('limite-60',2);await db.exec('reset role');await q("update delivery_return_records set operation_date=$1::text::date,data=jsonb_set(data,'{operation_date}',to_jsonb($1::text)) where data->>'customer_code'='limite-60' and data->>'map_number'='map-1'",[shift(today,-60)]);await as();assert.equal((await row('limite-60')).occurrence_count,2);
@@ -86,7 +106,7 @@ test('editar as regras altera apenas os próximos bloqueios e protege contra edi
  for(const invalid of [{...baseRules,'2':0},{...baseRules,'7':3651},{...baseRules,'3':2.5},{'2':7}, {...baseRules,'9':12}])await assert.rejects(()=>rpc('returns_save_penalty_rules',[A,1,JSON.stringify(invalid)]),/INVALID_PENALTY_RULES/);
 });
 test('uma regra da outra unidade não vaza e consulta não altera status nem tabelas diretamente',async()=>{
- await seed('unidade-b',3,{unit:B});await assert.rejects(()=>rpc('returns_penalty_snapshot',[B]),/FORBIDDEN/);await assert.rejects(()=>rpc('returns_penalty_rules',[B]),/FORBIDDEN/);
+ await seed('unidade-b',3,{unit:B});await assert.rejects(()=>rpc('returns_penalty_snapshot',[B]),/FORBIDDEN/);await assert.rejects(()=>rpc('returns_penalty_period_snapshot',[B,today,today]),/FORBIDDEN/);await assert.rejects(()=>rpc('returns_penalty_rules',[B]),/FORBIDDEN/);
  await as(viewer);const r=await row('faixa-4');await assert.rejects(()=>set(r,'BLOQUEADO'),/FORBIDDEN/);await assert.rejects(()=>rpc('returns_save_penalty_rules',[A,1,JSON.stringify(baseRules)]),/FORBIDDEN/);
  await assert.rejects(()=>q("update delivery_return_penalties set status='LIBERADO'"),/permission denied/);await assert.rejects(()=>q('select disb_private.refresh_return_penalties()'),/permission denied/);
  await db.exec('reset role;set role anon');await assert.rejects(()=>rpc('returns_penalty_snapshot',[A]),/permission denied/);
