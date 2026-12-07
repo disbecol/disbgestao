@@ -1,0 +1,7 @@
+# PDF mensal: semanas completas nas duas pontas
+
+O intervalo inicia na segunda-feira da semana que contém o primeiro dia do mês e termina no domingo da semana que contém o último dia. Não inclui nenhuma semana extra: dezembro/2026 vai de 30/11/2026 a 03/01/2027 (35 dias). Um mês que já comece na segunda ou termine no domingo não recebe dias nessa ponta.
+
+Os dias são agrupados em blocos de sete, com intervalo no cabeçalho. As colunas externas mantêm a identificação com mês; o total de folgas permanece mensal. Os registros anteriores já presentes no histórico ou no contexto adjacente são exibidos integralmente, incluindo folgas manuais e indisponibilidade. Histórico inexistente conserva “Sem programação”; não impede a prévia dos dias futuros nem provoca geração retroativa.
+
+Verificação: 22 testes de modelo/PDF passaram, incluindo as três pessoas que folgam na segunda do mês anterior e recebem apenas domingo no restante da primeira semana, pelas fontes history/rotation_history/adjacent_days. Testados também Armazém, ausência de histórico, fim de semana na virada de ano, meses de quatro/cinco/seis semanas, fevereiro bissexto, prioridade de situações salvas, imutabilidade e totais. Build TypeScript/Vite passou. Renderizados e inspecionados quadros de dezembro (35 colunas) e novembro (42 colunas): uma folha A3, agrupamentos e datas legíveis, sem cortes ou sobreposição. A exportação continua sem gravações no servidor.

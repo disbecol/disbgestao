@@ -14,7 +14,7 @@ const date=(value:string)=>value.slice(8)+'/'+value.slice(5,7),hour=(minutes:num
 function rest(holiday:boolean,sunday:boolean):ScheduleCell{return {mode:holiday?'HOLIDAY':sunday?'CLOSED':'REST',label:holiday?'Feriado':sunday?'Domingo':'Folga'};}
 export function deliveryPdfData(state:EscalaState,plan:MonthPlan,unit:string):SchedulePdf{
  const visible=monthlyScheduleDates(plan.month),end=visible.at(-1)!,start=weekStart(plan.month),known=new Map([...(state.rotation_history||[]),...state.history,...(state.adjacent_days||[]),...plan.days].map(d=>[d.date,d])),previewDates:string[]=[];
- const missing=visible.filter(d=>d.slice(0,7)!==plan.month.slice(0,7)&&!known.has(d));
+ const missing=visible.filter(d=>d.slice(0,7)>plan.month.slice(0,7)&&!known.has(d));
  if(missing.length)try{const next=comparisonPreview({...state,plan:null},plan,missing[0].slice(0,7)+'-01').plan;for(const day of next?.days||[])if(day.date<=end&&!known.has(day.date)){known.set(day.date,day);previewDates.push(day.date);}}catch{/* Unavailable future dates stay explicitly unassigned in the PDF. */}
  const source=[...known.values()].filter(d=>d.date>=start&&d.date<=end).sort((a,b)=>a.date.localeCompare(b.date));
  const rules=plan.rules_snapshot?.work_minutes?plan.rules_snapshot:state.rules,people=new Map<string,SchedulePdf['people'][number]>();
@@ -23,7 +23,7 @@ export function deliveryPdfData(state:EscalaState,plan:MonthPlan,unit:string):Sc
 }
 export function warehousePdfData(state:WarehouseState,plan:WarehousePlan,unit:string):SchedulePdf{
  const visible=monthlyScheduleDates(plan.month),end=visible.at(-1)!,start=weekStart(plan.month),known=new Map([...state.history,...state.adjacent,plan].flatMap(p=>p.days.map(d=>[d.date,d] as const))),previewDates:string[]=[];
- const missing=visible.filter(d=>d.slice(0,7)!==plan.month.slice(0,7)&&!known.has(d));
+ const missing=visible.filter(d=>d.slice(0,7)>plan.month.slice(0,7)&&!known.has(d));
  if(missing.length)try{const next=generateWarehouse({...state,plan:null,history:[...state.history,plan]},missing[0].slice(0,7)+'-01',plan.seed+'|pdf|'+missing[0]);for(const day of next.days)if(day.date<=end&&!known.has(day.date)){known.set(day.date,day);previewDates.push(day.date);}}catch{/* Keep unassigned cells if the next cycle cannot yet be generated. */}
  const source=[...known.values()].filter(d=>d.date>=start&&d.date<=end).sort((a,b)=>a.date.localeCompare(b.date));
  const people=new Map<string,SchedulePdf['people'][number]>(),config=plan.config_snapshot;
