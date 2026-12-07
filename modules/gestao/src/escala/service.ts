@@ -1,8 +1,7 @@
-import type {EscalaState,Rules} from './model';
+import type {EscalaState,Rules,PastDay} from './model';
 import {defaultRules} from './model';
 import type {CrewAssignment} from './composition';
 import {readEscalaDraft} from './drafts.ts';
-import {prepareEscalaDraft} from './draft-policy.ts';
 export type EscalaAdapter={context():{client:unknown;user:{id:string}|null;profile:{name:string;role:string}|null;unit:string;units:string[]};hasPermission(code:string):boolean;toast(message:string,kind?:string):void;openView(view:string):void;download(name:string,data:Blob):Promise<void>|void};
 type Response={data:unknown;error:{message:string;details?:string}|null};
 type Client={rpc(name:string,args:Record<string,unknown>):PromiseLike<Response>};
@@ -13,13 +12,17 @@ export function createEscalaService(adapter:EscalaAdapter){
  return {
   key:()=>{const c=session();return c.user.id+'|'+c.unit;},
   async load(month:string):Promise<EscalaState>{
-   const c=session(),data=await rpc('escala_state',{p_unit:c.unit,p_month:month}) as EscalaState,priorDate=new Date(month+'T12:00:00Z');priorDate.setUTCMonth(priorDate.getUTCMonth()-1);const priorMonth=priorDate.toISOString().slice(0,7)+'-01';let rotation=[...new Map([...(data.rotation_history||[]),...(data.history||[])].map(d=>[d.date,d])).values()];
-   if(priorMonth>='2020-01-01'){
-    const previous=await rpc('escala_state',{p_unit:c.unit,p_month:priorMonth}) as EscalaState;let priorPlan=previous?.plan?.month===priorMonth?previous.plan:null;
-    try{const local=readEscalaDraft(JSON.parse(localStorage.getItem('disb_escala_draft_v1_'+c.user.id+'|'+c.unit+'_'+priorMonth)||'null'),priorMonth,priorPlan?.revision||0);if(local&&(!priorPlan||priorPlan.status==='DRAFT'))priorPlan=local;}catch{/* The saved calendar remains the fallback for an invalid local draft. */}
-    if(priorPlan){priorPlan=prepareEscalaDraft({...previous,rules:{...defaultRules,...previous.rules}},priorPlan).plan;const days=new Map(rotation.map(d=>[d.date,d]));for(const day of priorPlan?.days||[])days.set(day.date,day);rotation=[...days.values()];}
-   }
-   return {...data,rotation_history:rotation,rules:{...defaultRules,...(data.rules||{})} as Rules};
+   const c=session(),sameSession=()=>{const current=session();if(current.user.id!==c.user.id||current.unit!==c.unit)throw Error('A unidade ou sessão foi alterada.');},data=await rpc('escala_state',{p_unit:c.unit,p_month:month}) as EscalaState;sameSession();
+   const rotation=new Map<string,PastDay>([...(data.rotation_history||[]),...(data.history||[])].map(d=>[d.date,d])),adjacent=new Map<string,PastDay>((data.adjacent_days||[]).map(d=>[d.date,d]));
+   const neighbors=[-1,1].map(offset=>{const date=new Date(month+'T12:00:00Z');date.setUTCMonth(date.getUTCMonth()+offset);return date.toISOString().slice(0,7)+'-01';}).filter(m=>m>='2020-01-01'&&m<'2101-01-01');
+   const contexts=await Promise.all(neighbors.map(async selected=>{
+    sameSession();const neighbor=await rpc('escala_state',{p_unit:c.unit,p_month:selected}) as EscalaState;sameSession();let plan=neighbor?.plan?.month===selected?neighbor.plan:null;
+    try{const stored=JSON.parse(localStorage.getItem('disb_escala_draft_v1_'+c.user.id+'|'+c.unit+'_'+selected)||'null');if(stored?.cleared!==true){const local=readEscalaDraft(stored,selected,plan?.revision||0);if(local&&(!plan||plan.status==='DRAFT'))plan=local;}}catch{/* Keep the saved adjacent calendar when the local draft is invalid or cleared. */}
+    // Adjacent calendars are evidence, never generated or upgraded as a side effect of reading this month.
+    return {month:selected,plan};
+   }));
+   sameSession();for(const context of contexts)for(const day of context.plan?.days||[]){const snapshot={...day,status:context.plan!.status};adjacent.set(day.date,snapshot);if(context.month<month)rotation.set(day.date,snapshot);}
+   return {...data,rotation_history:[...rotation.values()],adjacent_days:[...adjacent.values()],rules:{...defaultRules,...(data.rules||{})} as Rules};
   },
   async command(action:string,payload:Record<string,unknown>,id:string|null=null,revision=0):Promise<unknown>{const c=session(),args={p_unit:c.unit,p_action:action,p_id:id,p_revision:revision,p_payload:payload},key=JSON.stringify(args);if(!pending.has(key))pending.set(key,crypto.randomUUID());const result=await rpc('escala_command',{...args,p_request_id:pending.get(key)});pending.delete(key);return result;},
   async saveComposition(month:string,token:string,seed:string,assignments:CrewAssignment[],helpers:number,area:string){const args={p_unit:session().unit,p_month:month,p_token:token,p_seed:seed,p_assignments:assignments,p_helpers:helpers,p_area:area},key='crew|'+JSON.stringify(args);if(!pending.has(key))pending.set(key,crypto.randomUUID());const result=await rpc('escala_save_composition',{...args,p_request_id:pending.get(key)});pending.delete(key);return result;},

@@ -4,30 +4,50 @@ import {dailyPeople,deliveryPeople,fixedTeam,personAt,personAvailable,personRole
 import {restLedger} from './fairness.ts';
 import {weeklyRest,legalRuleIssues} from './legal-policy.ts';
 import {assignRest,type RestChoice} from './rest-assignment.ts';
-import {staffingGoal,restGoal} from './staffing-policy.ts';
-export const INDIVIDUAL_ALGORITHM='escala-individual-6-rest-targets';
+import {staffingGoal,restGoal,operationalClosed,closedWeekSaturday} from './staffing-policy.ts';
+import {baselineMode,extendsRestSequence,restSequenceIssues} from './rest-sequences.ts';
+export const INDIVIDUAL_ALGORITHM='escala-individual-7-rest-sequences';
 const startWeek=(date:string)=>plusDays(date,-((weekday(date)+6)%7));
 const works=(d:PersonDuty|undefined)=>d?.mode==='ROUTE'||d?.mode==='RESERVE';
-const closed=(s:EscalaState,date:string)=>s.holidays.some(h=>h.date===date&&h.enabled&&h.kind!=='OPTIONAL'&&!h.operates);
+const closed=(s:EscalaState,date:string)=>operationalClosed(s.rules,date)||s.holidays.some(h=>h.date===date&&h.enabled&&h.kind!=='OPTIONAL'&&!h.operates);
 function tie(seed:string,value:string){let n=2166136261;for(const c of seed+'|'+value)n=Math.imul(n^c.charCodeAt(0),16777619);return (n>>>0)%17;}
 export function generateIndividualMonth(state:EscalaState,month:string,seed:string){
  if(state.plan&&state.plan.status!=='DRAFT')throw Error('Desbloqueie a escala aprovada antes de realizar outro sorteio.');
- const roster=deliveryPeople(state),dates=monthDates(month),end=dates.at(-1)!,known=new Map([...(state.rotation_history||[]),...state.history].filter(d=>d.date<month).map(d=>[d.date,d])),stored=new Map((state.plan?.days||[]).map(d=>[d.date,d])),days:PlanDay[]=[],ledger=restLedger(state,[...known.values()].sort((a,b)=>a.date.localeCompare(b.date)));
+ const roster=deliveryPeople(state),dates=monthDates(month),end=dates.at(-1)!,known=new Map([...(state.rotation_history||[]),...state.history,...(state.adjacent_days||[])].filter(d=>d.date<month||d.date>end).map(d=>[d.date,d])),stored=new Map((state.plan?.days||[]).map(d=>[d.date,d])),days:PlanDay[]=[],ledger=restLedger(state,[...known.values()].filter(d=>d.date<month).sort((a,b)=>a.date.localeCompare(b.date)));
  const teamIds=state.teams.filter(t=>t.active&&!t.deleted_at&&(t.fixed_group||state.memberships.some(m=>m.team_id===t.id&&m.origin==='MANUAL'))).map(t=>t.id);
  for(let start=startWeek(month);start<=end;start=plusDays(start,7)){
   const week=Array.from({length:7},(_,n)=>plusDays(start,n)),peopleByDay=new Map<string,PersonDuty[]>(),protectedPeople=new Set<string>();
   for(const date of week){const prior=known.get(date),original=stored.get(date);
    if(original?.locked){const people=structuredClone(dailyPeople(original));for(const p of people)protectedPeople.add(date+'|'+p.person.id);peopleByDay.set(date,people);continue;}
-   const people=roster.map(p=>{const old=personAt(original,p.id),historical=personAt(prior,p.id);if(date<month&&historical)return structuredClone(historical);const fixed=fixedTeam(state,p.id,date),dow=weekday(date),mode=dow===0?'REST':!personAvailable(state,p,date)?'UNAVAILABLE':closed(state,date)||fixed&&dow===6?'REST':'ROUTE';
+   const people=roster.map(p=>{const old=personAt(original,p.id),historical=personAt(prior,p.id);if((date<month||date>end)&&historical){protectedPeople.add(date+'|'+p.id);return structuredClone(historical);}const fixed=fixedTeam(state,p.id,date),dow=weekday(date),mode=dow===0?'REST':!personAvailable(state,p,date)?'UNAVAILABLE':closed(state,date)||fixed&&dow===6?'REST':'ROUTE';
     if(original&&(original.locked||original.manual||old?.manual||old?.completed)&&old){protectedPeople.add(date+'|'+p.id);const copy=structuredClone(old);if(!old.completed&&!original.locked){copy.fixed_team_id=fixed;if(dow===0)copy.mode='REST';}return copy;}
-    return {person:{id:p.id,name:p.name,job:p.job,profile_id:p.profile_id},fixed_team_id:fixed,mode,completed:false,weekly_rest:mode==='REST'&&(dow===0||!!fixed&&dow===6)} as PersonDuty;
+    return {person:{id:p.id,name:p.name,job:p.job,profile_id:p.profile_id},fixed_team_id:fixed,mode,completed:false,weekly_rest:mode==='REST'&&(dow===0||dow===6)} as PersonDuty;
    });for(const old of original?dailyPeople(original):[])if(old.completed&&!people.some(p=>p.person.id===old.person.id))people.push(structuredClone(old));peopleByDay.set(date,people);
   }
   for(const role of ['DRIVER','HELPER'] as const){
    const capacity=role==='DRIVER'?1:2,pool=roster.filter(p=>personRole(p.job)===role&&!week.some(d=>fixedTeam(state,p.id,d))),limits=Array.from({length:5},(_,i)=>{const people=peopleByDay.get(week[i])||[],goal=staffingGoal(state.rules,week[i],role),offTarget=restGoal(state.rules,week[i],role),resting=people.filter(a=>pool.some(p=>p.id===a.person.id&&personAvailable(state,p,week[i]))&&weeklyRest(state,week[i],a)).length;return Math.max(0,offTarget!=null?offTarget-resting:goal==null?capacity-resting:people.filter(a=>personRole(a.person.job)===role&&works(a)).length-goal);});
    const choices:RestChoice[]=pool.flatMap(p=>{
     if(week.slice(0,6).some(d=>weeklyRest(state,d,d<month?personAt(known.get(d),p.id):peopleByDay.get(d)?.find(a=>a.person.id===p.id))))return [];
-    const allowed=week.slice(0,6).flatMap((date,index)=>{const assignment=peopleByDay.get(date)!.find(a=>a.person.id===p.id)!;if(date<month||closed(state,date)&&weekday(date)!==6||protectedPeople.has(date+'|'+p.id)||assignment.mode==='UNAVAILABLE'||!personAvailable(state,p,date))return [];const dow=index+1,score=ledger.score([p.id],dow),privileged=dow===1||dow===6;return [{day:dow,cost:(privileged?(2*score.privileged+1)*10000:0)+(privileged?(dow===1?score.mondays:score.saturdays)*100:score.same*20)+tie(seed,start+'|'+p.id+'|'+dow)}];});return allowed.length?[{id:p.id,days:allowed}]:[];
+    const modeAt=(date:string)=>peopleByDay.get(date)?.find(a=>a.person.id===p.id)?.mode??personAt(known.get(date),p.id)?.mode??(stored.get(date)?.locked||stored.get(date)?.manual||personAt(stored.get(date),p.id)?.manual||personAt(stored.get(date),p.id)?.completed?personAt(stored.get(date),p.id)?.mode:undefined)??baselineMode(state,date,p.id);
+    // Do not consume the only rest available next week: a Saturday off would
+    // make its sole eligible Monday unsafe. Future manual work is immutable.
+    const needsNextMonday=()=>{
+     const next=Array.from({length:6},(_,i)=>plusDays(week[5],i+2));
+     const protectedAt=(date:string)=>known.has(date)||stored.get(date)?.locked||stored.get(date)?.manual||personAt(stored.get(date),p.id)?.manual||personAt(stored.get(date),p.id)?.completed;
+     if(next.some(date=>weeklyRest(state,date,protectedAt(date)?personAt(known.get(date)??stored.get(date),p.id):{person:{id:p.id,name:p.name,job:p.job,profile_id:p.profile_id},fixed_team_id:fixedTeam(state,p.id,date),mode:baselineMode(state,date,p.id)!,weekly_rest:weekday(date)===6})))return false;
+     const hasCapacity=(date:string)=>{
+      if(weekday(date)===6)return true;
+      const future=roster.filter(other=>personRole(other.job)===role).map(other=>{
+       const row=personAt(known.get(date),other.id)??personAt(stored.get(date),other.id),saved=known.has(date)||stored.get(date)?.locked||stored.get(date)?.manual||row?.manual||row?.completed;
+       return {person:other,fixed_team_id:fixedTeam(state,other.id,date),mode:saved&&row?row.mode:baselineMode(state,date,other.id)};
+      });
+      const resting=future.filter(row=>!row.fixed_team_id&&row.mode==='REST'&&personAvailable(state,row.person,date)).length,target=restGoal(state.rules,date,role),goal=staffingGoal(state.rules,date,role);
+      return target!=null?target>resting:goal==null?capacity>resting:future.filter(row=>row.mode==='ROUTE'||row.mode==='RESERVE').length>goal;
+     };
+     const eligible=next.filter(date=>!protectedAt(date)&&personAvailable(state,p,date)&&(!closed(state,date)||weekday(date)===6)&&hasCapacity(date)&&!extendsRestSequence(date,modeAt));
+     return eligible.length===1&&eligible[0]===next[0];
+    };
+    const allowed=week.slice(0,6).flatMap((date,index)=>{const assignment=peopleByDay.get(date)!.find(a=>a.person.id===p.id)!;if(date<month||closed(state,date)&&weekday(date)!==6||protectedPeople.has(date+'|'+p.id)||assignment.mode==='UNAVAILABLE'||!personAvailable(state,p,date)||extendsRestSequence(date,modeAt)||index===5&&needsNextMonday())return [];const dow=index+1,score=ledger.score([p.id],dow),privileged=dow===1||dow===6;return [{day:dow,cost:(privileged?(2*score.privileged+1)*10000:0)+(privileged?(dow===1?score.mondays:score.saturdays)*100:score.same*20)+tie(seed,start+'|'+p.id+'|'+dow)}];});return allowed.length?[{id:p.id,days:allowed}]:[];
    });
    const maxWeekday=assignRest(choices.map(p=>({...p,days:p.days.filter(d=>d.day<6).map(d=>({...d,cost:0}))})),[...limits,0]).flow;
    const saturdayGoal=staffingGoal(state.rules,week[5],role),saturdayLimit=saturdayGoal==null?choices.length:Math.max(0,(peopleByDay.get(week[5])||[]).filter(a=>personRole(a.person.job)===role&&works(a)).length-saturdayGoal);
@@ -38,6 +58,10 @@ export function generateIndividualMonth(state:EscalaState,month:string,seed:stri
    // If staffing and weekly rest are incompatible, keep the weekly rest and
    // flag the staffing shortfall for review rather than silently overworking.
    if(result.flow<choices.length)result=assignRest(choices,[...limits,choices.length]);
+   // Registered closures can rule out Saturday. Keep the second weekly rest
+   // using the least possible weekday overflow and surface target conflicts.
+   // Unsafe choices are never restored by this fallback.
+   if(result.flow<choices.length)result=assignRest(choices,[...limits,choices.length],100000000);
    for(const [id,dow]of result.assignments){const date=week[dow-1],assignment=peopleByDay.get(date)!.find(p=>p.person.id===id)!;assignment.mode='REST';assignment.weekly_rest=true;}
   }
   for(const date of week.filter(d=>d>=month&&d<=end)){
@@ -50,14 +74,15 @@ export function generateIndividualMonth(state:EscalaState,month:string,seed:stri
  return {plan,issues:validateIndividualPlan(state,plan)};
 }
 export function validateIndividualPlan(state:EscalaState,plan:MonthPlan):Issue[]{
- const issues:Issue[]=legalRuleIssues(state.rules),add=(code:string,message:string,date?:string)=>issues.push({code,message,date,severity:'ERROR'}),roster=deliveryPeople(state),known=new Map([...(state.rotation_history||[]),...state.history,...plan.days].map(d=>[d.date,d])),rules=state.rules;
+ const issues:Issue[]=legalRuleIssues(state.rules),add=(code:string,message:string,date?:string)=>issues.push({code,message,date,severity:'ERROR'}),roster=deliveryPeople(state),known=new Map([...(state.rotation_history||[]),...state.history,...(state.adjacent_days||[]),...plan.days].map(d=>[d.date,d])),rules=state.rules;
  if(!rules.collective_reference||!rules.reviewed_on)add('RULES_REVIEW','Revise as regras de jornada antes de aprovar.');
  if(rules.work_minutes>rules.daily_limit+rules.overtime_minutes||rules.break_minutes<60||rules.start_minute+rules.work_minutes+rules.break_minutes>1440||1440-rules.work_minutes-rules.break_minutes<rules.min_rest_minutes)add('WORK_RULES','Revise a jornada, o almoço e o intervalo entre jornadas.');
  if(rules.max_week_days>5||!rules.sunday_rest)add('REST_RULES','Use no máximo cinco dias de trabalho e descanso aos domingos.');
  for(const day of plan.days){
   const rows=dailyPeople(day),ids=new Set<string>();for(const row of rows){if(ids.has(row.person.id))add('DUPLICATE_STAFF','Colaborador repetido no mesmo dia.',day.date);ids.add(row.person.id);const person=roster.find(p=>p.id===row.person.id);if(weekday(day.date)===0&&works(row))add('SUNDAY','Todos devem folgar no domingo.',day.date);if(person&&works(row)&&!personAvailable(state,person,day.date))add('UNAVAILABLE',person.name+': indisponível nesta data.',day.date);if(row.fixed_team_id&&!row.completed){const expected=weekday(day.date)===0||weekday(day.date)===6?'REST':person&&!personAvailable(state,person,day.date)?'UNAVAILABLE':closed(state,day.date)?'REST':'ROUTE';if(row.mode!==expected)add('FIXED_TEAM_SCHEDULE',row.person.name+': equipe fixa trabalha de segunda a sexta e folga sábado e domingo.',day.date);}}
+  if(operationalClosed(rules,day.date)&&rows.some(works))add('CLOSED_SATURDAY','Sábado sem operação: remova os colaboradores escalados ou revise o fechamento nas configurações.',day.date);
   if(roster.some(p=>!ids.has(p.id)))add('MISSING_PERSON','Há colaboradores sem situação definida nesta data.',day.date);
-  if(weekday(day.date)>0&&!closed(state,day.date))for(const role of ['DRIVER','HELPER'] as const){const group=rows.filter(p=>personRole(p.person.job)===role),count=group.filter(p=>!p.fixed_team_id&&p.mode==='REST'&&(rules.daily_staffing?.mode!=='REST'||roster.some(person=>person.id===p.person.id&&personAvailable(state,person,day.date)))).length,available=group.filter(works).length,goal=staffingGoal(rules,day.date,role),offTarget=restGoal(rules,day.date,role),label=role==='DRIVER'?'motoristas':'ajudantes';if(offTarget!=null){if(count<offTarget)add('REST_TARGET_SHORTAGE','Folgas de '+label+': '+count+' de folga; configurado '+offTarget+'. Faltam '+(offTarget-count)+'.',day.date);else if(count>offTarget)add('REST_TARGET_SURPLUS','Folgas de '+label+': '+count+' de folga; configurado '+offTarget+'. Excedem '+(count-offTarget)+'.',day.date);}else if(goal==null){if(weekday(day.date)<6&&count>(role==='DRIVER'?1:2))add('REST_CAPACITY','Há '+count+' '+label+' de folga neste dia; o limite diário é '+(role==='DRIVER'?1:2)+'. Revise a distribuição.',day.date);}else if(available<goal)add('QLP_SHORTAGE','QLP de '+label+': '+available+' disponíveis; configurado '+goal+'. Faltam '+(goal-available)+'.',day.date);else if(available>goal)issues.push({code:'QLP_SURPLUS',message:'QLP de '+label+': '+available+' disponíveis; configurado '+goal+'. Revise a distribuição das folgas.',date:day.date,severity:'WARN'});}
+  if(weekday(day.date)>0&&!closed(state,day.date))for(const role of ['DRIVER','HELPER'] as const){const group=rows.filter(p=>personRole(p.person.job)===role),count=group.filter(p=>!p.fixed_team_id&&p.mode==='REST'&&(rules.daily_staffing?.mode!=='REST'||roster.some(person=>person.id===p.person.id&&personAvailable(state,person,day.date)))).length,available=group.filter(works).length,goal=staffingGoal(rules,day.date,role),offTarget=restGoal(rules,day.date,role),label=role==='DRIVER'?'motoristas':'ajudantes';if(offTarget!=null){if(count<offTarget)add('REST_TARGET_SHORTAGE','Folgas de '+label+': '+count+' de folga; configurado '+offTarget+'. Faltam '+(offTarget-count)+'.',day.date);else if(count>offTarget)add('REST_TARGET_SURPLUS','Folgas de '+label+': '+count+' de folga; configurado '+offTarget+'. Excedem '+(count-offTarget)+'.',day.date);}else if(goal==null){if(weekday(day.date)<6&&!closedWeekSaturday(rules,day.date)&&count>(role==='DRIVER'?1:2))add('REST_CAPACITY','Há '+count+' '+label+' de folga neste dia; o limite diário é '+(role==='DRIVER'?1:2)+'. Revise a distribuição.',day.date);}else if(available<goal)add('QLP_SHORTAGE','QLP de '+label+': '+available+' disponíveis; configurado '+goal+'. Faltam '+(goal-available)+'.',day.date);else if(available>goal)issues.push({code:'QLP_SURPLUS',message:'QLP de '+label+': '+available+' disponíveis; configurado '+goal+'. Revise a distribuição das folgas.',date:day.date,severity:'WARN'});}
   if(rules.weekly_minutes>legalWeeklyMinutes(day.date))add('LEGAL_TRANSITION','Revise o limite semanal vigente nas configurações.',day.date);
  }
  for(const p of roster)for(let start=startWeek(plan.month);start<=plan.days.at(-1)!.date;start=plusDays(start,7)){
@@ -67,5 +92,6 @@ export function validateIndividualPlan(state:EscalaState,plan:MonthPlan):Issue[]
   if(!week.some(d=>d.duty?.fixed_team_id)&&ordinary.length>1)add('DOUBLE_REST',p.name+': tem '+ordinary.length+' folgas entre segunda e sábado na semana de '+start.split('-').reverse().join('/')+'. Revise as folgas extras.',week[5].date);
   if(worked.length>5||worked.reduce((sum,d)=>sum+(d.duty?.work_minutes??rules.work_minutes),0)>rules.weekly_minutes+rules.overtime_minutes*worked.length)add('PERSON_WEEKLY',p.name+': dias ou horas de trabalho acima do limite semanal.',week[6].date);
  }
+ issues.push(...restSequenceIssues(state,plan.month,known));
  return issues;
 }

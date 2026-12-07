@@ -81,9 +81,13 @@ describe('metas de pessoas de folga de segunda a sexta',()=>{
  it('feriado útil não ocupa meta de descanso e o sábado usa apenas quem folgou em dia útil comum',()=>{
   const state=fixture();state.holidays=[{id:'holiday',date:'2027-02-08',name:'Feriado de teste',kind:'MUNICIPAL',source_url:'',automatic:false,enabled:true,operates:false,previous_saturday:false,confirmed:true,revision:1}];
   const {plan,issues}=generateMonth(state,'2027-02-01','monday-holiday');
-  expect(issues).toEqual([]);expect(available(plan,'2027-02-08','DRIVER')).toBe(0);expect(available(plan,'2027-02-08','HELPER')).toBe(0);
-  expect(available(plan,'2027-02-06','DRIVER')).toBe(6);expect(available(plan,'2027-02-06','HELPER')).toBe(12);
-  expect(available(plan,'2027-02-13','DRIVER')).toBe(4);expect(available(plan,'2027-02-13','HELPER')).toBe(8);
+  expect(issues.filter(i=>['CONSECUTIVE_REST','PERSON_WEEKLY_REST','DOUBLE_REST'].includes(i.code))).toEqual([]);expect(available(plan,'2027-02-08','DRIVER')).toBe(0);expect(available(plan,'2027-02-08','HELPER')).toBe(0);
+  // Saturday before a closed Monday would form three consecutive rests.
+  // Tuesday after that Monday is also ineligible (Sunday/Monday/Tuesday).
+  expect(available(plan,'2027-02-06','DRIVER')).toBe(8);expect(available(plan,'2027-02-06','HELPER')).toBe(13);
+  expect(off(plan,'2027-02-09','DRIVER')).toBe(0);expect(off(plan,'2027-02-09','HELPER')).toBe(0);
+  expect(issues.some(i=>i.code==='REST_TARGET_SURPLUS')).toBe(true);
+  expect(issues.some(i=>i.code==='REST_TARGET_SHORTAGE'&&i.date==='2027-02-09')).toBe(true);
   for(const person of state.staff){const week=plan.days.slice(7,14);expect(week.filter(day=>personAt(day,person.id)!.mode==='REST')).toHaveLength(3);expect(week.filter(day=>weeklyRest(state,day.date,personAt(day,person.id)))).toHaveLength(2);}
  });
  it('preserva o ajuste de uma pessoa sem congelar os outros motoristas e ajudantes daquele dia',()=>{
