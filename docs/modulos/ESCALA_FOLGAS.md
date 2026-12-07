@@ -24,6 +24,8 @@ Na Matriz, 02/01/2027 foi cadastrado sem operação por instrução da gestão. 
 
 Nos relatórios semanal e quadro mensal de Entrega e Armazém, folgas por feriado são amarelas e domingos sem feriado são azuis, com legendas próprias. Um feriado no domingo mantém o amarelo. Registros de trabalho e indisponibilidade conservam sua situação real.
 
+O quadro mensal inclui os primeiros dias do mês seguinte até completar o domingo da última semana. Por exemplo, dezembro/2026 mostra também 01, 02 e 03/01/2027, com cabeçalho distinto e data com mês. O total de folgas continua contando somente o mês selecionado. O relatório usa primeiro os dias adjacentes já salvos ou recuperados do rascunho; quando faltam, gera uma prévia apenas para consulta, identificada por asterisco, sem gravar nem alterar calendários. Se não houver configuração suficiente para a prévia, mantém “Sem programação”. O PDF semanal utiliza o mesmo contexto para não deixar vazios os dias da virada.
+
 ## Novo sorteio e ajustes manuais
 
 Novos sorteios preservam os remanejamentos manuais por pessoa, inclusive após salvar/reabrir. Também preservam fixos, bloqueios e realizações. As pessoas que não foram alteradas continuam participando do sorteio. Marcadores antigos de edição do dia inteiro são preservados por compatibilidade, pois não identificam individualmente as pessoas alteradas.
