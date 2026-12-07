@@ -12,9 +12,9 @@ describe('QLP configurável e novo sorteio dos dois grupos',()=>{
  it('sinaliza QLP impossível e mantém duas folgas por pessoa; zero é uma meta válida',()=>{
   const state=fixture();state.rules.daily_staffing={weekdays:{'1':{drivers:12}},dates:{}};const {plan,issues}=generateMonth(state,'2027-02-01','impossible');expect(issues.some(i=>i.code==='QLP_SHORTAGE')).toBe(true);expect(issues.some(i=>i.code==='PERSON_WEEKLY_REST')).toBe(false);state.rules.daily_staffing.weekdays['1'].drivers=0;expect(staffingGoal(state.rules,'2027-02-01','DRIVER')).toBe(0);expect(validatePlan(state,plan).some(i=>i.code==='QLP_SURPLUS'&&i.severity==='WARN')).toBe(true);
  });
- it('refaz ajudantes e motoristas antes preservados por um dia manual, mantendo equipes fixas, bloqueios e realizados',()=>{
+ it('mantém remanejamentos manuais de ajudantes e motoristas no novo sorteio, com equipes fixas, bloqueios e realizados',()=>{
   const state=fixture(),first=generateMonth(state,'2027-02-01','first').plan;first.days.forEach(d=>d.manual=true);first.days[1].locked=true;const actual=first.days[2].people!.find(p=>!p.fixed_team_id&&p.mode==='ROUTE')!;actual.completed=true;const copy=structuredClone(first),base=redrawPlan(first)!,next=generateMonth({...state,plan:base},'2027-02-01','second').plan;
-  for(const job of ['Motorista','Ajudante']){const rests=(plan:typeof next)=>plan.days.flatMap(d=>d.people!.filter(p=>!p.fixed_team_id&&p.person.job===job&&p.mode==='REST').map(p=>d.date+'|'+p.person.id));expect(rests(next)).not.toEqual(rests(first));}
+  for(const job of ['Motorista','Ajudante']){const rests=(plan:typeof next)=>plan.days.flatMap(d=>d.people!.filter(p=>!p.fixed_team_id&&p.person.job===job&&p.mode==='REST').map(p=>d.date+'|'+p.person.id));expect(rests(next)).toEqual(rests(first));}
   expect(next.days[1]).toEqual(first.days[1]);expect(next.days[2].people!.find(p=>p.person.id===actual.person.id)).toEqual(actual);for(const day of next.days)for(const person of day.people!.filter(p=>p.fixed_team_id))expect(person.mode).toBe([0,6].includes(new Date(day.date+'T12:00:00Z').getUTCDay())?'REST':'ROUTE');expect(first).toEqual(copy);expect(redrawPlan(first,true)).toBe(first);
  });
 });

@@ -1,0 +1,23 @@
+# Folgas da Entrega
+
+Em Escala → Entrega → Configurações, **Folgas de segunda a sexta** informa quantos motoristas e ajudantes devem folgar em cada dia útil. É uma quantidade de folgas programadas, sem converter pelo total estático do cadastro. Campos vazios mantêm o automático de até um motorista e dois ajudantes; zero é aceito. As exceções por data também aceitam somente segunda a sexta.
+
+O sábado continua complementar: quem recebe a folga semanal em dia útil fica escalado no sábado; os demais recebem a folga no sábado. Os grupos fixos mantêm sábado/domingo. Domingo é descanso de todos. Feriado útil sem operação não consome a folga semanal do revezamento e ignora a meta dessa data. Férias e afastamentos não contam como folga programada.
+
+O gerador usa as metas possíveis e o histórico de equilíbrio. Se a combinação não couber no quadro disponível, ou conflitar com ajustes preservados, apresenta pendências em vez de retirar o descanso semanal. A aprovação depende de resolver as pendências; o rascunho pode ser salvo para revisão. Pessoas sem nenhum dia permitido não aumentam artificialmente o tamanho do sorteio.
+
+## Novo sorteio e ajustes manuais
+
+Novos sorteios preservam os remanejamentos manuais por pessoa, inclusive após salvar/reabrir. Também preservam fixos, bloqueios e realizações. As pessoas que não foram alteradas continuam participando do sorteio. Marcadores antigos de edição do dia inteiro são preservados por compatibilidade, pois não identificam individualmente as pessoas alteradas.
+
+## Limpar rascunho do mês
+
+O botão no Calendário exige confirmação e remove a distribuição editável e seus ajustes locais, mantendo o mesmo mês, id e revisão de base. Cadastros, históricos, grupos fixos, dias bloqueados e registros realizados não são apagados. A limpeza vale para o usuário/unidade/mês e fica guardada neste aparelho; não exclui uma escala salva no servidor. Para recomeçar, sorteie novamente e salve a nova distribuição.
+
+Até um novo sorteio, Salvar, imprimir e exportar a distribuição ficam indisponíveis. A recuperação da limpeza exige a mesma revisão do servidor. Atualizações de cadastro e feriados preservam essa intenção de limpeza. Desfazer alterações permite voltar à versão salva.
+
+## Compatibilidade e acesso
+
+`daily_staffing.mode = REST` identifica metas de folga. Registros legados sem modo, ou com AVAILABLE, mantêm seu significado de pessoas escaladas. O formulário converte esses valores para revisão e somente muda o modo ao salvar. A migração não reescreve configurações ou calendários existentes.
+
+A validação do servidor aceita apenas dias úteis em REST e confere falta/excesso da meta com as mesmas regras do cliente. O marcador booleano de edição por pessoa é validado e preservado no salvamento. Permanecem as permissões ESCALA_CONFIG, ESCALA_MANAGE, ESCALA_VIEW e ESCALA_APPROVE, o isolamento por unidade, a revisão otimista e o reenvio idempotente.

@@ -22,6 +22,6 @@ export function assignIndividualDay(data:EscalaState,plan:MonthPlan,drop:RestDro
  if(current.mode===drop.mode||drop.mode==='ROUTE'&&current.mode==='RESERVE')throw Error('A pessoa já está nessa situação no dia escolhido.');
  const next=structuredClone(plan),day=next.days.find(d=>d.date===drop.to)!,assignment=personAt(day,drop.person)!;
  assignment.mode=drop.mode==='ROUTE'&&source.mode==='RESERVE'?'RESERVE':drop.mode;
- assignment.weekly_rest=drop.mode==='REST';day.manual=true;
+ assignment.weekly_rest=drop.mode==='REST';assignment.manual=true;
  return next;
 }

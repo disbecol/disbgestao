@@ -96,6 +96,8 @@ let permissionRows = [];
 let rolePermissionRows = [];
 let userPermissionRows = [];
 let refs = {products:[],units:[],drivers:[],factories:[],customers:[]};
+const nriDriverCatalogRows=new Map(),nriDriverCatalogPending=new Map();
+let nriDriverCatalogEpoch=0;
 let productsByCode = new Map();
 let customersByCode = new Map();
 let selectedCustomerKey = '';
@@ -484,6 +486,7 @@ async function init(){
           navigator.onLine
         ){
 
+          resetNriDriverCatalog();
           profile=null;
           authUser=null;
 
@@ -632,6 +635,7 @@ function bindBaseEvents(){
   $('btnNriProductClear').addEventListener('click',()=>clearOperationalProductSelection('nri',true));
   document.addEventListener('click',e=>{if(!$('nriProductPicker')?.contains(e.target))hideOperationalProductOptions('nri');});
   $('nriTipo').addEventListener('change',updateNriTypeFields);
+  $('nriUnidade').addEventListener('change',()=>{populateNriDriverOptions();void refreshNriDriverCatalog(true);});
   $('nriSemValidade').addEventListener('change',updateNriValidityMode);
   $('nriValidade').addEventListener('input',e=>{ e.target.value=maskShortDate(e.target.value); updateBlockDate(); });
   $('nriLote').addEventListener('input',enforceLotInput);
@@ -1145,6 +1149,7 @@ async function logout(){
   teardownPullRealtime();
   stopPullTracking();
 
+  resetNriDriverCatalog();
   profile=null;
   authUser=null;
 
@@ -1420,7 +1425,7 @@ function openView(name,force=false){
   const meta=viewMeta[name]||['Disb Gestão','']; $('topbarTitulo').textContent=meta[0];$('topbarSubtitulo').textContent=meta[1]; toggleSidebar(false);
   if(name==='home')renderHome();
   if(name==='modulos-config')renderModuleSettings();
-  if(name==='nri-cadastro')ensureNriPlateOptions();
+  if(name==='nri-cadastro'){ensureNriPlateOptions();void refreshNriDriverCatalog(true);}
   if(name==='nri-pendentes')loadPending();
   if(name==='avaria-cadastro')ensureAvariaLocationPermission();
   if(name==='nri-historico')loadNriHistory();
@@ -1581,14 +1586,58 @@ function rebuildReferenceMaps(){
 }
 function populateReferenceInputs(){
   const unitValues=activeUnit?[activeUnit]:[];
-  fillSelect('nriUnidade',unitValues,'Selecione'); fillSelect('nriMotorista',refs.drivers.map(x=>x.name),'Selecione'); fillSelect('nriFabrica',refs.factories.map(x=>x.name),'Selecione');
+  const priorNriUnit=$('nriUnidade')?.value||'',keepNriUnit=myUnits.includes(priorNriUnit);
+  if(!nriPullLocked&&!nriMarketplaceLocked)fillSelect('nriUnidade',[...new Set([...unitValues,...(keepNriUnit?[priorNriUnit]:[])])],'Selecione');
+  populateNriDriverOptions();fillSelect('nriFabrica',refs.factories.map(x=>x.name),'Selecione');
   if($('fefoStartUnit'))fillSelect('fefoStartUnit',unitValues,'Selecione');
   if($('fefoReportUnit'))fillSelect('fefoReportUnit',unitValues,'Unidade atual');
   if($('assetStartUnit'))fillSelect('assetStartUnit',unitValues,'Selecione');
   if($('assetHistoryUnit'))fillSelect('assetHistoryUnit',unitValues,'Unidade atual');
   fillSelect('pendUnidade',unitValues,'Unidade atual'); fillSelect('histNriUnidade',[...new Set([...myUnits,...unitValues])],'Todas as minhas unidades');
-  ['nriUnidade','fefoStartUnit','fefoReportUnit','assetStartUnit','assetHistoryUnit','pendUnidade','histNriUnidade'].forEach(id=>{const el=$(id);if(el&&activeUnit)el.value=activeUnit;});
+  ['fefoStartUnit','fefoReportUnit','assetStartUnit','assetHistoryUnit','pendUnidade','histNriUnidade'].forEach(id=>{const el=$(id);if(el&&activeUnit)el.value=activeUnit;});
+  if($('nriUnidade')&&!nriPullLocked&&!nriMarketplaceLocked)$('nriUnidade').value=keepNriUnit?priorNriUnit:activeUnit;
   updateNriTypeFields();
+  populateNriDriverOptions();void refreshNriDriverCatalog();
+}
+function resetNriDriverCatalog(){nriDriverCatalogEpoch++;nriDriverCatalogRows.clear();nriDriverCatalogPending.clear();}
+function nriDriverCatalogContext(unit=$('nriUnidade')?.value||activeUnit){
+  const userId=authUser?.id;
+  if(!userId||!sb||!unit||!myUnits.includes(unit)||!(hasPerm('NRI_CREATE')||hasPerm('NRI_PRINT')))return null;
+  return {userId,unit,key:userId+'|'+unit,cacheKey:'ops_nri_drivers_v1_'+encodeURIComponent(userId)+'_'+encodeURIComponent(unit),client:sb};
+}
+function readNriDriverCatalog(context,allowStale=false){
+  if(!context)return null;
+  let entry=nriDriverCatalogRows.get(context.key);
+  if(!entry)try{entry=JSON.parse(localStorage.getItem(context.cacheKey)||'null');}catch{}
+  if(!entry||entry.userId!==context.userId||entry.unit!==context.unit||!Array.isArray(entry.names)||entry.names.some(name=>typeof name!=='string')||!Number.isFinite(entry.at)||entry.at>Date.now()+60000||!allowStale&&navigator.onLine&&Date.now()-entry.at>=5*60000)return null;
+  nriDriverCatalogRows.set(context.key,entry);return entry;
+}
+function nriDriverOptions(unit=$('nriUnidade')?.value||activeUnit){
+  const catalog=readNriDriverCatalog(nriDriverCatalogContext(unit),true),names=new Map();
+  for(const value of [...(catalog?.names||[]),...refs.drivers.filter(row=>row.active!==false).map(row=>row.name)]){
+    const name=sanitizeRefText(value),key=name.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('pt-BR');if(name&&!names.has(key))names.set(key,name);
+  }
+  return [...names.values()].sort((a,b)=>a.localeCompare(b,'pt-BR',{sensitivity:'base'}));
+}
+function populateNriDriverOptions(){
+  if(!$('nriMotorista')||nriPullLocked||nriMarketplaceLocked||$('nriTipo')?.value==='MARKETPLACE')return;
+  fillSelect('nriMotorista',nriDriverOptions(),'Selecione');
+}
+async function refreshNriDriverCatalog(force=false){
+  const context=nriDriverCatalogContext();populateNriDriverOptions();
+  if(!context||!navigator.onLine)return;
+  if(!force&&readNriDriverCatalog(context))return;
+  if(nriDriverCatalogPending.has(context.key))return nriDriverCatalogPending.get(context.key);
+  const epoch=nriDriverCatalogEpoch,job=(async()=>{
+    try{
+      const {data,error}=await Promise.resolve().then(()=>context.client.rpc('nri_driver_catalog',{p_unit:context.unit}));if(error)throw error;
+      const current=nriDriverCatalogContext(context.unit);if(epoch!==nriDriverCatalogEpoch||!current||current.userId!==context.userId||current.client!==context.client)return;
+      const names=(Array.isArray(data)?data:[]).map(row=>sanitizeRefText(row?.name)).filter(Boolean),entry={userId:context.userId,unit:context.unit,names,at:Date.now()};
+      nriDriverCatalogRows.set(context.key,entry);try{localStorage.setItem(context.cacheKey,JSON.stringify(entry));}catch{}
+      if(nriDriverCatalogContext()?.key===context.key)populateNriDriverOptions();
+    }catch(error){if(epoch===nriDriverCatalogEpoch&&nriDriverCatalogContext()?.key===context.key&&activeView==='nri-cadastro')toast('Não foi possível atualizar os motoristas da unidade. '+humanError(error),'error');}
+    finally{if(epoch===nriDriverCatalogEpoch)nriDriverCatalogPending.delete(context.key);}
+  })();nriDriverCatalogPending.set(context.key,job);return job;
 }
 function fillSelect(id,values,placeholder){const el=$(id);const old=el.value;el.innerHTML=`<option value="">${esc(placeholder)}</option>`+values.map(v=>`<option>${esc(v)}</option>`).join('');if(values.includes(old))el.value=old;}
 function sanitizeRefText(v){return repairText(String(v??'')).trim();}
@@ -8530,6 +8579,7 @@ async function loadUnitAccess(){
 }
 
 function resetUnitScopedState(){
+  resetNriDriverCatalog();if($('nriUnidade')&&!nriPullLocked&&!nriMarketplaceLocked)$('nriUnidade').value='';
   clearAvariaRequest();
   pendingNris=[];historyNris=[];selectedNris.clear();adminAvarias=[];deliveryDamageMyRequests=[];salesDamageMyRequests=[];salesDamageManageRequests=[];
   stockValidityRows=[];stockValidityLoadedUnit='';stockValidityPreview=null;stockValidityLoadId++;
