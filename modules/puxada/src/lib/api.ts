@@ -8,6 +8,7 @@ const endpoint=(path:string)=>path.startsWith('/api/')||path==='/api'?path:'/api
 
 async function request<T>(path:string, options:RequestOptions={}):Promise<T> {
   const {timeoutMs=12000,signal:upstream,body,...rest}=options;
+  if(upstream?.aborted)throw new ApiError('CANCELLED','Solicitação cancelada.');
   const controller=new AbortController();let timedOut=false;let rejectStop!:(error:ApiError)=>void;
   const stopped=new Promise<never>((_,reject)=>{rejectStop=reject;});
   const abort=()=>{controller.abort();rejectStop(new ApiError('CANCELLED','Solicitação cancelada.'));};

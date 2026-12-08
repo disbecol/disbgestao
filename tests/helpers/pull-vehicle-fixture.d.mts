@@ -8,4 +8,4 @@ export interface PullVehicleFixture {
  as(user:string):Promise<void>;command(kind:string,extra?:Record<string,unknown>):any;
  plan(vehicleId?:string,extra?:Record<string,unknown>):Promise<any>;clearTrips():Promise<void>;
 }
-export function createPullVehicleFixture():PullVehicleFixture;
+export function createPullVehicleFixture(options?:{continuous?:boolean}):PullVehicleFixture;

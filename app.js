@@ -583,7 +583,7 @@ function enforceLotInput(e){ const clean=sanitizeLot(e?.target?.value); if(e?.ta
 
 function setupPullEmbeddedApp(){
   const integration=window.DISB_PULL_INTEGRATION;if(!integration)return;
-  integration.configure({context:()=>({sb,user:authUser,profile,units:myUnits,unit:activeUnit,hasPerm}),openView,captureLocation:async timeoutMs=>{const gps=await captureGps({maxWaitMs:timeoutMs,useRecent:false});return {location:{latitude:gps.latitude,longitude:gps.longitude,accuracy:gps.accuracy,capturedAt:gps.capturedAt||new Date().toISOString(),source:'GPS'},locationStatus:'Captured'};}});
+  integration.configure({context:()=>({sb,user:authUser,profile,units:myUnits,unit:activeUnit,hasPerm}),openView,captureLocation:async(timeoutMs,signal)=>{const gps=await captureGps({maxWaitMs:timeoutMs,useRecent:false,signal});return {location:{latitude:gps.latitude,longitude:gps.longitude,accuracy:gps.accuracy,capturedAt:gps.capturedAt||new Date().toISOString(),source:'GPS'},locationStatus:'Captured'};}});
   const legacy={'operations':'puxada-viagem','plans':'puxada-cadastrar','control':'puxada-farol','history':'puxada-historico','dashboard':'puxada-dashboard'};
   const menu=document.querySelector('.nav-module[data-module="puxada"] .nav-module-items');
   for(const [page,route]of Object.entries(integration.routes)){
@@ -5640,7 +5640,12 @@ function browserHighAccuracyPosition(timeout=12000){
     navigator.geolocation.getCurrentPosition(resolve,reject,{enableHighAccuracy:true,timeout,maximumAge:0});
   });
 }
-async function captureGps({maxAccuracy=null,maxWaitMs=15000,onProgress=null,useRecent=true}={}){
+async function captureGps({maxAccuracy=null,maxWaitMs=15000,onProgress=null,useRecent=true,signal}={}){
+  const deadline=Date.now()+Math.max(1,Number(maxWaitMs)||15000),cancelled=()=>new Error('GPS_CANCELLED');
+  if(signal?.aborted)throw cancelled();
+  const remaining=()=>Math.max(1,deadline-Date.now());
+  // Permission dialogs count toward the same budget as location acquisition.
+  const bounded=promise=>new Promise((resolve,reject)=>{let done=false;const finish=(value,error)=>{if(done)return;done=true;clearTimeout(timeout);signal?.removeEventListener('abort',abort);error?reject(error):resolve(value);};const abort=()=>finish(null,cancelled()),timeout=setTimeout(()=>finish(null,new Error('GPS_TIMEOUT')),remaining());signal?.addEventListener('abort',abort,{once:true});if(signal?.aborted)abort();Promise.resolve(promise).then(value=>finish(value),error=>finish(null,error));});
   const limit=maxAccuracy==null?null:Math.max(1,Number(maxAccuracy));
   const recent=useRecent?recentGpsSample(12000):null;
   if(recent&&(!limit||recent.accuracy<=limit)){onProgress?.(recent);return recent;}
@@ -5655,22 +5660,27 @@ async function captureGps({maxAccuracy=null,maxWaitMs=15000,onProgress=null,useR
     onProgress?.(best);return !limit||sample.accuracy<=limit;
   };
   if(capGeo&&isNativeCapacitor()){
-    let p=typeof capGeo.checkPermissions==='function'?await withDeadline(capGeo.checkPermissions(),10000,'GPS_TIMEOUT'):null;
-    if(!locationGranted(p)&&typeof capGeo.requestPermissions==='function')p=await withDeadline(capGeo.requestPermissions({permissions:['location','coarseLocation']}),60000,'GPS_TIMEOUT');
-    if(limit&&!preciseLocationGranted(p)&&typeof capGeo.requestPermissions==='function')p=await withDeadline(capGeo.requestPermissions({permissions:['location']}),60000,'GPS_TIMEOUT');
+    let p=typeof capGeo.checkPermissions==='function'?await bounded(capGeo.checkPermissions()):null;
+    if(!locationGranted(p)&&typeof capGeo.requestPermissions==='function')p=await bounded(capGeo.requestPermissions({permissions:['location','coarseLocation']}));
+    if(limit&&!preciseLocationGranted(p)&&typeof capGeo.requestPermissions==='function')p=await bounded(capGeo.requestPermissions({permissions:['location']}));
+    if(signal?.aborted)throw cancelled();
+    if(Date.now()>=deadline)throw new Error('GPS_TIMEOUT');
     if(!locationGranted(p))throw new Error('PERMISSAO_LOCALIZACAO_NEGADA');
     if(limit&&p&&!preciseLocationGranted(p))throw new Error('GPS_PRECISAO_APROXIMADA');
     return await new Promise(async(resolve,reject)=>{
       const clearWatch=()=>{if(watchId!=null){try{void Promise.resolve(capGeo.clearWatch({id:watchId})).catch(()=>{});}catch(_e){}}};
-      const finish=(sample,err)=>{if(settled)return;settled=true;if(timer)clearTimeout(timer);if(fallbackTimer)clearTimeout(fallbackTimer);clearWatch();sample?resolve(sample):reject(err||lastError||new Error('GPS indisponível'));};
-      timer=setTimeout(()=>finish(best&&(!limit||best.accuracy<=limit)?best:null,limit?gpsAccuracyError(best,limit):(lastError||new Error('GPS indisponível'))),maxWaitMs);
-      if(typeof capGeo.getCurrentPosition==='function'){
+      const abort=()=>finish(null,cancelled());
+      const finish=(sample,err)=>{if(settled)return;settled=true;if(timer)clearTimeout(timer);if(fallbackTimer)clearTimeout(fallbackTimer);signal?.removeEventListener('abort',abort);clearWatch();sample?resolve(sample):reject(err||lastError||new Error('GPS indisponível'));};
+      timer=setTimeout(()=>finish(best&&(!limit||best.accuracy<=limit)?best:null,limit?gpsAccuracyError(best,limit):(lastError||new Error('GPS_TIMEOUT'))),remaining());
+      signal?.addEventListener('abort',abort,{once:true});if(signal?.aborted){abort();return;}
+      // Native getCurrentPosition has no cancellation API; cancellable stage captures use the watch only.
+      if(typeof capGeo.getCurrentPosition==='function'&&!signal){
         fallbackTimer=setTimeout(()=>{
           if(settled)return;
-          void Promise.resolve(capGeo.getCurrentPosition({enableHighAccuracy:true,timeout:Math.max(1000,maxWaitMs-5000),maximumAge:0}))
+          void Promise.resolve(capGeo.getCurrentPosition({enableHighAccuracy:true,timeout:remaining(),maximumAge:0}))
             .then(pos=>{if(settled||!pos)return;const sample=gpsSample(pos);if(accept(sample))finish(sample,null);})
             .catch(error=>{lastError=error;});
-        },Math.min(5000,Math.max(50,Math.floor(maxWaitMs/3))));
+        },Math.min(5000,Math.max(50,Math.floor(remaining()/3))));
       }
       try{
         watchId=await capGeo.watchPosition({enableHighAccuracy:true,timeout:maxWaitMs,maximumAge:0,minimumUpdateInterval:750},(pos,err)=>{if(err){lastError=err;return;}if(!pos)return;const sample=gpsSample(pos);if(accept(sample))finish(sample,null);});
@@ -5681,10 +5691,13 @@ async function captureGps({maxAccuracy=null,maxWaitMs=15000,onProgress=null,useR
   if(!navigator.geolocation)throw new Error('GPS indisponível');
   return await new Promise((resolve,reject)=>{
     let id=null;
-    const cleanup=()=>{if(timer)clearTimeout(timer);if(id!=null){try{navigator.geolocation.clearWatch(id);}catch(_e){}}};
+    const abort=()=>finish(null,cancelled());
+    const cleanup=()=>{if(timer)clearTimeout(timer);signal?.removeEventListener('abort',abort);if(id!=null){try{navigator.geolocation.clearWatch(id);}catch(_e){}}};
     const finish=(sample,err)=>{if(settled)return;settled=true;cleanup();sample?resolve(sample):reject(err||lastError||new Error('GPS indisponível'));};
-    timer=setTimeout(()=>finish(best&&(!limit||best.accuracy<=limit)?best:null,limit?gpsAccuracyError(best,limit):(lastError||new Error('GPS indisponível'))),maxWaitMs);
+    timer=setTimeout(()=>finish(best&&(!limit||best.accuracy<=limit)?best:null,limit?gpsAccuracyError(best,limit):(lastError||new Error('GPS_TIMEOUT'))),remaining());
+    signal?.addEventListener('abort',abort,{once:true});if(signal?.aborted){abort();return;}
     id=navigator.geolocation.watchPosition(pos=>{const sample=gpsSample(pos);if(accept(sample))finish(sample,null);},err=>{lastError=err;},{enableHighAccuracy:true,timeout:maxWaitMs,maximumAge:0});
+    if(settled)cleanup();
   });
 }
 function compressImage(file,max,quality){return new Promise((resolve,reject)=>{const img=new Image(),url=URL.createObjectURL(file);img.onload=()=>{let w=img.naturalWidth,h=img.naturalHeight;if(Math.max(w,h)>max){const s=max/Math.max(w,h);w=Math.round(w*s);h=Math.round(h*s);}const c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d').drawImage(img,0,0,w,h);c.toBlob(b=>{URL.revokeObjectURL(url);b?resolve(b):reject(new Error('Falha ao processar foto.'));},'image/jpeg',quality);};img.onerror=()=>{URL.revokeObjectURL(url);reject(new Error('Imagem inválida.'));};img.src=url;});}

@@ -11,7 +11,7 @@ before(async()=>{await fixture.init();vehicle=fixture.vehicle;otherVehicle=fixtu
 
 after(async()=>{if(process.env.DISB_PULL_VEHICLE_PREVIEW==='1'){
  await clearTrips();await db.exec('reset role;update public.pull_settings set checklist_enabled=false');const p=await plan();await as('vehicle');let trip=(await rpc('POST',`/plans/${p.id}/start`,command('START_TRIP'))).state;
- while(trip.nextStep?.executor===1)trip=(await rpc('POST',`/trips/${trip.id}/commands`,command('RECORD_STEP',{stageKey:trip.nextStep.key}))).state;
+ trip=(await rpc('POST',`/trips/${trip.id}/commands`,command('RECORD_STEP',{stageKey:trip.nextStep.key}))).state;
  const session=await rpc('GET','/auth/session'),catalog=await rpc('GET','/catalog'),plans=await rpc('GET','/plans'),trips=await rpc('GET','/trips',{}, {scope:'mine'});
  await as('admin');const admin={session:await rpc('GET','/auth/session'),catalog:await rpc('GET','/catalog')};
  await fs.writeFile(new URL('../tmp/pull-vehicle-preview-state.json',import.meta.url),JSON.stringify({session,catalog,plans,trips,admin}));}await db.close();});
@@ -31,18 +31,56 @@ test('o mesmo celular conclui a dupla, seus checklists e ocorrências com autori
  const answers=questions.map(q=>({questionId:q.id,answer:'OK',observation:''}));
  const start=command('START_TRIP',{answers,odometerKm:100,occurredAt:new Date(Date.now()-180000).toISOString()});
  let receipt=await rpc('POST',`/plans/${p.id}/start`,start),state=receipt.state;const tripId=state.id;assert.ok((await rpc('GET','/trips',{}, {scope:'mine'})).some(trip=>trip.id===tripId),'a viagem deve aparecer na operação da placa');
- assert.equal(state.operatorUserId,ids.vehicle);assert.equal(state.solo,false);assert.equal(state.driver2Id,ids.two);assert.equal((await rpc('POST',`/plans/${p.id}/start`,start)).duplicate,true);
- let sequence=0,sawD2=false,occurrenceDone=false;
+ assert.equal(state.operatorUserId,ids.vehicle);assert.equal(state.solo,false);assert.equal(state.driver2Id,ids.two);assert.equal(state.workflowVersion,4);assert.equal((await rpc('POST',`/plans/${p.id}/start`,start)).duplicate,true);
+ assert.ok(state.steps.every(step=>step.executor===1&&!step.key.startsWith('DRIVER_SWAP_')));
+ let sequence=0,occurrenceDone=false;
  while(state.nextStep){
   assert.equal(state.nextStep.responsibleUserId,ids.vehicle);
   if(state.pendingChecklist){const body=command('SUBMIT_CHECKLIST',{answers,odometerKm:101+sequence,checkpoint:state.pendingChecklist.checkpoint,occurredAt:new Date(Date.now()-170000+sequence++*1000).toISOString()});state=(await rpc('POST',`/trips/${tripId}/commands`,body)).state;continue;}
-  if(state.nextStep.executor===2){sawD2=true;assert.equal(state.nextStep.driverUserId,ids.two);}
-  if(sawD2&&!occurrenceDone){const id=randomUUID();state=(await rpc('POST',`/trips/${tripId}/commands`,command('START_OCCURRENCE',{occurrenceId:id,occurrenceType:'MEAL',occurredAt:new Date(Date.now()-170000+sequence++*1000).toISOString()}))).state;state=(await rpc('POST',`/trips/${tripId}/commands`,command('END_OCCURRENCE',{occurrenceId:id,occurredAt:new Date(Date.now()-170000+sequence++*1000).toISOString()}))).state;occurrenceDone=true;}
+  assert.equal(state.nextStep.executor,1);assert.equal(state.nextStep.driverUserId,ids.one);
+  if(sequence>=2&&!occurrenceDone){const id=randomUUID();state=(await rpc('POST',`/trips/${tripId}/commands`,command('START_OCCURRENCE',{occurrenceId:id,occurrenceType:'MEAL',occurredAt:new Date(Date.now()-170000+sequence++*1000).toISOString()}))).state;state=(await rpc('POST',`/trips/${tripId}/commands`,command('END_OCCURRENCE',{occurrenceId:id,occurredAt:new Date(Date.now()-170000+sequence++*1000).toISOString()}))).state;occurrenceDone=true;}
   state=(await rpc('POST',`/trips/${tripId}/commands`,command('RECORD_STEP',{stageKey:state.nextStep.key,occurredAt:new Date(Date.now()-170000+sequence++*1000).toISOString()}))).state;
  }
- assert.equal(state.status,'ARRIVED');assert.equal(state.events.length,10);assert.ok(state.events.every(event=>event.userId===ids.vehicle));assert.ok(sawD2&&occurrenceDone);assert.ok(state.checklists.some(run=>run.driverNo===2&&run.userId===ids.two));assert.ok(state.checklists.every(run=>run.recordedById===ids.vehicle));assert.equal(state.driver1Id,ids.one);assert.equal(state.driver2Id,ids.two);
+ assert.equal(state.status,'ARRIVED');assert.equal(state.events.length,8);assert.ok(state.events.every(event=>event.userId===ids.vehicle));assert.ok(occurrenceDone);assert.equal(state.checklists.length,1);assert.ok(state.checklists.every(run=>run.recordedById===ids.vehicle&&run.driverNo===1));assert.equal(state.driver1Id,ids.one);assert.equal(state.driver2Id,ids.two);
  await as('otherVehicle');await assert.rejects(rpc('GET',`/trips/${tripId}`),hasCode('FORBIDDEN'));assert.equal((await sql('select * from public.pull_trips where id=$1',[tripId])).length,0);
  await as('one');await assert.rejects(rpc('POST',`/trips/${tripId}/commands`,command('RECORD_STEP',{stageKey:'LOADING'})),hasCode('WRONG_OPERATOR'));
+});
+
+test('o fechamento semanal da placa exige somente o checklist de retorno, sem gates de troca',async()=>{
+ await clearTrips();await db.exec("reset role;update public.pull_settings set checklist_enabled=true;update public.pull_trips set next_started_at=ended_at where status='ARRIVED'");
+ const p=await plan(undefined,{weekPosition:'LAST'});await as('vehicle');let state=(await rpc('POST',`/plans/${p.id}/start`,command('START_TRIP'))).state;
+ const answers=state.checklistQuestions.map(q=>({questionId:q.id,answer:'OK'}));
+ assert.equal(state.checklists.length,0);assert.equal(state.checklistRequirements.length,1);assert.equal(state.checklistRequirements[0].afterAction,'ARRIVE_SUPPORT_RETURN');
+ const requirements=await sql('select * from public.pull_checklist_requirements($1)',[state.id]);assert.equal(requirements.length,1);assert.equal(requirements[0].after_action,'ARRIVE_SUPPORT_RETURN');assert.equal(requirements[0].driver_no,1);
+ await assert.rejects(rpc('POST',`/trips/${state.id}/commands`,command('RECORD_STEP',{stageKey:'DRIVER_SWAP_OUT'})),hasCode('STEP_OUT_OF_SEQUENCE'));
+ while(state.nextStep.key!=='ARRIVE_UNIT')state=(await rpc('POST',`/trips/${state.id}/commands`,command('RECORD_STEP',{stageKey:state.nextStep.key}))).state;
+ assert.equal(state.pendingChecklist.checkpoint,'D1_UNIT_LAST');
+ await assert.rejects(rpc('POST',`/trips/${state.id}/commands`,command('RECORD_STEP',{stageKey:'ARRIVE_UNIT'})),hasCode('CHECKLIST_PENDING'));
+ state=(await rpc('POST',`/trips/${state.id}/commands`,command('SUBMIT_CHECKLIST',{checkpoint:state.pendingChecklist.checkpoint,odometerKm:500,answers}))).state;
+ const finish=command('RECORD_STEP',{stageKey:'ARRIVE_UNIT'});state=(await rpc('POST',`/trips/${state.id}/commands`,finish)).state;
+ assert.equal(state.status,'ARRIVED');assert.equal(state.events.length,8);assert.equal(state.checklists.length,1);assert.equal((await rpc('POST',`/trips/${state.id}/commands`,finish)).duplicate,true);
+ await assert.rejects(sql('select public.pull_app_freeze($1)',[state.id]),/permission denied/);
+ await assert.rejects(sql('select public.pull_app_start($1,$2)',[p.id,JSON.stringify(command('START_TRIP'))]),/permission denied/);
+});
+
+test('aplicar a versão contínua preserva e conclui uma viagem de placa V3 já iniciada',async()=>{
+ const legacy=createPullVehicleFixture({continuous:false});await legacy.init();
+ try{
+  const p=await legacy.plan();await legacy.as('vehicle');const questions=(await legacy.rpc('GET','/catalog')).questions,answers=questions.map(q=>({questionId:q.id,answer:'OK'}));
+  let state=(await legacy.rpc('POST',`/plans/${p.id}/start`,legacy.command('START_TRIP',{answers,odometerKm:100}))).state;
+  assert.equal(state.workflowVersion,3);assert.equal(state.steps.length,10);
+  await legacy.db.exec('reset role');const before=(await legacy.sql('select * from public.pull_app_runtime where trip_id=$1',[state.id]))[0];
+  await legacy.db.exec(await legacy.read('supabase/migrations/20261208193701_pull_vehicle_continuous_cycle.sql'));
+  assert.deepEqual((await legacy.sql('select * from public.pull_app_runtime where trip_id=$1',[state.id]))[0],before);
+  await legacy.as('vehicle');state=await legacy.rpc('GET','/trips/'+state.id);
+  let sawD2=false;
+  while(state.nextStep){
+   if(state.nextStep.executor===2)sawD2=true;
+   const payload=state.pendingChecklist?{kind:'SUBMIT_CHECKLIST',checkpoint:state.pendingChecklist.checkpoint,odometerKm:110,answers}:{kind:'RECORD_STEP',stageKey:state.nextStep.key};
+   state=(await legacy.rpc('POST',`/trips/${state.id}/commands`,legacy.command(payload.kind,payload))).state;
+  }
+  assert.equal(state.status,'ARRIVED');assert.equal(state.workflowVersion,3);assert.equal(state.events.length,10);assert.ok(sawD2);assert.ok(state.checklists.some(row=>row.driverNo===2));assert.ok(state.events.every(row=>row.userId===legacy.ids.vehicle));
+ }finally{await legacy.db.close();}
 });
 
 test('fotos, notas e GPS continuam autorizados só para a conta da carreta da viagem',async()=>{

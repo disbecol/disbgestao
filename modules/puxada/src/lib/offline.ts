@@ -6,6 +6,21 @@ export interface UserData {schemaVersion?:number;deviceId:string;sequence:number
 export interface Persistence {read(userId:string):Promise<UserData|null>;update(userId:string,mutate:(data:UserData)=>void):Promise<UserData>}
 const clone=<T>(value:T):T=>structuredClone(value);
 const empty=():UserData=>({schemaVersion:2,deviceId:crypto.randomUUID(),sequence:0,snapshots:{},queue:{}});
+// Preparation metadata never travels to the server. Once sending starts the envelope is immutable.
+type PreparingEntry=QueueEntry&{preparingLocation?:boolean};
+const validState=(value:unknown,tripId:string):value is TripSnapshot=>{
+  const state=value as TripSnapshot|undefined;
+  return !!state&&state.id===tripId&&Number.isSafeInteger(state.revision)&&state.revision>=0&&
+    ['steps','events','occurrences','checklists'].every(key=>Array.isArray(state[key]));
+};
+function confirmsCommand(receipt:CommandReceipt,entry:QueueEntry){
+  if(!receipt||receipt.commandId!==entry.commandId||receipt.tripId!==entry.tripId||!validState(receipt.state,entry.tripId)||receipt.revision!==receipt.state.revision)return false;
+  const state=receipt.state,command=entry.command;
+  if(command.kind==='RECORD_STEP')return state.events.some(event=>event.stageKey===command.stageKey);
+  if(command.kind==='SUBMIT_CHECKLIST')return state.checklists.some(row=>row.checkpoint===command.checkpoint);
+  const occurrence=state.occurrences.find(row=>row.id===command.occurrenceId);
+  return !!occurrence&&(command.kind!=='END_OCCURRENCE'||occurrence.status==='CLOSED');
+}
 function migrateUser(value:UserData|undefined):UserData{
   const data=value||empty();data.schemaVersion=2;data.snapshots??={};data.queue??={};data.deviceId||=crypto.randomUUID();
   data.sequence=Math.max(Number(data.sequence)||0,...Object.values(data.queue).map(entry=>Number(entry.command?.deviceSequence)||0));
@@ -17,15 +32,19 @@ function migrateUser(value:UserData|undefined):UserData{
 export class IndexedDbPersistence implements Persistence {
   private connection?:Promise<IDBDatabase>;
   constructor(private name='disbgestao-puxada-offline-v1'){}
-  private db(){return this.connection??=new Promise<IDBDatabase>((resolve,reject)=>{
+  private db(){if(this.connection)return this.connection;let settled=false;const connection=new Promise<IDBDatabase>((resolve,reject)=>{
     if(typeof indexedDB==='undefined'){reject(new ApiError('STORAGE_UNAVAILABLE','O armazenamento local não está disponível.'));return;}
     const request=indexedDB.open(this.name,2);request.onupgradeneeded=()=>{
       const database=request.result;if(!database.objectStoreNames.contains('users'))database.createObjectStore('users');
       if(!database.objectStoreNames.contains('meta'))database.createObjectStore('meta');
       request.transaction!.objectStore('meta').put({schemaVersion:2},'schema');
     };
-    request.onerror=()=>reject(request.error);request.onblocked=()=>reject(new Error('Feche as outras abas para atualizar o armazenamento.'));request.onsuccess=()=>{request.result.onversionchange=()=>request.result.close();resolve(request.result);};
-  });}
+    request.onerror=()=>{settled=true;reject(request.error);};request.onblocked=()=>{settled=true;reject(new Error('Feche as outras abas para atualizar o armazenamento.'));};request.onsuccess=()=>{
+      const database=request.result;if(settled){database.close();return;}settled=true;
+      const reset=()=>{if(this.connection===connection)this.connection=undefined;};
+      database.onversionchange=()=>{reset();database.close();};database.onclose=reset;resolve(database);
+    };
+  });this.connection=connection;void connection.catch(()=>{if(this.connection===connection)this.connection=undefined;});return connection;}
   async read(userId:string){const db=await this.db();return new Promise<UserData|null>((resolve,reject)=>{
     const transaction=db.transaction('users','readonly'),request=transaction.objectStore('users').get(userId);let result:UserData|null=null;
     request.onsuccess=()=>{result=request.result||null;};transaction.oncomplete=()=>resolve(result);transaction.onerror=()=>reject(transaction.error);transaction.onabort=()=>reject(transaction.error);
@@ -86,25 +105,54 @@ export function projectTrip(server:TripSnapshot,entries:QueueEntry[],owner:strin
 
 export class TripStore {
   private owner='';private epoch=0;private data:UserData|null=null;private snapshots=new Map<string,TripSnapshot>();private listeners=new Set<()=>void>();
-  private ready:Promise<void>=Promise.resolve();private syncing=new Map<string,Promise<void>>();private loadVersion=new Map<string,number>();
+  private ready:Promise<void>=Promise.resolve();private readyFailed=false;private syncing=new Map<string,Promise<void>>();private loadVersion=new Map<string,number>();
   constructor(private persistence:Persistence=new IndexedDbPersistence(),private transport:Transport=defaultTransport,private online=()=>typeof navigator==='undefined'||navigator.onLine,private now=()=>Date.now()){}
-  configure(userId:string|null){const owner=userId||'';if(owner===this.owner)return this.ready;this.owner=owner;const epoch=++this.epoch;this.data=null;this.snapshots.clear();this.emit();
-    this.ready=(async()=>{if(!owner)return;const row=await this.persistence.update(owner,data=>{for(const entry of Object.values(data.queue))if(entry.status==='SENDING')entry.status='PENDING';});if(epoch!==this.epoch)return;this.accept(row);})();return this.ready;
+  configure(userId:string|null){const owner=userId||'';if(owner===this.owner&&!this.readyFailed)return this.ready;this.owner=owner;const epoch=++this.epoch;this.readyFailed=false;this.data=null;this.snapshots.clear();this.emit();
+    this.ready=(async()=>{if(!owner)return;const row=await this.persistence.update(owner,data=>{for(const entry of Object.values(data.queue)){
+      if(entry.status==='SENDING')entry.status='PENDING';
+      // A reload during GPS capture must recover the saved click, never wait for a dead callback.
+      delete (entry as PreparingEntry).preparingLocation;
+    }});if(epoch!==this.epoch)return;this.accept(row);})().catch(error=>{if(epoch===this.epoch)this.readyFailed=true;throw error;});return this.ready;
   }
   subscribe=(listener:()=>void)=>{this.listeners.add(listener);return()=>{this.listeners.delete(listener);};};
   getSnapshot=(tripId:string)=>this.snapshots.get(tripId)||null;
+  listSnapshots(){return clone([...this.snapshots.values()]);}
   pending(tripId:string){return clone(ordered(Object.values(this.data?.queue||{}).filter(entry=>entry.tripId===tripId)));}
   listPending(){return clone(ordered(Object.values(this.data?.queue||{})));}
   private emit(){for(const listener of this.listeners)listener();}
   private accept(data:UserData){this.data=clone(data);this.snapshots.clear();for(const [id,state] of Object.entries(data.snapshots))this.snapshots.set(id,projectTrip(state,this.pending(id),this.owner));this.emit();}
   private async mutate(mutate:(data:UserData)=>void){const owner=this.owner,epoch=this.epoch;if(!owner)throw new ApiError('UNAUTHORIZED','Entre para acessar suas viagens.');await this.ready;const data=await this.persistence.update(owner,mutate);if(epoch===this.epoch)this.accept(data);return data;}
+  /** Keep the confirmed start available offline before the UI discards its retry envelope. */
+  async acceptStartReceipt(value:CommandReceipt,expectedCommandId:string):Promise<TripSnapshot>{
+    const receipt=clone(value);await this.ready;const owner=this.owner,epoch=this.epoch;
+    if(!owner)throw new ApiError('UNAUTHORIZED','Entre para acessar suas viagens.');
+    const state=receipt?.state;
+    if(!expectedCommandId||receipt?.commandId!==expectedCommandId||!validState(state,receipt?.tripId)||receipt.revision!==state.revision||
+      (state.operatorUserId||state.driver1Id)!==owner||!state.events.some(event=>['START_TRIP','TRANSFER_START'].includes(event.stageKey)&&event.userId===owner))
+      throw new ApiError('INVALID_RECEIPT','O servidor não confirmou o início desta viagem. O pedido de início permanece neste aparelho.');
+    await this.mutate(data=>{const current=data.snapshots[state.id];if(!current||state.revision>=current.revision)data.snapshots[state.id]=state;});
+    if(owner!==this.owner||epoch!==this.epoch)throw new ApiError('CANCELLED','A sessão mudou. O início confirmado permanece salvo na conta original.');
+    return clone(this.getSnapshot(state.id)!);
+  }
   async load(tripId:string){await this.ready;if(!this.owner)throw new ApiError('UNAUTHORIZED','Entre para acessar suas viagens.');if(!this.online())return this.getSnapshot(tripId);
     const owner=this.owner,epoch=this.epoch,generation=(this.loadVersion.get(tripId)||0)+1;this.loadVersion.set(tripId,generation);
     const incoming=await this.transport.load(tripId);if(owner!==this.owner||epoch!==this.epoch||generation!==this.loadVersion.get(tripId))return this.getSnapshot(tripId);
-    if(incoming.id!==tripId||!Number.isSafeInteger(incoming.revision))throw new ApiError('INVALID_STATE','O estado da viagem não pôde ser confirmado.');
+    if(!validState(incoming,tripId))throw new ApiError('INVALID_STATE','O estado da viagem não pôde ser confirmado.');
     await this.mutate(data=>{const current=data.snapshots[tripId];if(!current||incoming.revision>=current.revision)data.snapshots[tripId]=clone(incoming);});return this.getSnapshot(tripId);
   }
-  async enqueue(tripId:string,payload:CommandPayload):Promise<QueueEntry>{await this.ready;const owner=this.owner;if(!owner)throw new ApiError('UNAUTHORIZED','Entre para registrar etapas.');let queued!:QueueEntry;
+  async enqueue(tripId:string,payload:CommandPayload):Promise<QueueEntry>{return this.enqueueCommand(tripId,payload,false);}
+  async beginLocationCommand(tripId:string,payload:CommandPayload):Promise<QueueEntry>{
+    return this.enqueueCommand(tripId,{...payload,occurredAt:payload.occurredAt||new Date(this.now()).toISOString(),location:null,locationStatus:'Unavailable'},true);
+  }
+  async completeLocationCommand(commandId:string,result:Pick<TripCommand,'location'|'locationStatus'>):Promise<void>{
+    const captured=clone(result);
+    await this.mutate(data=>{const entry=data.queue[commandId] as PreparingEntry|undefined;
+      // A recovered or previously attempted command must keep the exact bytes already sent.
+      if(!entry?.preparingLocation||entry.attempts>0)return;
+      entry.command.location=captured.location;entry.command.locationStatus=captured.locationStatus;delete entry.preparingLocation;
+    });
+  }
+  private async enqueueCommand(tripId:string,payload:CommandPayload,prepareLocation:boolean):Promise<QueueEntry>{await this.ready;const owner=this.owner;if(!owner)throw new ApiError('UNAUTHORIZED','Entre para registrar etapas.');let queued!:QueueEntry;
     payload=clone(payload);if(payload.kind==='START_OCCURRENCE'&&!payload.occurrenceId)payload.occurrenceId=crypto.randomUUID();
     await this.mutate(data=>{
       const existing=Object.values(data.queue).find(entry=>entry.tripId===tripId&&semantic(entry.command)===semantic(payload));if(existing){queued=clone(existing);return;}
@@ -138,23 +186,24 @@ export class TripStore {
         occurrenceId:payload.kind==='START_OCCURRENCE'?(payload.occurrenceId||crypto.randomUUID()):payload.occurrenceId,
         dependsOnCommandIds:[...new Set([...(payload.dependsOnCommandIds||[]),...prior.map(entry=>entry.commandId)])],location:payload.location||null,locationStatus:payload.location?payload.locationStatus||'Captured':payload.locationStatus||'Unavailable'};
       queued={commandId,tripId,userId:owner,kind:command.kind,lane:'operational',command,status:'PENDING',attempts:0,createdAt:new Date(this.now()).toISOString(),nextAttemptAt:0};data.queue[commandId]=queued;
+      if(prepareLocation)(queued as PreparingEntry).preparingLocation=true;
     });
     return clone(queued);
   }
   async sync(){await this.ready;if(!this.owner||!this.online())return;const trips=[...new Set(this.listPending().map(entry=>entry.tripId))];await Promise.all(trips.map(id=>this.syncTrip(id)));}
-  private syncTrip(tripId:string){const running=this.syncing.get(tripId);if(running)return running;const epoch=this.epoch,owner=this.owner;
-    const work=this.drain(tripId,owner,epoch).finally(()=>{if(this.syncing.get(tripId)===work)this.syncing.delete(tripId);});this.syncing.set(tripId,work);return work;
+  private syncTrip(tripId:string){const epoch=this.epoch,owner=this.owner,key=epoch+':'+tripId,running=this.syncing.get(key);if(running)return running;
+    const work=this.drain(tripId,owner,epoch).finally(()=>{if(this.syncing.get(key)===work)this.syncing.delete(key);});this.syncing.set(key,work);return work;
   }
   private async drain(tripId:string,owner:string,epoch:number){
     while(owner===this.owner&&epoch===this.epoch&&this.online()){
-      const entry=this.pending(tripId)[0];if(!entry||entry.status==='CONFLICT'||entry.nextAttemptAt>this.now())return;
+      const entry=this.pending(tripId)[0] as PreparingEntry|undefined;if(!entry||entry.preparingLocation||entry.status==='CONFLICT'||entry.nextAttemptAt>this.now())return;
       await this.mutate(data=>{const row=data.queue[entry.commandId];if(row){row.status='SENDING';row.attempts++;}});
       try{
         let receipt:CommandReceipt|undefined;
         if(entry.attempts>0&&this.transport.receipt){try{receipt=await this.transport.receipt(entry.commandId);}catch(error){if(!(error instanceof ApiError&&error.status===404))throw error;}}
         if(owner!==this.owner||epoch!==this.epoch)return;
         receipt??=await this.transport.send(tripId,clone(entry.command));
-        if(receipt.commandId!==entry.commandId||receipt.tripId!==tripId||receipt.state?.id!==tripId||!Number.isSafeInteger(receipt.revision))throw new ApiError('INVALID_RECEIPT','O servidor não confirmou este registro.');
+        if(!confirmsCommand(receipt,entry))throw new ApiError('INVALID_RECEIPT','O servidor não confirmou este registro.');
         if(owner!==this.owner||epoch!==this.epoch)return;
         await this.mutate(data=>{const current=data.snapshots[tripId];if(!current||receipt!.state.revision>=current.revision)data.snapshots[tripId]=clone(receipt!.state);delete data.queue[entry.commandId];});
       }catch(error){
@@ -162,7 +211,7 @@ export class TripStore {
         const apiError=error instanceof ApiError?error:new ApiError('NETWORK',error instanceof Error?error.message:'Falha de conexão.');
         const conflict=apiError.status>=400&&apiError.status<500&&![401,408,429].includes(apiError.status);
         await this.mutate(data=>{const row=data.queue[entry.commandId];if(!row)return;row.status=conflict?'CONFLICT':'PENDING';row.error=apiError.detail;row.errorCode=apiError.code;row.nextAttemptAt=conflict?0:this.now()+Math.min(30000,1000*2**Math.min(row.attempts,5));
-          const state=apiError.state as TripSnapshot|undefined;if(state?.id===tripId&&state.revision>=(data.snapshots[tripId]?.revision||0))data.snapshots[tripId]=clone(state);
+          const state=apiError.state;if(validState(state,tripId)&&state.revision>=(data.snapshots[tripId]?.revision||0))data.snapshots[tripId]=clone(state);
         });return;
       }
     }

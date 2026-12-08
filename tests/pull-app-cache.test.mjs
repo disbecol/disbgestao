@@ -7,7 +7,7 @@ test('a versão da ponte usada pela tela também é interceptada e carregada sem
  const html=fs.readFileSync(new URL('../index.html',import.meta.url),'utf8'),source=fs.readFileSync(new URL('../sw.js',import.meta.url),'utf8');
  const files=[...html.matchAll(/(?:src|href)="(src\/puxada\/app-[^"]+)"/g)].map(match=>match[1]);assert.equal(files.length,3);
  const scope='https://disbecol.test/disbgestao/',entries=new Map(),listeners={};
- const cache={addAll:async paths=>{for(const path of paths)entries.set(new URL(path,scope).href,new Response('cached:'+path));}};
+ const cache={addAll:async paths=>{const urls=Array.from(paths,path=>new URL(path,scope).href);assert.equal(urls.length,new Set(urls).size,'Cache.addAll rejeita URLs repetidas e impediria instalar o cache offline');for(const path of paths)entries.set(new URL(path,scope).href,new Response('cached:'+path));}};
  const sandbox={self:{registration:{scope},location:{origin:'https://disbecol.test'},addEventListener:(name,handler)=>listeners[name]=handler,skipWaiting(){}},URL,Request,Response,Set,console,caches:{open:async()=>cache,match:async request=>entries.get(typeof request==='string'?new URL(request,scope).href:request.url)?.clone()},fetch:async()=>{throw Error('offline');}};
  vm.runInNewContext(source,sandbox);let installed;listeners.install({waitUntil:promise=>installed=promise});await installed;
  for(const file of files){let result;listeners.fetch({request:{url:new URL(file,scope).href,method:'GET',mode:'cors',destination:file.endsWith('.css')?'style':'script'},respondWith:promise=>result=promise,waitUntil(){}});assert.ok(result,'arquivo não interceptado offline: '+file);assert.equal(await (await result).text(),'cached:'+file);}

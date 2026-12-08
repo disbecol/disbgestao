@@ -4,13 +4,13 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 import {webcrypto} from 'node:crypto';
 import {parseHTML} from 'linkedom';
-function bridge({response={},permissions=['PULL_TRIP'],error,wait,markup}={}){
+function bridge({response={},permissions=['PULL_TRIP'],error,wait,markup,captureLocation=async()=>({location:null,locationStatus:'Denied'})}={}){
  const calls=[],window={},context={user:{id:'user-one'},profile:{id:'user-one',active:true,name:'Motorista',role:'MOTORISTA_PUXADOR'},units:['Matriz'],unit:'Matriz',hasPerm:c=>permissions.includes(c)};
  context.sb={rpc(name,args){calls.push({name,args});return {abortSignal(){return this;},then:async resolve=>{if(wait)await wait;return resolve({data:structuredClone(response),error});}}},storage:{from:bucket=>({createSignedUrl:async path=>({data:{signedUrl:'https://private.test/'+bucket+'/'+path}})})}};
  const document=markup?parseHTML(markup).document:{getElementById:()=>({classList:{contains:()=>false}}),documentElement:{dataset:{theme:'dark'}}};
- const sandbox={window,document,MutationObserver:class{observe(){}},URL,Blob,crypto:webcrypto,setTimeout,clearTimeout,location:{origin:'https://disbecol.test'},Date};
+ const sandbox={window,document,MutationObserver:class{observe(){}},URL,Blob,crypto:webcrypto,AbortController,setTimeout,clearTimeout,location:{origin:'https://disbecol.test'},Date};
  vm.runInNewContext(fs.readFileSync(new URL('../src/puxada/app-bridge.js',import.meta.url),'utf8'),sandbox);
- window.DISB_PULL_INTEGRATION.configure({context:()=>context,openView(){},captureLocation:async()=>({location:null,locationStatus:'Denied'})});return {api:window.DISB_PULL_APP,integration:window.DISB_PULL_INTEGRATION,calls,context,document};
+ window.DISB_PULL_INTEGRATION.configure({context:()=>context,openView(){},captureLocation});return {api:window.DISB_PULL_APP,integration:window.DISB_PULL_INTEGRATION,calls,context,document};
 }
 test('offline identity comes from the current shared session and never from a standalone login',async()=>{
  const c=bridge();const session=await c.api.request('/auth/session');assert.equal(session.user.id,'user-one');assert.deepEqual(Array.from(session.user.allowedPages),['operations','history']);assert.equal(c.calls.length,0);
@@ -44,6 +44,15 @@ test('server errors preserve actionable status and only private signed paths bec
 });
 test('shared GPS denial is metadata, not a blocked operational command',async()=>{
  const c=bridge();const result=await c.api.captureLocation({timeoutMs:10});assert.equal(result.location,null);assert.equal(result.locationStatus,'Denied');
+});
+test('bridge deadline cancels the native capture even when its promise never settles',async()=>{
+ let nativeSignal;const c=bridge({captureLocation:(_timeout,signal)=>{nativeSignal=signal;return new Promise(()=>{});}});
+ const result=await c.api.captureLocation({timeoutMs:15});assert.equal(result.locationStatus,'TimedOut');assert.equal(nativeSignal.aborted,true);
+});
+test('leaving a stage cancels the native capture and an already aborted signal starts no GPS work',async()=>{
+ let calls=0,nativeSignal;const c=bridge({captureLocation:(_timeout,signal)=>{calls++;nativeSignal=signal;return new Promise(()=>{});}}),controller=new AbortController();
+ const capture=c.api.captureLocation({signal:controller.signal});await Promise.resolve();controller.abort();assert.equal((await capture).locationStatus,'Unavailable');assert.equal(nativeSignal.aborted,true);
+ await c.api.captureLocation({signal:controller.signal});assert.equal(calls,1);
 });
 test('navigation opens the requested page with one frame and never moves an existing browsing context',()=>{
  const c=bridge({permissions:['PULL_TRIP','PULL_PLAN'],markup:'<html><body><div id="appShell"><section id="view-puxada-app-operations"></section><section id="view-puxada-app-plans"></section></div></body></html>'});

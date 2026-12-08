@@ -3,7 +3,7 @@ import {randomUUID} from 'node:crypto';
 import {PGlite} from '@electric-sql/pglite';
 
 // Banco PostgreSQL isolado com as mesmas migrações e limites de acesso da Puxada.
-export function createPullVehicleFixture(){
+export function createPullVehicleFixture({continuous=true}={}){
 const db=new PGlite(),A='Matriz Caicó',B='Filial Pau dos Ferros';
 const ids=Object.fromEntries(['admin','one','two','vehicle','otherVehicle','wrongUnit'].map(name=>[name,randomUUID()]));
 const read=path=>fs.readFile(new URL('../../'+path,import.meta.url),'utf8');
@@ -39,6 +39,7 @@ await db.exec(await read('tests/fixtures/pull-app-base.sql'));
  await db.exec(await read('supabase/migrations/20261124112300_pull_tma_permission_access.sql'));
  await db.exec('create trigger guard_checklist before insert on public.pull_events for each row execute function public.guard_pull_checklist_step()');
  await db.exec(await read('supabase/migrations/20261130194339_pull_vehicle_phone_accounts.sql'));
+ if(continuous)await db.exec(await read('supabase/migrations/20261208193701_pull_vehicle_continuous_cycle.sql'));
  // Same row-level boundary as production; all test records remain in this local database.
  for(const table of ['pull_trips','pull_trip_plans','pull_events','pull_occurrences','pull_checklist_runs','pull_checklist_answers','pull_trip_attachments','pull_trip_invoices','pull_track_points','pull_trip_route_snapshots','pull_appointment_changes'])await db.exec('alter table public.'+table+' enable row level security;grant select on public.'+table+' to authenticated');
  await db.exec('grant usage on schema storage to authenticated;alter table storage.objects enable row level security;grant select,insert on storage.objects to authenticated');

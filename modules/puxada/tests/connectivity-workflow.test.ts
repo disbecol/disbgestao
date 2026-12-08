@@ -9,7 +9,7 @@ const database=createPullVehicleFixture();
 beforeAll(()=>database.init(),30000);afterAll(()=>database.db.close());
 const modes=['online','offline','slow','drop-before-commit','drop-after-commit','alternating-signal'] as const;
 type Mode=typeof modes[number];
-const variants=[{name:'dupla',type:'PULL',solo:false,stages:10},{name:'solo',type:'PULL',solo:true,stages:6},{name:'transferência',type:'TRANSFER',solo:true,stages:4}];
+const variants=[{name:'dupla contínua',type:'PULL',solo:false,stages:8},{name:'solo',type:'PULL',solo:true,stages:6},{name:'transferência',type:'TRANSFER',solo:true,stages:4}];
 const locationStatuses:LocationStatus[]=['Captured','Denied','TimedOut','Unavailable'];
 function postgresError(error:any){let detail;try{detail=JSON.parse(error.detail);}catch{/* Preserve unexpected SQL failures for diagnosis. */}return detail?.code?new ApiError(detail.code,detail.detail,detail.state,detail.status):error;}
 async function rpc(method:string,path:string,body:unknown={}){try{return await database.rpc(method,path,body);}catch(error){throw postgresError(error);}}
@@ -29,16 +29,18 @@ class FaultNetwork {
 }
 
 describe('viagem completa: IndexedDB real + comandos SQL da conta da placa',()=>{
- for(const variant of variants)for(const mode of modes)it(`${variant.name}: ${mode}, GPS alternado, reabertura e sincronização sem duplicar`,async()=>{
+ for(const variant of variants)for(const mode of modes)for(const gps of ['alternado','sem GPS'])it(`${variant.name}: ${mode}, ${gps}, reabertura e sincronização sem duplicar`,async()=>{
   await database.clearTrips();await database.db.exec("reset role;update public.pull_settings set checklist_enabled=true;update public.pull_trips set next_started_at=ended_at where status='ARRIVED'");
   const plan=await database.plan(undefined,{type:variant.type,solo:variant.solo});await database.as('vehicle');
   const questions=(await rpc('GET','/catalog')).questions,answers=questions.map((q:any)=>({questionId:q.id,answer:'OK',observation:''}));
+  // Starting a plan still requires connectivity; the durable outbox below covers the active cycle.
   const network=new FaultNetwork(mode),initial=await rpc('POST',`/plans/${plan.id}/start`,database.command('START_TRIP',{answers,odometerKm:100,occurredAt:new Date(network.clock-1000).toISOString()}));
   const id=initial.tripId,name='pull-connectivity-'+crypto.randomUUID(),makeStore=()=>new TripStore(new IndexedDbPersistence(name),network.transport,()=>network.connected,()=>network.clock);
   let store=makeStore();await store.configure(database.ids.vehicle);await store.load(id);network.connected=mode!=='offline';
   const expected=new Map<string,TripCommand>();let ordinal=0,occurrenceDone=false,reopened=false;
   const save=async(payload:CommandPayload)=>{
-   network.clock+=1000;const locationStatus=locationStatuses[ordinal++%locationStatuses.length],location=locationStatus==='Captured'?{latitude:-6.45,longitude:-37.1,accuracy:15,capturedAt:new Date(network.clock).toISOString(),source:'GPS' as const}:null;
+   network.clock+=1000;const locationStatus=gps==='sem GPS'?'Unavailable':locationStatuses[ordinal%locationStatuses.length];ordinal++;
+   const location=locationStatus==='Captured'?{latitude:-6.45,longitude:-37.1,accuracy:15,capturedAt:new Date(network.clock).toISOString(),source:'GPS' as const}:null;
    const entry=await store.enqueue(id,{...payload,location,locationStatus});expected.set(entry.commandId,entry.command);
    if(mode!=='offline')await store.sync();
    if(!reopened&&ordinal>=3){await store.configure(null);store=makeStore();await store.configure(database.ids.vehicle);reopened=true;}
@@ -55,8 +57,9 @@ describe('viagem completa: IndexedDB real + comandos SQL da conta da placa',()=>
   for(let attempts=0;store.pending(id).length&&attempts<100;attempts++){network.connected=true;network.clock+=60000;await store.sync();}
   const pending=store.pending(id);expect(pending.map(row=>({kind:row.kind,stage:row.command.stageKey,error:row.error}))).toEqual([]);
   await store.load(id);const final=store.getSnapshot(id)!;expect(final.status).toBe('ARRIVED');expect(final.events).toHaveLength(variant.stages);expect(new Set(final.events.map(event=>event.stageKey)).size).toBe(variant.stages);
-  expect(final.operatorUserId).toBe(database.ids.vehicle);expect(final.events.every(event=>event.userId===database.ids.vehicle)).toBe(true);expect(final.driver1Id).toBe(database.ids.one);if(!variant.solo)expect(final.driver2Id).toBe(database.ids.two);
-  expect(final.checklists.length).toBeGreaterThan(0);expect(final.checklists.every((row:any)=>row.recordedById===database.ids.vehicle)).toBe(true);if(!variant.solo)expect(final.checklists.some((row:any)=>row.driverNo===2&&row.userId===database.ids.two)).toBe(true);
+  expect(final.operatorUserId).toBe(database.ids.vehicle);expect(final.workflowVersion).toBe(4);expect(final.events.every(event=>event.userId===database.ids.vehicle)).toBe(true);expect(final.driver1Id).toBe(database.ids.one);if(!variant.solo)expect(final.driver2Id).toBe(database.ids.two);
+  expect(final.steps.every(step=>step.executor===1&&!step.key.startsWith('DRIVER_SWAP_'))).toBe(true);
+  expect(final.checklists.length).toBeGreaterThan(0);expect(final.checklists.every((row:any)=>row.recordedById===database.ids.vehicle&&row.driverNo===1)).toBe(true);
   expect(final.occurrences).toHaveLength(1);expect(final.occurrences[0].status).toBe('CLOSED');
   for(const command of expected.values()){
    const saved=await rpc('GET','/commands/'+command.commandId);expect(saved.commandId).toBe(command.commandId);expect(saved.tripId).toBe(id);

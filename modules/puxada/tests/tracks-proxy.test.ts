@@ -8,14 +8,14 @@ it('positions survive module reload and retry with the same IDs after lost respo
   let { trackQueue } = await import('../src/lib/tracks'); const owner = crypto.randomUUID(); trackQueue.configure(owner);
   await trackQueue.add(owner,'one',{latitude:-6,longitude:-37,accuracy:30,capturedAt:new Date().toISOString(),source:'GPS'});
   vi.resetModules(); ({ trackQueue } = await import('../src/lib/tracks')); trackQueue.configure(owner); connectivity.onLine=true;
-  const calls: any[]=[];let lose=true;vi.stubGlobal('fetch',vi.fn(async(_url,options)=>{calls.push(JSON.parse(options.body));if(lose){lose=false;throw Error('lost response');}return Response.json({accepted:1});}));
+  const calls: any[]=[];let lose=true;vi.stubGlobal('fetch',vi.fn(async(_url,options)=>{calls.push(JSON.parse(options.body));if(lose){lose=false;throw Error('lost response');}return Response.json({saved:1});}));
   await trackQueue.sync(owner);await trackQueue.sync(owner);await trackQueue.sync(owner);
   expect(calls).toHaveLength(2);expect(calls[1].points[0].id).toBe(calls[0].points[0].id);expect(calls[0].points[0].capturedAt).toBeTruthy();expect(calls[0].points[0].tripId).toBeUndefined();
 });
 it('new account cannot send a different account’s stored positions', async () => {
   const connectivity={onLine:false};vi.stubGlobal('navigator',connectivity);const {trackQueue}=await import('../src/lib/tracks');
   const old=crypto.randomUUID(),next=crypto.randomUUID();trackQueue.configure(old);await trackQueue.add(old,'old-trip',{latitude:-6,longitude:-37,capturedAt:new Date().toISOString(),source:'GPS'});
-  trackQueue.configure(next);connectivity.onLine=true;const fetcher=vi.fn(async()=>Response.json({accepted:1}));vi.stubGlobal('fetch',fetcher);await trackQueue.sync(old);await trackQueue.sync(next);expect(fetcher).not.toHaveBeenCalled();
+  trackQueue.configure(next);connectivity.onLine=true;const fetcher=vi.fn(async()=>Response.json({saved:1}));vi.stubGlobal('fetch',fetcher);await trackQueue.sync(old);await trackQueue.sync(next);expect(fetcher).not.toHaveBeenCalled();
 });
 it('Pages proxy preserves private cookies and prevents API caching', async () => {
   const fetcher=vi.fn(async()=>new Response('{"ok":true}',{headers:{'Set-Cookie':'puxada.session=example; Domain=api.example.com; Path=/; Secure; HttpOnly; SameSite=Lax','Cache-Control':'public, max-age=100'}}));vi.stubGlobal('fetch',fetcher);

@@ -30,8 +30,9 @@
  }
  const hash=async blob=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',await blob.arrayBuffer()))].map(b=>b.toString(16).padStart(2,'0')).join('');
  async function captureLocation({timeoutMs=10000,signal}={}){
-  const c=context(),epoch=generation;let timer,abort;const stopped=new Promise(resolve=>{timer=setTimeout(()=>resolve({location:null,locationStatus:'TimedOut'}),Math.min(10000,Math.max(1,timeoutMs)));abort=()=>resolve({location:null,locationStatus:'Unavailable'});if(signal?.aborted)abort();else signal?.addEventListener('abort',abort,{once:true});});
-  try{const result=await Promise.race([options.captureLocation(Math.min(10000,Math.max(1,timeoutMs))).catch(error=>({location:null,locationStatus:/denied|permiss|negad/i.test(error?.message||'')?'Denied':'Unavailable'})),stopped]);assertCurrent(c,epoch);return result;}finally{clearTimeout(timer);signal?.removeEventListener('abort',abort);}
+  const c=context(),epoch=generation,controller=new AbortController(),limit=Math.min(10000,Math.max(1,Number(timeoutMs)||10000));let timer,abort;
+  const stopped=new Promise(resolve=>{timer=setTimeout(()=>{resolve({location:null,locationStatus:'TimedOut'});controller.abort();},limit);abort=()=>{resolve({location:null,locationStatus:'Unavailable'});controller.abort();};if(signal?.aborted)abort();else signal?.addEventListener('abort',abort,{once:true});});
+  try{const result=await Promise.race([Promise.resolve().then(()=>controller.signal.aborted?{location:null,locationStatus:'Unavailable'}:options.captureLocation(limit,controller.signal)).catch(error=>({location:null,locationStatus:/denied|permiss|negad/i.test(error?.message||'')?'Denied':/timeout/i.test(error?.message||'')?'TimedOut':'Unavailable'})),stopped]);assertCurrent(c,epoch);return result;}finally{controller.abort();clearTimeout(timer);signal?.removeEventListener('abort',abort);}
  }
  async function upload(c,url,form,signal){
   const segments=url.pathname.split('/').filter(Boolean),tripId=segments[1],kind=segments[2],file=form.get('file'),clientId=String(form.get('clientId')||'');
