@@ -1,10 +1,11 @@
 import {describe,it,expect} from 'vitest';
 import {escalaFixture} from './escala-fixture';
-import {generateMonth,plusDays,validatePlan,weekday} from '../src/escala/engine';
+import {generateMonth,plusDays,validatePlan,weekday,officialHolidays} from '../src/escala/engine';
 import {dailyPeople,personAt,personRole} from '../src/escala/person-policy';
 import {weeklyRest} from '../src/escala/legal-policy';
 import {redrawPlan} from '../src/escala/redraw';
 import {restGoal,staffingGoal} from '../src/escala/staffing-policy';
+import {assignRest} from '../src/escala/rest-assignment';
 import type {MonthPlan} from '../src/escala/model';
 
 function fixture(){
@@ -80,14 +81,16 @@ describe('metas de pessoas de folga de segunda a sexta',()=>{
  });
  it('feriado útil não ocupa meta de descanso e o sábado usa apenas quem folgou em dia útil comum',()=>{
   const state=fixture();state.holidays=[{id:'holiday',date:'2027-02-08',name:'Feriado de teste',kind:'MUNICIPAL',source_url:'',automatic:false,enabled:true,operates:false,previous_saturday:false,confirmed:true,revision:1}];
+  expect(()=>generateMonth(state,'2027-02-01','monday-holiday')).toThrow(/Ajustes para datas específicas/);
+  state.rules.daily_staffing!.dates={'2027-02-02':{drivers:2,helpers:3},'2027-02-03':{drivers:2},'2027-02-09':{drivers:0,helpers:0}};
   const {plan,issues}=generateMonth(state,'2027-02-01','monday-holiday');
   expect(issues.filter(i=>['CONSECUTIVE_REST','PERSON_WEEKLY_REST','DOUBLE_REST'].includes(i.code))).toEqual([]);expect(available(plan,'2027-02-08','DRIVER')).toBe(0);expect(available(plan,'2027-02-08','HELPER')).toBe(0);
   // Saturday before a closed Monday would form three consecutive rests.
   // Tuesday after that Monday is also ineligible (Sunday/Monday/Tuesday).
   expect(available(plan,'2027-02-06','DRIVER')).toBe(8);expect(available(plan,'2027-02-06','HELPER')).toBe(13);
   expect(off(plan,'2027-02-09','DRIVER')).toBe(0);expect(off(plan,'2027-02-09','HELPER')).toBe(0);
-  expect(issues.some(i=>i.code==='REST_TARGET_SURPLUS')).toBe(true);
-  expect(issues.some(i=>i.code==='REST_TARGET_SHORTAGE'&&i.date==='2027-02-09')).toBe(true);
+  expect(issues.some(i=>i.code==='REST_TARGET_SURPLUS')).toBe(false);
+  expect(issues.some(i=>i.code==='REST_TARGET_SHORTAGE'&&i.date==='2027-02-09')).toBe(false);
   for(const person of state.staff){const week=plan.days.slice(7,14);expect(week.filter(day=>personAt(day,person.id)!.mode==='REST')).toHaveLength(3);expect(week.filter(day=>weeklyRest(state,day.date,personAt(day,person.id)))).toHaveLength(2);}
  });
  it('preserva o ajuste de uma pessoa sem congelar os outros motoristas e ajudantes daquele dia',()=>{
@@ -100,3 +103,6 @@ describe('metas de pessoas de folga de segunda a sexta',()=>{
   expect(changed).toEqual({DRIVER:true,HELPER:true});expect(first).toEqual(before);
  });
 });
+
+it('o distribuidor não cria capacidade extra para acomodar pessoas sem vaga',()=>{const people=Array.from({length:5},(_,i)=>({id:'p'+i,days:[{day:1,cost:0}]}));const result=assignRest(people,[1,0,0,0,0,0]);expect(result.flow).toBe(1);expect(result.assignments.size).toBe(1);});
+for(const unit of ['Matriz','Filial'])it(unit+': Natal respeita exceções por data em novos sorteios e mantém o padrão das outras semanas',()=>{const state=fixture();state.rules.daily_staffing={mode:'REST',weekdays:Object.fromEntries([1,2,3,4,5].map(d=>[String(d),{drivers:unit==='Matriz'&&[1,5].includes(d)?2:1,helpers:unit==='Matriz'&&[1,5].includes(d)?3:2}])),dates:unit==='Matriz'?{'2026-12-22':{drivers:2,helpers:4},'2026-12-23':{drivers:2,helpers:3},'2026-12-24':{drivers:2,helpers:3}}:{'2026-12-21':{drivers:2,helpers:3},'2026-12-22':{drivers:3,helpers:4},'2026-12-23':{drivers:3,helpers:4},'2026-12-24':{drivers:3,helpers:3}},closed_saturdays:['2027-01-02']};if(unit==='Filial'){state.teams=[];state.memberships=[];const drivers=state.staff.filter(p=>personRole(p.job)==='DRIVER'),helpers=state.staff.filter(p=>personRole(p.job)==='HELPER').slice(0,14);state.staff=[...drivers,{...drivers[0],id:'extra-driver',name:'Motorista adicional'},...helpers];}state.holidays=[...officialHolidays(2026),...officialHolidays(2027)].map((h,i)=>({...h,id:'holiday-'+i,revision:1}));const before=structuredClone(state);for(let n=0;n<20;n++){const {plan,issues}=generateMonth(state,'2026-12-01',unit+'-'+n);expect(issues.filter(i=>/REST_TARGET|REST_CAPACITY|CONSECUTIVE_REST|PERSON_WEEKLY|DOUBLE_REST|SUNDAY/.test(i.code))).toEqual([]);for(const d of plan.days)if(weekday(d.date)>0&&weekday(d.date)<6&&d.date!=='2026-12-25'&&d.date<'2026-12-28')for(const role of ['DRIVER','HELPER'] as const)expect(off(plan,d.date,role)).toBe(restGoal(state.rules,d.date,role));expect(plan.days.find(d=>d.date==='2026-12-26')!.people!.filter(p=>!p.fixed_team_id).every(p=>p.mode==='ROUTE')).toBe(true);}expect(state).toEqual(before);});

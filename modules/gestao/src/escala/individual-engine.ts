@@ -6,7 +6,11 @@ import {weeklyRest,legalRuleIssues} from './legal-policy.ts';
 import {assignRest,type RestChoice} from './rest-assignment.ts';
 import {staffingGoal,restGoal,operationalClosed,closedWeekSaturday} from './staffing-policy.ts';
 import {baselineMode,extendsRestSequence,restSequenceIssues} from './rest-sequences.ts';
-export const INDIVIDUAL_ALGORITHM='escala-individual-7-rest-sequences';
+export const INDIVIDUAL_ALGORITHM='escala-individual-8-strict-rest-targets';
+export class RestCapacityError extends Error {
+ readonly week:string;readonly role:'DRIVER'|'HELPER';readonly missing:number;
+ constructor(week:string,role:'DRIVER'|'HELPER',missing:number){super('Semana de '+week.split('-').reverse().join('/')+': faltam '+missing+' vaga(s) de folga para '+(role==='DRIVER'?'motoristas':'ajudantes')+' sem exceder as quantidades configuradas nem formar três descansos seguidos. Revise as quantidades em Configurações → Ajustes para datas específicas. Não foi criada uma nova distribuição; os ajustes atuais foram mantidos.');this.name='RestCapacityError';this.week=week;this.role=role;this.missing=missing;}
+}
 const startWeek=(date:string)=>plusDays(date,-((weekday(date)+6)%7));
 const works=(d:PersonDuty|undefined)=>d?.mode==='ROUTE'||d?.mode==='RESERVE';
 const closed=(s:EscalaState,date:string)=>operationalClosed(s.rules,date)||s.holidays.some(h=>h.date===date&&h.enabled&&h.kind!=='OPTIONAL'&&!h.operates);
@@ -58,10 +62,9 @@ export function generateIndividualMonth(state:EscalaState,month:string,seed:stri
    // If staffing and weekly rest are incompatible, keep the weekly rest and
    // flag the staffing shortfall for review rather than silently overworking.
    if(result.flow<choices.length)result=assignRest(choices,[...limits,choices.length]);
-   // Registered closures can rule out Saturday. Keep the second weekly rest
-   // using the least possible weekday overflow and surface target conflicts.
-   // Unsafe choices are never restored by this fallback.
-   if(result.flow<choices.length)result=assignRest(choices,[...limits,choices.length],100000000);
+   // Configured weekday quantities are hard limits. A failed draw must keep
+   // the previous draft and request date-specific adjustments, never overflow.
+   if(result.flow<choices.length)throw new RestCapacityError(start,role,choices.length-result.flow);
    for(const [id,dow]of result.assignments){const date=week[dow-1],assignment=peopleByDay.get(date)!.find(p=>p.person.id===id)!;assignment.mode='REST';assignment.weekly_rest=true;}
   }
   for(const date of week.filter(d=>d>=month&&d<=end)){

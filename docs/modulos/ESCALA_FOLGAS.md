@@ -6,13 +6,13 @@ Sábado e domingo não têm limite de quantidade de pessoas de folga. Desde 08/1
 
 O sábado continua complementar: quem recebe a folga semanal em dia útil fica escalado no sábado; os demais recebem a folga no sábado. Os grupos fixos mantêm sábado/domingo. Domingo é descanso de todos. Feriado útil sem operação não consome a folga semanal do revezamento e ignora a meta dessa data. Férias e afastamentos não contam como folga programada.
 
-O gerador usa as metas possíveis e o histórico de equilíbrio. Se a combinação não couber no quadro disponível, ou conflitar com ajustes preservados, apresenta pendências em vez de retirar o descanso semanal. A aprovação depende de resolver as pendências; o rascunho pode ser salvo para revisão. Pessoas sem nenhum dia permitido não aumentam artificialmente o tamanho do sorteio.
+O gerador respeita as quantidades configuradas como limites da distribuição automática e usa o histórico de equilíbrio. Quando não há vagas suficientes para garantir a folga semanal sem formar três descansos programáveis seguidos, interrompe o novo sorteio e mantém o rascunho anterior. A mensagem identifica a semana, a função e quantas vagas faltam; revise as quantidades nos ajustes por data. Conflitos em ajustes manuais preservados continuam como pendências que bloqueiam a aprovação.
 
 ## Descanso consecutivo e feriados cadastrados
 
 O sorteio não acrescenta uma folga que crie ou prolongue três dias seguidos de descanso. Considera domingos, feriados habilitados sem operação e os calendários vizinhos salvos ou os rascunhos locais válidos, inclusive na virada do ano. Feriados desativados, opcionais ou com operação não são tratados como fechamento. Férias e afastamentos não são contados como folga programada nessa regra.
 
-Sábado/domingo/segunda e domingo/feriado de segunda/terça são exemplos de combinações bloqueadas. O gerador também verifica a semana seguinte antes de conceder um sábado quando a segunda é a única opção possível, considerando metas e trabalho manualmente preservado. Se for necessário exceder uma meta útil para manter as duas folgas sem criar uma ponte, o rascunho informa o excesso e aguarda revisão. Não libera uma combinação proibida nem elimina o descanso para esconder o conflito.
+Sábado/domingo/segunda e domingo/feriado de segunda/terça são exemplos de combinações bloqueadas. O gerador também verifica a semana seguinte antes de conceder um sábado quando a segunda é a única opção possível, considerando metas e trabalho manualmente preservado. Desde 08/12/2026, o sorteio não aumenta uma meta por conta própria para acomodar as folgas. A gestão deve registrar quantidades específicas para a semana afetada pelo feriado antes de concluir a nova distribuição. Não libera uma combinação proibida nem substitui o rascunho por um sorteio incompleto.
 
 Domingos, fechamentos e sábados das equipes fixas continuam obrigatórios. Se esses próprios dias formarem um bloco de três ou mais descansos, o sorteio mantém o bloco e impede folgas extras nas extremidades. Ajustes manuais, dias bloqueados e realizados não são reescritos: sequências evitáveis ficam como pendência nominal com o intervalo de datas, também no servidor, bloqueando a aprovação.
 
@@ -20,7 +20,7 @@ Domingos, fechamentos e sábados das equipes fixas continuam obrigatórios. Se e
 
 Configurações permite cadastrar **Sábados sem operação**, separados dos feriados. Nessas semanas, sábado e domingo são as duas folgas normais, e as metas úteis ficam suspensas. O trabalho manual preservado nesse sábado gera pendência. Fechamentos não entram no saldo individual de privilégios. O cadastro usa `daily_staffing.closed_saturdays` e é compartilhado por unidade.
 
-Na Matriz, 02/01/2027 foi cadastrado sem operação por instrução da gestão. 26/12/2026 permanece operacional para adiantamento das rotas. O cadastro de feriados continua sendo a fonte dos feriados e da indicação de adiantamento no sábado anterior.
+Na Matriz e na Filial, 02/01/2027 foi cadastrado sem operação por instrução da gestão. 26/12/2026 permanece operacional para adiantamento das rotas. O cadastro de feriados continua sendo a fonte dos feriados e da indicação de adiantamento no sábado anterior.
 
 ## Cores nos PDFs
 

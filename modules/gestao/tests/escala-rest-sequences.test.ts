@@ -4,6 +4,8 @@ import {generateMonth,officialHolidays,plusDays,validatePlan,weekday} from '../s
 import {dailyPeople,personAt,personRole} from '../src/escala/person-policy';
 import {weeklyRest} from '../src/escala/legal-policy';
 import {extendsRestSequence,mandatoryRest} from '../src/escala/rest-sequences';
+import {prepareEscalaDraft} from '../src/escala/draft-policy';
+import {RestCapacityError} from '../src/escala/individual-engine';
 import {restLedger} from '../src/escala/fairness';
 import type {EscalaState,MonthPlan,PlanDay} from '../src/escala/model';
 
@@ -14,6 +16,7 @@ function fixture(){
  s.staff=s.staff.filter(p=>!['team-8-person-2','team-9-person-2','team-10-person-2'].includes(p.id));
  s.holidays=[...officialHolidays(2026),...officialHolidays(2027)].map((h,i)=>({...h,id:'h'+i,revision:1}));
  s.rules.daily_staffing={mode:'REST',weekdays:{'1':{drivers:2,helpers:3},'2':{drivers:1,helpers:2},'3':{drivers:1,helpers:2},'4':{drivers:1,helpers:2},'5':{drivers:2,helpers:3}},dates:{}};
+ for(const date of ['2026-11-17','2026-12-22','2026-12-29']){s.rules.daily_staffing!.dates[date]={drivers:2,helpers:4};s.rules.daily_staffing!.dates[plusDays(date,1)]={drivers:2,helpers:3};s.rules.daily_staffing!.dates[plusDays(date,2)]={drivers:2,helpers:3};}
  return s;
 }
 function noAvoidableRun(s:EscalaState,days:PlanDay[]){
@@ -50,10 +53,10 @@ describe('descanso contínuo nas viradas e nos feriados cadastrados',()=>{
    noAvoidableRun(s,all);
   }
  });
- it('considera feriado de sexta e permite exceder meta útil com pendência, sem tirar a segunda folga',()=>{
-  const s=fixture(),{plan,issues}=generateMonth(s,'2026-12-01','christmas');
+ it('feriado de sexta exige ajuste explícito por data, sem exceder a meta nem tirar a segunda folga',()=>{
+  const s=fixture(),before=structuredClone(s);s.rules.daily_staffing!.dates={};expect(()=>generateMonth(s,'2026-12-01','christmas')).toThrow(RestCapacityError);expect(s.rules.daily_staffing!.dates).toEqual({});s.rules.daily_staffing!.dates=before.rules.daily_staffing!.dates;const {plan,issues}=generateMonth(s,'2026-12-01','christmas');
   for(const p of s.staff.filter(p=>!s.memberships.some(m=>m.staff_id===p.id)))expect(personAt(plan.days.find(d=>d.date==='2026-12-26'),p.id)?.mode).toBe('ROUTE');
-  expect(issues.some(i=>i.code==='REST_TARGET_SURPLUS'&&i.date!=='2026-12-25')).toBe(true);
+  expect(issues.some(i=>i.code==='REST_TARGET_SURPLUS')).toBe(false);
   expect(issues.some(i=>['CONSECUTIVE_REST','PERSON_WEEKLY_REST'].includes(i.code))).toBe(false);
   twoWeeklyRests(s,plan);noAvoidableRun(s,plan.days);
  });
@@ -103,6 +106,7 @@ describe('descanso contínuo nas viradas e nos feriados cadastrados',()=>{
  });
  it('feriado na segunda evita o sábado anterior mesmo ao gerar o mês isolado',()=>{
   const s=fixture();s.holidays=[{...s.holidays[0],date:'2027-03-01',name:'Feriado cadastrado',enabled:true,operates:false}];
+  s.rules.daily_staffing!.dates['2027-02-23']={drivers:2,helpers:3};
   const {plan,issues}=generateMonth(s,'2027-02-01','next-holiday');
   expect(dailyPeople(plan.days.find(d=>d.date==='2027-02-27')!).filter(p=>!p.fixed_team_id).every(p=>p.mode==='ROUTE')).toBe(true);
   expect(issues.some(i=>i.code==='CONSECUTIVE_REST')).toBe(false);
@@ -129,3 +133,5 @@ describe('descanso contínuo nas viradas e nos feriados cadastrados',()=>{
   expect(next.issues.filter(i=>['REST_TARGET_SURPLUS','PERSON_WEEKLY_REST','CONSECUTIVE_REST'].includes(i.code))).toEqual([]);
  });
 });
+
+it('recuperação de versão antiga mantém o rascunho quando as metas de feriado precisam ser revistas',()=>{const state=fixture(),old=generateMonth(state,'2027-02-01','old').plan;old.algorithm_version='escala-individual-7-rest-sequences';state.holidays.push({...state.holidays[0],id:'feb-friday',date:'2027-02-05',name:'Feriado de teste',enabled:true,operates:false});state.rules.daily_staffing!.dates={};const before=structuredClone(old),prepared=prepareEscalaDraft(state,old);expect(prepared.updated).toBe(false);expect(prepared.blocked).toMatch(/Ajustes para datas específicas/);expect(prepared.plan?.days).toEqual(before.days);expect(old).toEqual(before);});

@@ -21,3 +21,5 @@ Testes de modelo cobrem sáb/dom/seg, feriados ativos/inativos/com operação, N
 As consultas de segurança mantiveram somente as categorias de alertas preexistentes; as novas funções auxiliares têm execução revogada para acesso direto, autorização explícita nas operações e `search_path` definido.
 
 Resultado final: 163 testes de modelo e 100 testes de integração/banco/PDF passaram. Build TypeScript/Vite e verificação de diff passaram. Edge validou 1440/390 px em temas claro/escuro, com metas, complemento do sábado, preservação manual e limpeza/recuperação; mais dois cenários de fechamento operacional conferiram adicionar/remover sábado, duas folgas e preservação de metas, sem erros de página. A consulta autenticada em produção confirmou os dois feriados fechados e seis dias adjacentes de dezembro ao abrir janeiro. Os contadores de segurança permaneceram em 13/10/77/188/1 para as cinco categorias previamente existentes.
+
+Atualização de 08/12/2026: a permissão de exceder automaticamente metas úteis foi removida. Consulte VALIDACAO_ESCALA_LIMITES_2026_12_08.md para o comportamento atual e os ajustes por data aprovados pela gestão.
