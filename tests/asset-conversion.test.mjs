@@ -63,3 +63,5 @@ test('PDF de contagem já finalizada recalcula lançamentos históricos sem alte
   }
   assert.deepEqual(entries, original);
 });
+
+test('transparente converte as 24 unidades confirmadas sem inventar proporção de lastro ou palete',()=>{const row={sap_code:null,asset_code:null,description:'GFA TRANSPARENTE 600ML',pallet_gfa:1,layer_gfa:9,box_gfa:8,units:50,loose:3};assert.deepEqual(conversion.normalize(row),{...row,box_gfa:10,units:2});assert.deepEqual(conversion.normalize({...row,description:undefined,product_description:'GFA TRANSPARENTE 600ML'}),{...row,description:undefined,product_description:'GFA TRANSPARENTE 600ML',box_gfa:10,units:2});});

@@ -4,6 +4,7 @@
   const types = [
     {key:'g300',label:'Garrafeiras de 300ml',unitsPerCrate:23,value:69.5,bottleValue:1.5},
     {key:'g600_green',label:'Garrafeiras 600ml Verde',unitsPerCrate:24,value:83,bottleValue:2},
+    {key:'g600_clear',label:'Garrafeira de 600 ml transparente',unitsPerCrate:24,value:83,bottleValue:2},
     {key:'g600_brown',label:'Garrafeiras 600ml Marrom',unitsPerCrate:24,value:71,bottleValue:1.5},
     {key:'g_litrao',label:'Garrafeiras de Litrão',unitsPerCrate:12,value:59,bottleValue:1.5},
     {key:'keg30',label:'Barris de Chopp 30L',unitsPerCrate:0,value:400},

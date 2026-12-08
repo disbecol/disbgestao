@@ -1,10 +1,11 @@
 (() => {
   'use strict';
 
-  // Fonte: ativo.xlsx, aba Planilha1. Apenas os seis ativos já cadastrados.
+  // Fonte: ativo.xlsx, aba Planilha1. Capacidade da transparente confirmada pelo usuário em 08/12/2026.
   const conversions = [
     ['27983', '30491', 'CERVEJA 600ML', 24, 7, 6],
     ['786238', '30491', 'GFA VERDE 600ML', 24, 7, 6],
+    [null, null, 'GFA TRANSPARENTE 600ML', 24, null, null],
     ['28741', '296156', 'CERVEJA 300ML', 23, 10, 9],
     ['188006', '188005', 'CERVEJA 1 LITRO', 12, 10, 5],
     ['235894', '188005', 'GUARANA 1 LITRO', 12, 10, 5],
@@ -27,10 +28,14 @@
     let pallets = Number(result.pallet_gfa || 0);
     boxes += Math.floor(units / factors.unitsPerBox);
     units %= factors.unitsPerBox;
-    layers += Math.floor(boxes / factors.boxesPerLayer);
-    boxes %= factors.boxesPerLayer;
-    pallets += Math.floor(layers / factors.layersPerPallet);
-    layers %= factors.layersPerPallet;
+    if (factors.boxesPerLayer) {
+      layers += Math.floor(boxes / factors.boxesPerLayer);
+      boxes %= factors.boxesPerLayer;
+    }
+    if (factors.layersPerPallet) {
+      pallets += Math.floor(layers / factors.layersPerPallet);
+      layers %= factors.layersPerPallet;
+    }
     return { ...result, units, box_gfa: boxes, layer_gfa: layers, pallet_gfa: pallets };
   }
 
