@@ -13,3 +13,5 @@ Migração `20261208110643_escala_weekday_limits_only.sql`: metas de sábado de 
 # Filial: investigação do salvamento
 
 Na Filial Pau dos Ferros, dezembro/2026 possui rascunho individual salvo, revisão 4. Foram testados o reenvio desse rascunho e um novo sorteio de 31 dias/25 pessoas com os dados atuais da unidade: ambos salvaram dentro de transações revertidas, incluindo pendências RULES_REVIEW e REST_CAPACITY. Nenhuma distribuição ou configuração real foi sobrescrita. A mensagem apresentada no navegador foi solicitada para diagnosticar a falha específica relatada.
+
+Conferida também a queda de conexão depois da confirmação do servidor: a resposta confirmada atualiza o registro exibido antes da recarga, preservando o status salvo quando a consulta seguinte falha. O teste adicional passou junto aos 59 testes da interface de Devoluções.
