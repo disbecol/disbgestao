@@ -7,6 +7,7 @@ export const operationalClosed=(rules:Pick<Rules,'daily_staffing'>,date:string)=
 export const closedWeekSaturday=(rules:Pick<Rules,'daily_staffing'>,date:string)=>operationalClosed(rules,plusDays(date,5-((weekday(date)+6)%7)));
 export function staffingGoal(rules:Pick<Rules,'daily_staffing'>,date:string,role:'DRIVER'|'HELPER'):number|null{
  if(weekday(date)===0||operationalClosed(rules,date))return 0;
+ if(weekday(date)===6)return null;
  if(weekday(date)<6&&closedWeekSaturday(rules,date))return null;
  if(rules.daily_staffing?.mode==='REST')return null;
  const key=role==='DRIVER'?'drivers':'helpers',config=rules.daily_staffing,value=config?.dates?.[date]?.[key]??config?.weekdays?.[String(weekday(date))]?.[key];

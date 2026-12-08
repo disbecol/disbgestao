@@ -48,6 +48,12 @@ before(async()=>{
  await db.exec('reset role');await db.exec(read(migration));await as();
 });
 after(()=>db.close());
+test('limites de quantidade se aplicam apenas a dias úteis, inclusive nas configurações legadas',async()=>{
+ await db.exec('reset role');await db.exec(read('supabase/migrations/20261208110643_escala_weekday_limits_only.sql'));await as();
+ const config={mode:'AVAILABLE',weekdays:{'1':{drivers:8,helpers:14},'6':{drivers:10,helpers:17}},dates:{'2027-02-06':{drivers:10,helpers:17}}};
+ const rows=await owner("select escala_private.staffing_goal($1::jsonb,'2027-02-06','drivers') saturday_driver,escala_private.staffing_goal($1::jsonb,'2027-02-06','helpers') saturday_helper,escala_private.staffing_goal($1::jsonb,'2027-02-07','drivers') sunday,escala_private.staffing_goal($1::jsonb,'2027-02-08','drivers') monday",[JSON.stringify(config)]);
+ assert.deepEqual(rows[0],{saturday_driver:null,saturday_helper:null,sunday:0,monday:8});
+});
 
 async function fixture(label){
  const unit='Sequência '+label;

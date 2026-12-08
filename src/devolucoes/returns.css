@@ -68,3 +68,22 @@
 .rt-status.rt-radius-INSIDE{background:#e8f5ed;color:#216545}.rt-status.rt-radius-OUTSIDE{background:#fbecef;color:#a32e40}.rt-status.rt-radius-PENDING{background:#fcf3de;color:#806018}
 :root[data-theme="dark"] .rt-workspace .rt-track .rt-radius-fill-inside{background:#79d0a7}:root[data-theme="dark"] .rt-workspace .rt-track .rt-radius-fill-outside{background:#f19ca8}:root[data-theme="dark"] .rt-workspace .rt-track .rt-radius-fill-pending{background:#efd39d}
 :root[data-theme="dark"] .rt-status.rt-radius-INSIDE{background:#1e372d;color:#a8e4c3}:root[data-theme="dark"] .rt-status.rt-radius-OUTSIDE{background:#3d252d;color:#ffc0c7}:root[data-theme="dark"] .rt-status.rt-radius-PENDING{background:#3a3020;color:#efd39d}
+/* Manual monitoring statuses: distinct from report matching and audit state. */
+#appShell .rt-workspace .rt-monitor-table table{min-width:1720px}
+#appShell .rt-workspace .rt-monitor-table td[data-label="Data"]{min-width:86px;white-space:nowrap}
+#appShell .rt-workspace .rt-monitor-table td[data-label="Status"]{min-width:172px;width:172px}
+#appShell .rt-workspace .rt-monitor-status{display:inline-block;box-sizing:border-box;border:1px solid var(--border);border-radius:8px;padding:7px 10px;font-size:11px;font-weight:600;line-height:1.4;white-space:nowrap;background:var(--surface-soft);color:var(--text)}
+#appShell .rt-workspace select.rt-monitor-status{width:100%;min-height:36px;padding-right:28px;cursor:pointer;font-family:inherit}
+#appShell .rt-workspace .rt-monitor-status-select{min-width:166px;max-width:200px}
+#appShell .rt-workspace select.rt-monitor-status:disabled{cursor:wait;opacity:.7}
+#appShell .rt-workspace .rt-monitor-status:focus-visible{outline:2px solid var(--rt-accent);outline-offset:2px}
+#appShell #view-returns-monitoring .rt-monitor-status.rt-monitor-EM_TRATAMENTO{background:#e8f0ff;color:#164b91;border-color:#b7cff4}
+#appShell #view-returns-monitoring .rt-monitor-status.rt-monitor-AGUARDANDO_REPASSE{background:#f0eaff;color:#6136a3;border-color:#d4c2f5}
+#appShell #view-returns-monitoring .rt-monitor-status.rt-monitor-DEVOLVIDO{background:#ffe9ec;color:#a3233e;border-color:#f2bdc8}
+#appShell #view-returns-monitoring .rt-monitor-status.rt-monitor-PARCIAL{background:#fff4c2;color:#735300;border-color:#e8d37e}
+#appShell #view-returns-monitoring .rt-monitor-status.rt-monitor-REVERTIDO{background:#e5f5ec;color:#176241;border-color:#b1dcc4}
+:root[data-theme="dark"] #appShell #view-returns-monitoring .rt-monitor-status.rt-monitor-EM_TRATAMENTO{background:#182e4b;color:#b7d7ff;border-color:#3b5b84}
+:root[data-theme="dark"] #appShell #view-returns-monitoring .rt-monitor-status.rt-monitor-AGUARDANDO_REPASSE{background:#312246;color:#dcc8ff;border-color:#624584}
+:root[data-theme="dark"] #appShell #view-returns-monitoring .rt-monitor-status.rt-monitor-DEVOLVIDO{background:#40252e;color:#ffc4cf;border-color:#80505b}
+:root[data-theme="dark"] #appShell #view-returns-monitoring .rt-monitor-status.rt-monitor-PARCIAL{background:#3a321b;color:#ffe39b;border-color:#79652f}
+:root[data-theme="dark"] #appShell #view-returns-monitoring .rt-monitor-status.rt-monitor-REVERTIDO{background:#1c362b;color:#b2e7c8;border-color:#426e56}

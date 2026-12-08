@@ -7,6 +7,7 @@ const db=new PGlite(),A='Matriz Caicó',B='Filial Pau dos Ferros',admin=randomUU
 const migration=await readFile(new URL('../supabase/87_delivery_returns.sql',import.meta.url),'utf8');
 const moduleNamesFix=await readFile(new URL('../supabase/migrations/20261123105236_module_settings_names_compatibility.sql',import.meta.url),'utf8');
 const monitoringMigration=await readFile(new URL('../supabase/90_returns_driver_monitoring.sql',import.meta.url),'utf8');
+const monitoringStatusMigration=await readFile(new URL('../supabase/migrations/20261208110636_returns_monitoring_manual_status.sql',import.meta.url),'utf8');
 const prioritiesMigration=await readFile(new URL('../supabase/91_returns_priorities.sql',import.meta.url),'utf8');
 const priorityRoutesMigration=await readFile(new URL('../supabase/92_returns_priority_routes.sql',import.meta.url),'utf8');
 const googlePrioritiesMigration=await readFile(new URL('../supabase/93_returns_google_priorities.sql',import.meta.url),'utf8');
@@ -47,6 +48,7 @@ before(async()=>{
  try{await db.exec(priorityRoutesMigration);}catch(e){throw Error(`${e.message}; linha ${priorityRoutesMigration.slice(0,Number(e.position||1)).split('\n').length}; ${e.where||''}`);}
  try{await db.exec(googleMigration);}catch(e){throw Error(`${e.message}; linha ${googleMigration.slice(0,Number(e.position||1)).split('\n').length}; ${e.where||''}`);}
  try{await db.exec(googlePrioritiesMigration);}catch(e){throw Error(`${e.message}; linha ${googlePrioritiesMigration.slice(0,Number(e.position||1)).split('\n').length}; ${e.where||''}`);}
+ await db.exec(monitoringStatusMigration);
  for(const code of ['RETURNS_VIEW','RETURNS_EDIT','RETURNS_IMPORT'])await query('insert into user_permissions values($1,$2,true)',[editor,code]);
  await query("insert into user_permissions values($1,'RETURNS_VIEW',true)",[viewer]);
 });
@@ -70,8 +72,10 @@ test('reexecutar a instalação inicial é bloqueado antes de sobrescrever funç
  assert.equal((await query("select md5(prosrc) hash from pg_proc where oid='public.returns_priority_routes(text,date)'::regprocedure"))[0].hash,before);
  assert.equal((await query("select active from module_settings where module_name='Pedidos'"))[0].active,false);
 });
-const monitoringData=(over={})=>({operation_date:'2026-11-01',customer_code:'42',map_number:'1',branch:'MATRIZ',customer_name:'Cliente exemplo',city:'Caicó',seller:'Vendedor',driver:'Motorista',driver_reason:'PDV fechado',driver_treatment:'Cliente ausente',...over});
+const monitoringData=(over={})=>({operation_date:'2026-11-01',customer_code:'42',map_number:'1',branch:'MATRIZ',customer_name:'Cliente exemplo',city:'Caicó',seller:'Vendedor',driver:'Motorista',driver_reason:'PDV fechado',driver_treatment:'Cliente ausente',status:'EM_TRATAMENTO',...over});
 const saveMonitoring=(id,rev,data,op=randomUUID(),unit=A)=>rpc('returns_save_monitoring',[id,unit,rev,op,JSON.stringify(data)]);
+const setMonitoringStatus=(id,rev,status,op=randomUUID(),unit=A)=>rpc('returns_set_monitoring_status',[id,unit,rev,op,status]);
+
 const priorityData=(over={})=>({priority_date:'2026-11-21',customer_code:'900',customer_name:'Cliente prioridade',city:'Caicó',seller:'Valter',order_amount_cents:12345,visit_day:'Sexta-feira',off_route:true,focus_client:true,reason:'Acompanhar devolução',...over});
 const savePriority=(id,rev,data,op=randomUUID(),unit=A)=>rpc('returns_save_priority',[id,unit,rev,op,JSON.stringify(data)]);
 const priorityRecord=(over={})=>{const p=priorityData(over),operation_date=p.priority_date;return {row_key:`${operation_date}~${p.customer_code}`,operation_date,priority_date:operation_date,customer_code:p.customer_code,customer_name:p.customer_name,city:p.city,seller:p.seller,order_amount_cents:p.order_amount_cents,visit_day:p.visit_day,off_route:p.off_route,focus_client:p.focus_client,reason:p.reason};};
@@ -277,4 +281,38 @@ test('correção de cidades recusa uma função modificada sem sobrescrevê-la',
  await db.exec("begin;create or replace function public.returns_enrich(p_unit text,p_data jsonb) returns jsonb language sql as $$select p_data||jsonb_build_object('city','Customizada')$$;");
  try{await assert.rejects(()=>db.exec(cityRestore),/RETURNS_CITY_SOURCE_CHANGED/);}finally{await db.exec('rollback');}
  assert.equal((await query("select md5(prosrc) hash from pg_proc where oid='public.returns_enrich(text,jsonb)'::regprocedure"))[0].hash,before);
+});
+
+test('Monitoramento exige uma escolha manual válida e mantém os cinco status ao salvar',async()=>{
+ await as();for(const status of ['',null,'UNKNOWN',5])await assert.rejects(()=>saveMonitoring(randomUUID(),0,monitoringData({customer_code:randomUUID(),status})),/INVALID_MONITORING_STATUS/);
+ const missing=monitoringData({customer_code:randomUUID()});delete missing.status;await assert.rejects(()=>saveMonitoring(randomUUID(),0,missing),/INVALID_MONITORING_STATUS/);
+ for(const status of ['EM_TRATAMENTO','AGUARDANDO_REPASSE','DEVOLVIDO','PARCIAL','REVERTIDO']){const saved=await saveMonitoring(randomUUID(),0,monitoringData({customer_code:randomUUID(),status}));assert.equal(saved.status,status);}
+});
+test('trocar somente o status preserva campos, autoria e auditoria, sem criar devolução auditada',async()=>{
+ await as(editor);const id=randomUUID(),created=await saveMonitoring(id,0,monitoringData({customer_code:randomUUID()})),casesBefore=(await query('select count(*)::int n from delivery_return_cases'))[0].n;
+ const changed=await setMonitoringStatus(id,created.revision,'PARCIAL');assert.equal(changed.status,'PARCIAL');assert.equal(changed.revision,created.revision+1);assert.equal(changed.updated_by,editor);assert.equal(changed.updated_by_name,'Analista');
+ for(const field of ['operation_date','customer_code','map_number','branch','customer_name','city','seller','driver','driver_reason','driver_treatment','created_by','created_at'])assert.equal(changed[field],created[field],field);
+ const audit=(await query('select previous,next from delivery_return_monitoring_audit where monitoring_id=$1 order by id desc limit 1',[id]))[0];assert.equal(audit.previous.data.status,'EM_TRATAMENTO');assert.equal(audit.next.data.status,'PARCIAL');assert.equal((await query('select count(*)::int n from delivery_return_cases'))[0].n,casesBefore);
+});
+test('status direto respeita revisão e reenvio idempotente, inclusive após outra atualização',async()=>{
+ await as();const id=randomUUID(),created=await saveMonitoring(id,0,monitoringData({customer_code:randomUUID()})),op=randomUUID(),first=await setMonitoringStatus(id,created.revision,'DEVOLVIDO',op);
+ assert.deepEqual(await setMonitoringStatus(id,created.revision,'DEVOLVIDO',op),first);
+ await assert.rejects(()=>setMonitoringStatus(id,created.revision,'REVERTIDO',op),/MONITORING_OPERATION_CONFLICT/);
+ await assert.rejects(()=>setMonitoringStatus(id,created.revision,'REVERTIDO'),/MONITORING_VERSION_CONFLICT/);
+ const second=await saveMonitoring(id,first.revision,monitoringData({customer_code:created.customer_code,status:'DEVOLVIDO',driver_treatment:'Nova tratativa'}));assert.deepEqual(await setMonitoringStatus(id,created.revision,'DEVOLVIDO',op),first);
+ const snapshot=await rpc('returns_monitoring_snapshot',[A,'2026-11-01','2026-11-30']);assert.equal(snapshot.monitoring.find(r=>r.id===id).revision,second.revision);assert.equal(snapshot.monitoring.find(r=>r.id===id).driver_treatment,'Nova tratativa');
+});
+test('status direto não concede gravação a consulta, anônimo ou outra unidade e rejeita valores inválidos',async()=>{
+ await as();const id=randomUUID(),created=await saveMonitoring(id,0,monitoringData({customer_code:randomUUID()}));
+ for(const status of ['',null,'INVALID'])await assert.rejects(()=>setMonitoringStatus(id,created.revision,status),/INVALID_MONITORING_STATUS/);
+ await assert.rejects(()=>setMonitoringStatus(randomUUID(),1,'REVERTIDO'),/MONITORING_NOT_FOUND/);
+ await assert.rejects(()=>setMonitoringStatus(id,created.revision,'REVERTIDO',randomUUID(),B),/FORBIDDEN/);
+ await as(viewer);await assert.rejects(()=>setMonitoringStatus(id,created.revision,'REVERTIDO'),/FORBIDDEN/);
+ await db.exec('reset role;set role anon');await assert.rejects(()=>setMonitoringStatus(id,created.revision,'REVERTIDO'),/permission denied/);await as();
+});
+test('registro legado sem status pode receber classificação e continua separado da correspondência no relatório',async()=>{
+ await as();const id=randomUUID(),created=await saveMonitoring(id,0,monitoringData({customer_code:randomUUID()}));await db.exec('reset role');await query("update delivery_return_monitoring set data=data-'status' where id=$1",[id]);await as();
+ const before=await rpc('returns_monitoring_snapshot',[A,'2026-11-01','2026-11-30']);assert.equal(before.monitoring.find(r=>r.id===id).status,undefined);
+ const changed=await setMonitoringStatus(id,created.revision,'EM_TRATAMENTO');assert.equal(changed.status,'EM_TRATAMENTO');
+ const after=await rpc('returns_monitoring_snapshot',[A,'2026-11-01','2026-11-30']);assert.equal(after.monitoring.find(r=>r.id===id).found_in_report,false);
 });

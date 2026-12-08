@@ -141,3 +141,9 @@ Acrescentar os indicadores do acompanhamento: aguardando repasse, devolvido, rev
 4. No Monitoramento, selecionar um motivo pergunta se deseja inserir a justificativa padrão correspondente; o texto pode ser editado e, ao recusar, o relato atual é preservado. Em Devoluções auditadas, importar as tratativas ou cadastrar uma auditoria para uma devolução existente; buscar cliente/data e escolher o mapa quando houver mais de um. Editar e Histórico permanecem disponíveis após salvar, sem controle de status.
 
 As bases do Google substituem suas próprias linhas nos meses recebidos, preservando períodos anteriores e dados de outras origens. Abas totalmente vazias não excluem dados. As importações antigas por arquivo permanecem preservadas. Percentuais por rota usam a base diária da unidade e são suspensos ao filtrar cidade, motorista, motivo ou pesquisa. Metas são configuradas por mês, sem assumir as metas de novembro para outros meses.
+# Status do Monitoramento — 08/12/2026
+
+O Monitoramento exige escolher manualmente um status ao cadastrar ou editar o apontamento. A lista geral tem uma coluna **Status**, com alteração direta para quem possui RETURNS_EDIT. Cores: Em tratamento azul; Aguardando repasse roxo; Devolvido vermelho; Devolvido parcial amarelo; Revertido verde. Consulta mostra a classificação sem conceder edição.
+
+O status operacional é independente de “Encontrada no relatório”. Os registros antigos sem classificação permanecem como “Selecionar status”, sem inferência a partir da planilha. A busca de pedidos e as atualizações de dados preservam a escolha manual. Mudanças diretas alteram apenas o status, com revisão, autoria, auditoria e operação idempotente; falhas mantêm o valor anterior e permitem nova tentativa. As migrações não reclassificam registros antigos.
+

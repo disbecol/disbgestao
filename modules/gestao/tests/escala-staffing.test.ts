@@ -6,6 +6,15 @@ import {staffingGoal} from '../src/escala/staffing-policy';
 function fixture(){const state=escalaFixture();state.individual_enabled=true;state.teams=state.teams.slice(0,2).map(t=>({...t,fixed_group:true}));state.memberships=state.memberships.slice(0,6).map(m=>({...m,origin:'MANUAL' as const,draw_month:null}));state.staff=state.staff.filter(p=>!['team-8-person-2','team-9-person-2','team-10-person-2'].includes(p.id));return state;}
 const available=(plan:ReturnType<typeof generateMonth>['plan'],date:string,job:string)=>plan.days.find(d=>d.date===date)!.people!.filter(p=>p.person.job===job&&['ROUTE','RESERVE'].includes(p.mode)).length;
 describe('QLP configurável e novo sorteio dos dois grupos',()=>{
+ it('sábado e domingo não têm limite de pessoas de folga, inclusive com metas antigas de sábado',()=>{
+  const state=fixture();state.rules.daily_staffing={mode:'AVAILABLE',weekdays:{'6':{drivers:10,helpers:17}},dates:{'2027-02-06':{drivers:10,helpers:17}}};
+  const {plan,issues}=generateMonth(state,'2027-02-01','no-weekend-limits');
+  expect(staffingGoal(state.rules,'2027-02-06','DRIVER')).toBeNull();expect(staffingGoal(state.rules,'2027-02-06','HELPER')).toBeNull();expect(staffingGoal(state.rules,'2027-02-07','DRIVER')).toBe(0);
+  for(const day of plan.days.filter(d=>[0,6].includes(new Date(d.date+'T12:00:00Z').getUTCDay())))expect(issues.filter(i=>i.date===day.date&&/REST_CAPACITY|REST_TARGET|QLP_/.test(i.code))).toEqual([]);
+  expect(plan.days[6].people!.every(p=>p.mode==='REST')).toBe(true);
+  for(const row of plan.days[5].people!)row.mode='REST';
+  expect(validatePlan(state,plan).filter(i=>i.date==='2027-02-06'&&/REST_CAPACITY|REST_TARGET|QLP_/.test(i.code))).toEqual([]);
+ });
  it('atende 8 motoristas e 14 ajudantes na segunda e usa a exceção por data sem alterar o padrão de outros dias',()=>{
   const state=fixture();state.rules.daily_staffing={weekdays:{'1':{drivers:8,helpers:14}},dates:{'2027-02-08':{drivers:9,helpers:15}}};const {plan,issues}=generateMonth(state,'2027-02-01','goals');expect(available(plan,'2027-02-01','Motorista')).toBe(8);expect(available(plan,'2027-02-01','Ajudante')).toBe(14);expect(available(plan,'2027-02-08','Motorista')).toBe(9);expect(available(plan,'2027-02-08','Ajudante')).toBe(15);expect(available(plan,'2027-02-02','Motorista')).toBe(9);expect(issues).toEqual([]);expect(staffingGoal(state.rules,'2027-02-07','DRIVER')).toBe(0);
  });

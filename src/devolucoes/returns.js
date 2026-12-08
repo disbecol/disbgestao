@@ -2,6 +2,7 @@
 (function(root,factory){const api=factory();if(typeof module==='object'&&module.exports)module.exports=api;else root.DISB_RETURNS=api;})(typeof globalThis!=='undefined'?globalThis:this,()=>{
   'use strict';
   const STATUS={AGUARDANDO_REPASSE:'Aguardando repasse',DEVOLVIDO:'Devolvido',PARCIAL:'Devolução parcial',REVERTIDO:'Revertido'};
+  const MONITORING_STATUS={EM_TRATAMENTO:'Em tratamento',AGUARDANDO_REPASSE:'Aguardando repasse',DEVOLVIDO:'Devolvido',PARCIAL:'Devolvido parcial',REVERTIDO:'Revertido'};
   const PENALTY_STATUS={BLOQUEAR:'Bloquear',BLOQUEADO:'Bloqueado',LIBERAR:'Liberar',LIBERADO:'Liberado pós bloqueio'};
   const FOLLOWUP_VIEWS=['returns-summary','returns-panel','returns-city','returns-clients','returns-new-clients','returns-sellers','returns-team','returns-reasons','returns-radius'];
   const VIEWS={
@@ -312,5 +313,5 @@
     const groups=field=>{const map=new Map();for(const r of selected){const label=(field==='city'?cityLabel(r[field]):text(r[field]))||'Não informado',key=norm(label);if(!map.has(key))map.set(key,{label,rows:[]});const g=map.get(key);g.label=preferredLabel(g.label,label);g.rows.push(r);}return [...map.values()].map(g=>({label:g.label,...counts(g.rows)})).sort((a,b)=>b.outside-a.outside||b.total-a.total||a.label.localeCompare(b.label,'pt-BR'));};
     return {available:true,rows:selected,totals:counts(selected),drivers:groups('driver'),cities:groups('city')};
   }
-  return {STATUS,PENALTY_STATUS,RADIUS_STATUS,VIEWS,FOLLOWUP_VIEWS,text,norm,reasonKey,reasonLabel,cityLabel,labels,esc,identifier,day,number,cents,volume,dateShift,ratio,csv,treatmentImport,treatmentPaste,report,orders,journeys,routeTotals,routeReport,priorities,customers,filterRows,totals,occurrences,registrationAge,grouped,analytics,rlpAnalysis,radiusAnalysis,toCSV,customerDay};
+  return {STATUS,MONITORING_STATUS,PENALTY_STATUS,RADIUS_STATUS,VIEWS,FOLLOWUP_VIEWS,text,norm,reasonKey,reasonLabel,cityLabel,labels,esc,identifier,day,number,cents,volume,dateShift,ratio,csv,treatmentImport,treatmentPaste,report,orders,journeys,routeTotals,routeReport,priorities,customers,filterRows,totals,occurrences,registrationAge,grouped,analytics,rlpAnalysis,radiusAnalysis,toCSV,customerDay};
 });

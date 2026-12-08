@@ -2,6 +2,8 @@
 
 Em Escala → Entrega → Configurações, **Folgas de segunda a sexta** informa quantos motoristas e ajudantes devem folgar em cada dia útil. É uma quantidade de folgas programadas, sem converter pelo total estático do cadastro. Campos vazios mantêm o automático de até um motorista e dois ajudantes; zero é aceito. As exceções por data também aceitam somente segunda a sexta.
 
+Sábado e domingo não têm limite de quantidade de pessoas de folga. Desde 08/12/2026, metas legadas de QLP por sábado também são ignoradas pelo sorteio e pela validação. Domingo continua sendo descanso comum, e sábados explicitamente cadastrados sem operação permanecem fechados. As validações de descanso semanal e demais conflitos continuam próprias de cada pessoa; não impõem um limite de pessoas de folga no fim de semana.
+
 O sábado continua complementar: quem recebe a folga semanal em dia útil fica escalado no sábado; os demais recebem a folga no sábado. Os grupos fixos mantêm sábado/domingo. Domingo é descanso de todos. Feriado útil sem operação não consome a folga semanal do revezamento e ignora a meta dessa data. Férias e afastamentos não contam como folga programada.
 
 O gerador usa as metas possíveis e o histórico de equilíbrio. Se a combinação não couber no quadro disponível, ou conflitar com ajustes preservados, apresenta pendências em vez de retirar o descanso semanal. A aprovação depende de resolver as pendências; o rascunho pode ser salvo para revisão. Pessoas sem nenhum dia permitido não aumentam artificialmente o tamanho do sorteio.

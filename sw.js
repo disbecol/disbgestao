@@ -23,7 +23,7 @@ STATIC.push('src/queixas/queixas.css?v=7','src/queixas/queixas.js?v=1.8.1-seller
 STATIC.push('src/escala/escala.css?v=1.8.1-weekday-rest');
 STATIC.push('src/forms/forms.css?v=1.8.1','src/forms/forms.js?v=1.8.1');
 STATIC.push('src/shared/workspace-theme.css?v=1.8.1','src/avarias/damage-review.css?v=1.8.1','src/shared/workspace-theme.js?v=1.8.1','assets/fonts/dm-sans-latin.woff2','assets/fonts/dm-sans-latin-ext.woff2','assets/fonts/manrope-latin.woff2','assets/fonts/manrope-latin-ext.woff2');
-STATIC.push('src/devolucoes/returns.js?v=1.8.2-rlp','src/devolucoes/returns-google.js?v=1.8.1','src/devolucoes/returns-file.js?v=1.8.1','src/devolucoes/returns-ui.js?v=1.8.2-penalty-period','src/devolucoes/returns.css?v=1.8.1','vendor/fflate.min.js');
+STATIC.push('src/devolucoes/returns.js?v=1.8.1-monitor-status-20261208','src/devolucoes/returns-google.js?v=1.8.1','src/devolucoes/returns-file.js?v=1.8.1','src/devolucoes/returns-ui.js?v=1.8.1-monitor-status-20261208','src/devolucoes/returns.css?v=1.8.1-monitor-status-20261208','vendor/fflate.min.js');
 STATIC.push('src/avarias/damage-list.css?v=1.8.1-cards-v5');
 STATIC.push('src/escala/vacations.css?v=1.8.1-capacity-auto');
 STATIC.push('src/shared/sellers.js?v=1.8.1-seller-base');
@@ -52,7 +52,7 @@ STATIC.push('src/shared/screen-design.js?v=1.8.1-queixas','src/shared/screen-des
 STATIC.push('src/estoque/fefo-reports.js?v=1.8.1-fefo-reports');
 // BEGIN GENERATED FRONTEND ASSETS
 STATIC.push(...[
-  "src/gestao-app/forms-react.js?v=1.8.1-26cfba3b867f"
+  "src/gestao-app/forms-react.js?v=1.8.1-8a0ce6d2e190"
 ]);
 // END GENERATED FRONTEND ASSETS
 const STATIC_URLS=new Set(STATIC.map(path=>new URL(path,self.registration.scope).href));
