@@ -69,7 +69,7 @@
 :root[data-theme="dark"] .rt-workspace .rt-track .rt-radius-fill-inside{background:#79d0a7}:root[data-theme="dark"] .rt-workspace .rt-track .rt-radius-fill-outside{background:#f19ca8}:root[data-theme="dark"] .rt-workspace .rt-track .rt-radius-fill-pending{background:#efd39d}
 :root[data-theme="dark"] .rt-status.rt-radius-INSIDE{background:#1e372d;color:#a8e4c3}:root[data-theme="dark"] .rt-status.rt-radius-OUTSIDE{background:#3d252d;color:#ffc0c7}:root[data-theme="dark"] .rt-status.rt-radius-PENDING{background:#3a3020;color:#efd39d}
 /* Manual monitoring statuses: distinct from report matching and audit state. */
-#appShell .rt-workspace .rt-monitor-table table{min-width:1720px}
+#appShell .rt-workspace .rt-monitor-table table{min-width:1840px}
 #appShell .rt-workspace .rt-monitor-table td[data-label="Data"]{min-width:86px;white-space:nowrap}
 #appShell .rt-workspace .rt-monitor-table td[data-label="Status"]{min-width:172px;width:172px}
 #appShell .rt-workspace .rt-monitor-status{display:inline-block;box-sizing:border-box;border:1px solid var(--border);border-radius:8px;padding:7px 10px;font-size:11px;font-weight:600;line-height:1.4;white-space:nowrap;background:var(--surface-soft);color:var(--text)}
@@ -87,3 +87,5 @@
 :root[data-theme="dark"] #appShell #view-returns-monitoring .rt-monitor-status.rt-monitor-DEVOLVIDO{background:#40252e;color:#ffc4cf;border-color:#80505b}
 :root[data-theme="dark"] #appShell #view-returns-monitoring .rt-monitor-status.rt-monitor-PARCIAL{background:#3a321b;color:#ffe39b;border-color:#79652f}
 :root[data-theme="dark"] #appShell #view-returns-monitoring .rt-monitor-status.rt-monitor-REVERTIDO{background:#1c362b;color:#b2e7c8;border-color:#426e56}
+
+#appShell .rt-workspace .rt-monitor-table td[data-label="Valor do pedido"]{min-width:118px;white-space:nowrap;font-variant-numeric:tabular-nums;text-align:right}

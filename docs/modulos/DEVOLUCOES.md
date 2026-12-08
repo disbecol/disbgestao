@@ -150,3 +150,7 @@ O status operacional é independente de “Encontrada no relatório”. Os regis
 ### Consulta de reincidências por período
 
 A migração 20261208112457_returns_penalty_period_snapshot.sql disponibiliza a consulta do período selecionado, preservando as tratativas atuais e históricas. A API pública usa uma fachada invoker e a implementação privada verifica permissão e unidade. A consulta não muda as penalidades e não permite execução anônima. O aviso antigo de migração 87 foi substituído por uma indicação específica dessa consulta.
+
+### Valor do pedido no Monitoramento
+
+A lista mostra **Valor do pedido** logo após o cliente. O valor é consultado na base ORDERS por unidade, data, cliente e mapa, somando as notas do pedido correspondente. É um dado automático, atualizado com a base e disponível também para apontamentos antigos; não é gravado na informação manual nem inferido a partir do valor devolvido ou de outro mapa. Zero é exibido como R$ 0,00 e a ausência de base como Não informado.
