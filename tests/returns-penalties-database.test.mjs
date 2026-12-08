@@ -36,7 +36,7 @@ before(async()=>{
  await q("insert into user_permissions values($1,'RETURNS_VIEW',true)",[viewer]);
  await db.exec(await readFile(new URL('../supabase/migrations/20261118115342_returns_recurrence_penalties.sql',import.meta.url),'utf8'));
  await db.exec(await readFile(new URL('../supabase/migrations/20261118130424_returns_reason_owners_and_exclusions.sql',import.meta.url),'utf8'));
- await db.exec(await readFile(new URL('../supabase/migrations/20261207131800_returns_penalty_period_snapshot.sql',import.meta.url),'utf8'));
+ await db.exec(await readFile(new URL('../supabase/migrations/20261208112457_returns_penalty_period_snapshot.sql',import.meta.url),'utf8'));
  today=(await q("select (now() at time zone 'America/Sao_Paulo')::date::text d"))[0].d;
 });
 after(()=>db.close());
@@ -160,4 +160,10 @@ test('responsáveis e descartes respeitam perfil, unidade e vedam escrita direta
  await as(viewer);const r=await owner('70');await assert.rejects(()=>changeOwner(r,'LOGISTICA'),/FORBIDDEN/);await assert.rejects(()=>rpc('returns_discard_occurrence',[A,today,'duas','map-0','Justificativa',randomUUID()]),/FORBIDDEN/);
  await assert.rejects(()=>q("update delivery_return_reason_owners set responsible='MERCADO'"),/permission denied/);await assert.rejects(()=>q('delete from delivery_return_exclusions'),/permission denied/);
  await assert.rejects(()=>rpc('returns_reason_catalog',[B]),/FORBIDDEN/);await as();
+});
+
+test('consulta de reincidências tem fachada invoker, autorização por unidade e execução anônima negada',async()=>{
+ await as();assert.equal((await q("select prosecdef from pg_proc where oid='public.returns_penalty_period_snapshot(text,date,date)'::regprocedure"))[0].prosecdef,false);
+ await as(viewer);assert.ok(Array.isArray((await rpc('returns_penalty_period_snapshot',[A,today,today])).rows));await assert.rejects(()=>rpc('returns_penalty_period_snapshot',[B,today,today]),/FORBIDDEN/);
+ await db.exec('reset role;set role anon');await assert.rejects(()=>rpc('returns_penalty_period_snapshot',[A,today,today]),/permission denied/);await as();
 });

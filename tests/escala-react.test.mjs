@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import PDFLib from '../vendor/pdf-lib.min.js';
 import {formsThemeHarness} from './helpers/forms-theme-harness.mjs';
 import {escalaFixture} from '../modules/gestao/tests/escala-fixture.ts';
 import {ALGORITHM,generateMonth,officialHolidays} from '../modules/gestao/src/escala/engine.ts';
@@ -187,3 +188,15 @@ test('limpa apenas o rascunho editável do mês, recupera a limpeza e só permit
 });
 
 test('limpeza exige confirmação e não está disponível para consulta nem para escala aprovada',async()=>{const state=individualState();state.plan=generateMonth(state,'2026-11-01','protected').plan;let h=harness({state,confirm:()=>false});await h.enter('escala-calendar');await clickText(h,'Limpar rascunho do mês');assert.equal(h.document.querySelector('.escala-cleared-draft'),null);assert.equal(h.memory.size,0);h.destroy();h=harness({state,permissions:['ESCALA_VIEW']});await h.enter('escala-calendar');assert.ok(!h.get('.escala-planner-toolbar').textContent.includes('Limpar rascunho do mês'));h.destroy();state.plan.status='APPROVED';h=harness({state});await h.enter('escala-calendar');assert.ok(!h.get('.escala-planner-toolbar').textContent.includes('Limpar rascunho do mês'));h.destroy();});
+
+for(const unit of ['Matriz Caicó','Filial Pau dos Ferros'])test('consulta o resumo e baixa o PDF do sorteio antes de salvar em '+unit,async()=>{
+ const state=individualState(),h=harness({state,context:{unit},pdfLibrary:PDFLib});await h.enter('escala-calendar');
+ await clickText(h,'Sortear folgas');const local=[...h.memory.values()][0];assert.ok(local);assert.equal(h.state.plan,null);
+ await clickText(h,'Ver resumo e relatórios');assert.match(h.get('.escala-dialog').textContent,/Rascunho não salvo/);assert.ok(h.document.querySelector('.escala-dialog .escala-balance-view'));
+ await h.change('.escala-dialog [aria-label="Período do PDF"]','monthly-grid');await clickText(h,'Baixar PDF para divulgação');for(let n=0;n<15&&!h.downloads.length;n++)await h.settle();assert.equal(h.downloads.length,1);const pdf=await PDFLib.PDFDocument.load(await h.downloads[0].blob.arrayBuffer());assert.equal(pdf.getPageCount(),1);
+ assert.equal(h.writes.length,0);assert.equal([...h.memory.values()][0],local);await clickText(h,'Fechar janela');assert.equal(h.document.querySelector('.escala-dialog'),null);assert.match(h.get('.escala-calendar-actions').textContent,/Salvar escala •/);
+ await h.enter('escala-reports');assert.match(h.get('.escala-share-pdf').textContent,/Rascunho não salvo/);assert.equal([...h.memory.values()][0],local);assert.equal(h.writes.length,0);h.destroy();
+});
+test('a prévia usa o rascunho em tela mesmo se o aparelho não puder guardá-lo',async()=>{
+ const memory=new Map();memory.set=()=>{throw Error('Storage unavailable');};const h=harness({state:individualState(),memory});await h.enter('escala-calendar');await clickText(h,'Sortear folgas');assert.equal(h.memory.size,0);await clickText(h,'Ver resumo e relatórios');assert.ok(h.document.querySelector('.escala-dialog .escala-balance-view'));assert.equal(h.get('.escala-dialog .escala-share-pdf button').disabled,false);assert.equal(h.writes.length,0);h.destroy();
+});

@@ -1,7 +1,11 @@
 begin;
 
-create function public.returns_penalty_period_snapshot(p_unit text,p_from date,p_to date) returns jsonb
-language plpgsql stable security definer set search_path=public as $$
+create schema if not exists returns_penalty_private;
+revoke all on schema returns_penalty_private from public,anon;
+grant usage on schema returns_penalty_private to authenticated;
+
+create function returns_penalty_private.period_snapshot(p_unit text,p_from date,p_to date) returns jsonb
+language plpgsql stable security definer set search_path='' as $$
 declare result jsonb;record_count integer;
 begin
  if not public.returns_can(p_unit,'RETURNS_VIEW') then raise exception 'FORBIDDEN';end if;
@@ -58,6 +62,13 @@ begin
  return jsonb_build_object('rows',result,'from',p_from,'to',p_to,'at',now());
 end$$;
 
+revoke all on function returns_penalty_private.period_snapshot(text,date,date) from public,anon;
+grant execute on function returns_penalty_private.period_snapshot(text,date,date) to authenticated;
+
+create function public.returns_penalty_period_snapshot(p_unit text,p_from date,p_to date) returns jsonb
+language sql stable security invoker set search_path='' as $$
+ select returns_penalty_private.period_snapshot(p_unit,p_from,p_to);
+$$;
 revoke all on function public.returns_penalty_period_snapshot(text,date,date) from public,anon;
 grant execute on function public.returns_penalty_period_snapshot(text,date,date) to authenticated;
 

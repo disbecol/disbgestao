@@ -146,3 +146,7 @@ As bases do Google substituem suas próprias linhas nos meses recebidos, preserv
 O Monitoramento exige escolher manualmente um status ao cadastrar ou editar o apontamento. A lista geral tem uma coluna **Status**, com alteração direta para quem possui RETURNS_EDIT. Cores: Em tratamento azul; Aguardando repasse roxo; Devolvido vermelho; Devolvido parcial amarelo; Revertido verde. Consulta mostra a classificação sem conceder edição.
 
 O status operacional é independente de “Encontrada no relatório”. Os registros antigos sem classificação permanecem como “Selecionar status”, sem inferência a partir da planilha. A busca de pedidos e as atualizações de dados preservam a escolha manual. Mudanças diretas alteram apenas o status, com revisão, autoria, auditoria e operação idempotente; falhas mantêm o valor anterior e permitem nova tentativa. As migrações não reclassificam registros antigos.
+
+### Consulta de reincidências por período
+
+A migração 20261208112457_returns_penalty_period_snapshot.sql disponibiliza a consulta do período selecionado, preservando as tratativas atuais e históricas. A API pública usa uma fachada invoker e a implementação privada verifica permissão e unidade. A consulta não muda as penalidades e não permite execução anônima. O aviso antigo de migração 87 foi substituído por uma indicação específica dessa consulta.

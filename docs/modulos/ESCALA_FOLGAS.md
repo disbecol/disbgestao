@@ -43,3 +43,7 @@ Até um novo sorteio, Salvar, imprimir e exportar a distribuição ficam indispo
 `daily_staffing.mode = REST` identifica metas de folga. Registros legados sem modo, ou com AVAILABLE, mantêm seu significado de pessoas escaladas. O formulário converte esses valores para revisão e somente muda o modo ao salvar. A migração não reescreve configurações ou calendários existentes.
 
 A validação do servidor aceita apenas dias úteis em REST e confere falta/excesso da meta com as mesmas regras do cliente. O marcador booleano de edição por pessoa é validado e preservado no salvamento. Permanecem as permissões ESCALA_CONFIG, ESCALA_MANAGE, ESCALA_VIEW e ESCALA_APPROVE, o isolamento por unidade, a revisão otimista e o reenvio idempotente.
+
+### Conferência antes de salvar
+
+No Calendário da Entrega e do Armazém, o botão **Ver resumo e relatórios** abre o resumo do rascunho em tela, inclusive os PDFs mensal e semanal. Não exige salvar nem aprovar o mês. A prévia identifica alterações não salvas; fechar a janela mantém a distribuição e os ajustes. A página Relatórios também recupera o rascunho local. Um rascunho limpo precisa de novo sorteio antes da conferência.

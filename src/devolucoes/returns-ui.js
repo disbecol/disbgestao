@@ -46,6 +46,7 @@
   if(/PRIORITY_VERSION_CONFLICT/.test(s))return 'Esta prioridade foi atualizada por outra pessoa. Atualize a lista antes de tentar novamente.';
   if(/INVALID_PRIORITY/.test(s))return 'Confira os dados obrigatórios da prioridade e o valor do pedido.';
   if(/PRIORITY_OPERATION_CONFLICT/.test(s))return 'A tentativa de salvar conflitou com outra operação. Atualize a base e tente novamente.';
+  if(/returns_penalty_(?:period_)?snapshot/i.test(s))return 'A consulta de reincidências aguarda a atualização do banco. Atualize a página após a atualização do sistema.';
   if(/Could not find.*returns_priority_routes|returns_priority_routes/i.test(s))return 'A consulta de prioridades por motorista aguarda a atualização do banco (migração 93).';
   if(/PGRST202|42P01|Could not find.*delivery_return_priorities|returns_priority/i.test(s))return 'A sincronização de prioridades aguarda a atualização do banco (migração 93).';
   if(/PGRST202|42P01|Could not find.*delivery_return_monitoring|returns_monitoring/i.test(s))return 'O Monitoramento aguarda a atualização do banco (migração 90).';
