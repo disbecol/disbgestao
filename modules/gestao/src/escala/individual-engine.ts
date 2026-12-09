@@ -118,22 +118,44 @@ export function previewRestAdjustment(state:EscalaState,month:string,seed:string
  if(original?.mode!=='REST')return null;
  const rules:DailyStaffing=structuredClone(original);
  const changes=new Map<string,RestIncrease>();
- for(let attempt=0;attempt<14;attempt++){
+ function revise(change:RestIncrease){
+  const key=change.role==='DRIVER'?'drivers':'helpers',id=change.date+'|'+key;
+  const before=changes.get(id)?.before??change.before;
+  rules.dates[change.date]={...rules.dates[change.date],[key]:change.after};
+  changes.set(id,{...change,before});
+ }
+ for(let attempt=0;attempt<20;attempt++){
   try{
    const result=generateIndividualMonth({...state,rules:{...state.rules,daily_staffing:rules}},month,seed);
    if(!changes.size)return null;
    const touched=new Set([...changes.values()].map(change=>startWeek(change.date)));
-   const invalid=result.issues.some(issue=>issue.severity==='ERROR'&&issue.date&&touched.has(startWeek(issue.date))&&
-    /^(REST_TARGET|REST_CAPACITY|CONSECUTIVE_REST|PERSON_WEEKLY|DOUBLE_REST|SUNDAY|UNAVAILABLE|CLOSED_SATURDAY)/.test(issue.code));
-   if(invalid)return null;
-   return {dailyStaffing:rules,changes:[...changes.values()].sort((a,b)=>a.date.localeCompare(b.date)||a.role.localeCompare(b.role)),result};
+   const relevant=result.issues.filter(issue=>issue.severity==='ERROR'&&issue.date&&touched.has(startWeek(issue.date)));
+   if(relevant.some(issue=>/^(REST_TARGET_SURPLUS|REST_CAPACITY|CONSECUTIVE_REST|PERSON_WEEKLY|DOUBLE_REST|SUNDAY|UNAVAILABLE|CLOSED_SATURDAY)/.test(issue.code)))return null;
+   // An affected week may be short for one role and overconfigured for
+   // another. Exact targets must reflect the verified, attainable counts.
+   const shortages=new Set(relevant.filter(issue=>issue.code==='REST_TARGET_SHORTAGE').map(issue=>issue.date));
+   if(shortages.size){
+    const roster=new Map(deliveryPeople(state).map(person=>[person.id,person]));
+    let changed=false;
+    for(const day of result.plan.days.filter(day=>shortages.has(day.date))){
+     for(const role of ['DRIVER','HELPER'] as const){
+      const before=restGoal({daily_staffing:rules},day.date,role);
+      if(before===null)continue;
+      const after=dailyPeople(day).filter(duty=>{
+       const person=roster.get(duty.person.id);
+       return !duty.fixed_team_id&&duty.mode==='REST'&&personRole(duty.person.job)===role&&!!person&&personAvailable(state,person,day.date);
+      }).length;
+      if(after<before){revise({date:day.date,role,before,after});changed=true;}
+     }
+    }
+    if(!changed)return null;
+    continue;
+   }
+   const effective=[...changes.values()].filter(change=>change.before!==change.after);
+   return effective.length?{dailyStaffing:rules,changes:effective.sort((a,b)=>a.date.localeCompare(b.date)||a.role.localeCompare(b.role)),result}:null;
   }catch(error){
    if(!(error instanceof RestCapacityError)||!error.increases.length)return null;
-   for(const increase of error.increases){
-    const key=increase.role==='DRIVER'?'drivers':'helpers',id=increase.date+'|'+key;
-    rules.dates[increase.date]={...rules.dates[increase.date],[key]:increase.after};
-    changes.set(id,{...increase,before:changes.get(id)?.before??increase.before});
-   }
+   for(const increase of error.increases)revise(increase);
   }
  }
  return null;

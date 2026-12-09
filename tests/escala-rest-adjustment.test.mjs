@@ -62,3 +62,20 @@ test('o cálculo prefere ocupar as vagas já existentes antes de propor vaga ext
  assert.equal(result.assignments.get('a'),1);
  assert.equal(assignRest(people,[1,0,0,0,0,0]).flow,1);
 });
+
+test('Pau dos Ferros: sugere +3 vagas para motoristas e ajusta metas para 14 ajudantes',()=>{
+ const state=fixture('Filial');
+ state.rules.daily_staffing.weekdays=Object.fromEntries([1,2,3,4,5].map(d=>[String(d),{drivers:2,helpers:4}]));
+ state.rules.daily_staffing.dates=Object.fromEntries([21,22,23,24].map(d=>['2026-12-'+d,{drivers:2,helpers:4}]));
+ const before=structuredClone(state);
+ for(const seed of ['filial','producao-1','producao-2','producao-3']){
+  assert.throws(()=>generateMonth(state,month,seed),e=>e instanceof RestCapacityError&&e.missing===3);
+  const p=previewRestAdjustment(state,month,seed);
+  assert.ok(p);
+  const net=role=>p.changes.filter(c=>c.role===role).reduce((n,c)=>n+c.after-c.before,0);
+  assert.equal(net('DRIVER'),3);assert.equal(net('HELPER'),-2);
+  assert.ok(p.changes.every(c=>c.date>='2026-12-21'&&c.date<='2026-12-24'));
+  assert.ok(!p.result.issues.some(i=>i.date>='2026-12-21'&&i.date<='2026-12-27'&&/REST_TARGET|CONSECUTIVE_REST|PERSON_WEEKLY|DOUBLE_REST/.test(i.code)));
+  assert.deepEqual(state,before);
+ }
+});

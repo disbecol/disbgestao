@@ -205,13 +205,16 @@ test('sorteio inviável por feriado mantém o rascunho e pede ajustes por data e
 
 test('a proposta de Natal não grava na prévia; aplicar salva exceções, não a escala',async()=>{
  const state=individualState();
- state.rules.daily_staffing={mode:'REST',weekdays:Object.fromEntries([1,2,3,4,5].map(d=>[String(d),{drivers:[1,5].includes(d)?2:1,helpers:[1,5].includes(d)?3:2}])),dates:{},closed_saturdays:['2027-01-02']};
+ const drivers=state.staff.filter(p=>p.job==='Motorista'),helpers=state.staff.filter(p=>p.job==='Ajudante');
+ state.teams=[];state.memberships=[];state.staff=[...drivers,{...drivers[0],id:'motorista-extra'},...helpers.slice(0,14)];
+ state.rules.daily_staffing={mode:'REST',weekdays:Object.fromEntries([1,2,3,4,5].map(d=>[String(d),{drivers:2,helpers:4}])),dates:{},closed_saturdays:['2027-01-02']};
  state.holidays=[...officialHolidays(2026),...officialHolidays(2027)].map((h,i)=>({...h,id:'h'+i,revision:1}));
  const h=harness({state});await h.enter('escala-calendar');
  await clickText(h,'Próximo mês');
  await clickText(h,'Sortear folgas');
- assert.match(h.get('.escala-dialog').textContent,/Vagas extras/);
- assert.ok(h.get('.escala-dialog').querySelector('tbody tr'));
+ assert.match(h.get('.escala-dialog').textContent,/Diferença/);
+ const differences=[...h.get('.escala-dialog').querySelectorAll('tbody tr')].map(row=>Number(row.lastElementChild.textContent));
+ assert.ok(differences.some(n=>n>0));assert.ok(differences.some(n=>n<0));
  assert.equal(h.writes.length,0);
  await clickText(h,'Cancelar');assert.equal(h.writes.length,0);
  await clickText(h,'Sortear folgas');await clickText(h,'Aplicar ajuste e recalcular');
