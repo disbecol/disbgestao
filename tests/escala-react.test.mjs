@@ -252,3 +252,21 @@ for(const unit of ['Matriz Caicó','Filial Pau dos Ferros'])test('recupera dias 
   assert.deepEqual(JSON.parse(JSON.stringify(h.writes[0].args.p_payload.days.slice(0,13))),baseline);
  } finally {h.destroy();}
 });
+
+test('Relatórios e resumo antes de salvar oferecem apenas semanas do sorteio de dezembro',async()=>{
+ const state=individualState();
+ state.plan={...generateMonth(state,'2026-12-01','draft-for-reports').plan,id:'saved-month',revision:3};
+ const h=harness({state});
+ try{
+  await h.enter('escala-calendar');await clickText(h,'Próximo mês');await clickText(h,'Ver resumo e relatórios');
+  const assertReport=async()=>{
+   assert.match(h.get('.escala-share-pdf').textContent,/Sorteio de 14 a 31\/12/);
+   await h.change('[aria-label="Período do PDF"]','week');
+   assert.deepEqual([...h.get('[aria-label="Semana do PDF"]').options].map(o=>o.value),['2026-12-14','2026-12-21','2026-12-28']);
+   assert.match(h.get('.escala-balance-view thead').textContent,/Segundas de 14 a 31\/12/);
+  };
+  await assertReport();
+  await clickText(h,'Fechar janela');await h.enter('escala-reports');await assertReport();
+  assert.equal(h.writes.length,0);
+ }finally{h.destroy();}
+});

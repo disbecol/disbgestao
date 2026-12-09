@@ -14,3 +14,8 @@ export function withSavedDrawPrefix(plan:MonthPlan,saved:MonthPlan|null):MonthPl
 export const drawButtonText=(month:string,redraw:boolean)=>drawStart(month)!==month
  ?'Sortear folgas a partir de 14/12'
  :redraw?'Sortear novas folgas':'Sortear folgas';
+
+export function deliveryReportPlan(plan:MonthPlan):MonthPlan{
+ const from=drawStart(plan.month);
+ return from===plan.month?plan:{...plan,days:plan.days.filter(d=>d.date>=from)};
+}

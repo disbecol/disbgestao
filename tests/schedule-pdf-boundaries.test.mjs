@@ -1,7 +1,7 @@
 import test from 'node:test';import assert from 'node:assert/strict';import PDFLib from '../vendor/pdf-lib.min.js';
 import {disclosureFixtures,recordPdfDrawing} from './helpers/schedule-pdf-fixtures.mjs';
 import {generateMonth,officialHolidays,weekday} from '../modules/gestao/src/escala/engine.ts';
-import {deliveryPdfData,warehousePdfData,renderSchedulePdf} from '../modules/gestao/src/escala/share-pdf.ts';
+import {deliveryPdfData,deliveryReportPdfData,warehousePdfData,scheduleWeeks,renderSchedulePdf} from '../modules/gestao/src/escala/share-pdf.ts';
 import {monthlyScheduleModel,monthlyScheduleDates,renderMonthlySchedulePdf} from '../modules/gestao/src/escala/monthly-pdf.ts';
 
 test('o relatório contém somente semanas completas de segunda a domingo, inclusive virada de ano e fevereiro bissexto',()=>{
@@ -28,7 +28,7 @@ test('Armazém preserva também o registro do mês anterior na primeira segunda-
  assert.equal(model.dates[0],'2026-11-30');assert.ok(model.rows.every(row=>row.cells[0].mode==='REST'));assert.deepEqual(state,before);assert.deepEqual(data.previewDates,['2027-01-01','2027-01-02','2027-01-03']);
 });
 test('dezembro traz feriado de janeiro, sábado fechado e domingo, sem alterar o plano nem somar dias extras ao total mensal',()=>{
- const f=disclosureFixtures(),state=f.delivery;state.holidays.push(...officialHolidays(2027).map((h,i)=>({...h,id:'future-h'+i,revision:1})));state.rules.daily_staffing={mode:'REST',weekdays:{},dates:{},closed_saturdays:['2027-01-02']};
+ const f=disclosureFixtures(),state=f.delivery;state.holidays.push(...officialHolidays(2027).map((h,i)=>({...h,id:'future-h'+i,revision:1})));state.rules.daily_staffing.closed_saturdays=['2027-01-02'];
  const plan=generateMonth(state,'2026-12-01','boundary-closure').plan;plan.status='APPROVED';const before=structuredClone({state,plan});
  const data=deliveryPdfData(state,plan,'Matriz Caicó'),model=monthlyScheduleModel(data);
  assert.deepEqual(data.previewDates,['2027-01-01','2027-01-02','2027-01-03']);assert.equal(model.dates.length,35);
@@ -63,4 +63,32 @@ test('quadro mensal e última semana exibem as datas externas e a identificaçã
  assert.ok(monthly.texts.some(t=>t.value.includes('Semanas completas de 30/11/2026 a 03/01/2027')&&t.value.includes('prévia não salva')));
  await renderSchedulePdf(data,'2026-12-28',weekly.library);assert.ok(weekly.texts.some(t=>t.value==='DOM 03/01*'));assert.ok(!weekly.texts.some(t=>t.value==='Outro mês'));
  assert.ok(monthly.texts.every(t=>t.x>=0&&t.y>=0));assert.ok(weekly.texts.every(t=>t.x>=0&&t.y>=0));
+});
+
+for(const unit of ['Matriz Caicó','Filial Pau dos Ferros'])test(unit+': relatórios de dezembro começam em 14/12 mesmo partindo de um rascunho integral antigo',async()=>{
+ const f=disclosureFixtures(),plan=generateMonth(f.delivery,'2026-12-01','old-draw').plan;
+ const before=structuredClone(plan);
+ const data=deliveryReportPdfData(f.delivery,plan,unit),model=monthlyScheduleModel(data);
+ assert.equal(data.days[0].date,'2026-12-14');
+ assert.equal(model.dates[0],'2026-12-14');
+ assert.equal(model.dates.at(-1),'2027-01-03');
+ assert.deepEqual(scheduleWeeks(data),['2026-12-14','2026-12-21','2026-12-28']);
+ const monthly=recordPdfDrawing(PDFLib),weekly=recordPdfDrawing(PDFLib);
+ await renderMonthlySchedulePdf(data,monthly.library);
+ await renderSchedulePdf(data,undefined,weekly.library);
+ assert.ok(monthly.texts.some(t=>t.value==='14/12 a 20/12'));
+ assert.ok(!monthly.texts.some(t=>t.value==='07/12 a 13/12'));
+ assert.ok(weekly.texts.some(t=>t.value==='SEG 14/12'));
+ assert.ok(!weekly.texts.some(t=>t.value==='SEG 07/12'));
+ assert.deepEqual(plan,before);
+ for(const row of model.rows){
+  assert.equal(row.rest,plan.days.filter(d=>d.date>='2026-12-14'&&d.people.some(p=>p.person.id===row.person.id&&p.mode==='REST')).length);
+ }
+});
+test('relatórios de janeiro voltam a apresentar todos os dias do mês',()=>{
+ const f=disclosureFixtures(),month='2027-01-01',plan=generateMonth(f.delivery,month,'january').plan;
+ const data=deliveryReportPdfData(f.delivery,plan,'Filial Pau dos Ferros');
+ const model=monthlyScheduleModel(data);
+ assert.equal(model.dates.filter(d=>d.startsWith('2027-01')).length,31);
+ assert.ok(scheduleWeeks(data).includes('2026-12-28'));
 });

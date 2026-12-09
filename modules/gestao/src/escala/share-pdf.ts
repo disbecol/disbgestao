@@ -1,3 +1,4 @@
+import {drawStart} from './draw-window.ts';
 import type {EscalaState,MonthPlan} from './model.ts';
 import type {WarehouseState,WarehousePlan} from '../warehouse/model.ts';
 import type {EscalaAdapter} from './service.ts';
@@ -9,17 +10,21 @@ import {renderMonthlySchedulePdf,monthlyScheduleDates} from './monthly-pdf.ts';
 import {comparisonPreview} from './comparison-model.ts';
 import {generateWarehouse} from '../warehouse/engine.ts';
 export type ScheduleCell={mode:'AVAILABLE'|'REST'|'CLOSED'|'HOLIDAY'|'UNAVAILABLE'|'UNASSIGNED';label:string;detail?:string};
-export type SchedulePdf={area:'Entrega'|'Armazém';unit:string;month:string;status:string;revision:number;subtitle:string;previewDates?:string[];people:{id:string;name:string;group:string;order:number}[];days:{date:string;entries:Record<string,ScheduleCell>}[]};
+export type SchedulePdf={area:'Entrega'|'Armazém';unit:string;month:string;status:string;revision:number;subtitle:string;startsOn?:string;previewDates?:string[];people:{id:string;name:string;group:string;order:number}[];days:{date:string;entries:Record<string,ScheduleCell>}[]};
 const date=(value:string)=>value.slice(8)+'/'+value.slice(5,7),hour=(minutes:number)=>String(Math.floor(minutes/60)%24).padStart(2,'0')+':'+String(minutes%60).padStart(2,'0');
 function rest(holiday:boolean,sunday:boolean):ScheduleCell{return {mode:holiday?'HOLIDAY':sunday?'CLOSED':'REST',label:holiday?'Feriado':sunday?'Domingo':'Folga'};}
-export function deliveryPdfData(state:EscalaState,plan:MonthPlan,unit:string):SchedulePdf{
- const visible=monthlyScheduleDates(plan.month),end=visible.at(-1)!,start=weekStart(plan.month),known=new Map([...(state.rotation_history||[]),...state.history,...(state.adjacent_days||[]),...plan.days].map(d=>[d.date,d])),previewDates:string[]=[];
+export function deliveryPdfData(state:EscalaState,plan:MonthPlan,unit:string,startsOn?:string):SchedulePdf{
+ const visible=monthlyScheduleDates(plan.month).filter(date=>!startsOn||date>=startsOn),end=visible.at(-1)!,start=startsOn??weekStart(plan.month),known=new Map([...(state.rotation_history||[]),...state.history,...(state.adjacent_days||[]),...plan.days].map(d=>[d.date,d])),previewDates:string[]=[];
  const missing=visible.filter(d=>d.slice(0,7)>plan.month.slice(0,7)&&!known.has(d));
  if(missing.length)try{const next=comparisonPreview({...state,plan:null},plan,missing[0].slice(0,7)+'-01').plan;for(const day of next?.days||[])if(day.date<=end&&!known.has(day.date)){known.set(day.date,day);previewDates.push(day.date);}}catch{/* Unavailable future dates stay explicitly unassigned in the PDF. */}
  const source=[...known.values()].filter(d=>d.date>=start&&d.date<=end).sort((a,b)=>a.date.localeCompare(b.date));
  const rules=plan.rules_snapshot?.work_minutes?plan.rules_snapshot:state.rules,people=new Map<string,SchedulePdf['people'][number]>();
  const days=source.map(day=>{const entries:Record<string,ScheduleCell>={},holiday=state.holidays.some(h=>h.date===day.date&&h.enabled&&h.kind!=='OPTIONAL'&&!h.operates);for(const row of dailyPeople(day)){const driver=/motorista/i.test(row.person.job),helper=/ajudante/i.test(row.person.job);people.set(row.person.id,{id:row.person.id,name:row.person.name,group:driver?'Motoristas':helper?'Ajudantes':'Colaboradores',order:driver?0:helper?1:2});entries[row.person.id]=row.mode==='REST'?rest(holiday,weekday(day.date)===0):row.mode==='UNAVAILABLE'?{mode:'UNAVAILABLE',label:'Indisponível'}:{mode:'AVAILABLE',label:'Escalado',detail:row.mode==='RESERVE'?'Apoio':undefined};}return {date:day.date,entries};});
- return {area:'Entrega',unit,month:plan.month,status:plan.status,revision:plan.revision,subtitle:'Jornada '+hour(rules.start_minute)+'-'+hour(rules.start_minute+rules.work_minutes+rules.break_minutes)+' | Intervalo '+(rules.break_minutes/60).toLocaleString('pt-BR')+'h',people:[...people.values()],days,previewDates};
+ return {area:'Entrega',unit,month:plan.month,status:plan.status,revision:plan.revision,subtitle:'Jornada '+hour(rules.start_minute)+'-'+hour(rules.start_minute+rules.work_minutes+rules.break_minutes)+' | Intervalo '+(rules.break_minutes/60).toLocaleString('pt-BR')+'h',people:[...people.values()],days,startsOn,previewDates};
+}
+export function deliveryReportPdfData(state:EscalaState,plan:MonthPlan,unit:string):SchedulePdf{
+ const from=drawStart(plan.month);
+ return deliveryPdfData(state,plan,unit,from===plan.month?undefined:from);
 }
 export function warehousePdfData(state:WarehouseState,plan:WarehousePlan,unit:string):SchedulePdf{
  const visible=monthlyScheduleDates(plan.month),end=visible.at(-1)!,start=weekStart(plan.month),known=new Map([...state.history,...state.adjacent,plan].flatMap(p=>p.days.map(d=>[d.date,d] as const))),previewDates:string[]=[];
@@ -30,7 +35,7 @@ export function warehousePdfData(state:WarehouseState,plan:WarehousePlan,unit:st
  const days=source.map(day=>{const entries:Record<string,ScheduleCell>={},holiday=state.holidays.some(h=>h.date===day.date&&h.enabled&&h.kind!=='OPTIONAL'&&!h.operates);for(const row of day.people){people.set(row.person.id,{id:row.person.id,name:row.person.name,group:roleLabels[row.person.role],order:warehouseRoles.indexOf(row.person.role)});let cell:ScheduleCell;if(row.mode==='WORK')cell={mode:'AVAILABLE',label:'Escalado'};else cell=row.mode==='REST'?rest(holiday,weekday(day.date)===0):row.mode==='UNAVAILABLE'?{mode:'UNAVAILABLE',label:'Indisponível'}:{mode:'UNASSIGNED',label:'Antes do início'};entries[row.person.id]=cell;}return {date:day.date,entries};});
  return {area:'Armazém',unit,month:plan.month,status:plan.status,revision:plan.revision,subtitle:config.anchor_date?'Início do revezamento: '+config.anchor_date.split('-').reverse().join('/')+' | Escalados e folgas por colaborador':'Escalados e folgas por colaborador',people:[...people.values()],days,previewDates};
 }
-export const scheduleWeeks=(data:SchedulePdf)=>monthWeeks(data.month).filter(start=>weekDates(start).some(date=>data.days.some(d=>d.date===date&&Object.values(d.entries).some(c=>c.mode!=='UNASSIGNED'))));
+export const scheduleWeeks=(data:SchedulePdf)=>monthWeeks(data.month).filter(start=>(!data.startsOn||start>=data.startsOn)&&weekDates(start).some(date=>data.days.some(d=>d.date===date&&Object.values(d.entries).some(c=>c.mode!=='UNASSIGNED'))));
 export async function renderSchedulePdf(data:SchedulePdf,week?:string,providedLibrary?:typeof window.PDFLib){
  const library=providedLibrary||(typeof window!=='undefined'?window.PDFLib:undefined);if(!library)throw Error('O gerador de PDF não foi carregado. Atualize a página.');const {PDFDocument,StandardFonts,rgb}=library,doc=await PDFDocument.create(),regular=await doc.embedFont(StandardFonts.Helvetica),bold=await doc.embedFont(StandardFonts.HelveticaBold);
  const colors={navy:rgb(.07,.16,.27),ink:rgb(.13,.18,.25),muted:rgb(.39,.44,.51),border:rgb(.84,.87,.91),soft:rgb(.96,.97,.98),white:rgb(1,1,1),AVAILABLE:{bg:rgb(.89,.96,.92),fg:rgb(.08,.35,.24)},REST:{bg:rgb(1,.93,.94),fg:rgb(.65,.12,.2)},CLOSED:{bg:rgb(.89,.94,1),fg:rgb(.10,.30,.59)},HOLIDAY:{bg:rgb(1,.96,.78),fg:rgb(.43,.30,.02)},UNAVAILABLE:{bg:rgb(.94,.95,.97),fg:rgb(.37,.41,.48)},UNASSIGNED:{bg:rgb(.96,.97,.98),fg:rgb(.43,.47,.53)}};
