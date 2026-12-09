@@ -52,7 +52,7 @@ STATIC.push('src/shared/screen-design.js?v=1.8.1-queixas','src/shared/screen-des
 STATIC.push('src/estoque/fefo-reports.js?v=1.8.1-fefo-reports');
 // BEGIN GENERATED FRONTEND ASSETS
 STATIC.push(...[
-  "src/gestao-app/forms-react.js?v=1.8.1-252973bfc354"
+  "src/gestao-app/forms-react.js?v=1.8.1-f99282a695f1"
 ]);
 // END GENERATED FRONTEND ASSETS
 const STATIC_URLS=new Set(STATIC.map(path=>new URL(path,self.registration.scope).href));

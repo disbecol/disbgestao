@@ -175,7 +175,7 @@ test('salva e remove sábado sem operação preservando metas e o fechamento do 
  const saturday=h.document.querySelectorAll('.escala-staffing-add input')[1];saturday.value='2026-11-27';saturday.dispatchEvent(new h.window.Event('input',{bubbles:true}));await h.settle();assert.equal([...h.document.querySelectorAll('.escala-staffing-add button')].find(b=>b.textContent==='Adicionar sábado').disabled,true);saturday.value='2026-11-28';saturday.dispatchEvent(new h.window.Event('input',{bubbles:true}));await h.settle();await clickText(h,'Adicionar sábado');await save();
  const added={...goals,closed_saturdays:['2026-11-28','2026-12-26']};assert.deepEqual(h.writes[0].args.p_payload.daily_staffing,added);assert.deepEqual(JSON.parse(JSON.stringify(h.state.rules.daily_staffing)),added);assert.ok(h.document.querySelector('[aria-label="Remover sábado sem operação de 2026-11-28"]'));assert.equal(h.get('[aria-label="Ajudantes de folga em 2026-12-24"]').value,'3');
  await clickText(h,'Remover sábado sem operação de 2026-11-28');await save();assert.deepEqual(h.writes[1].args.p_payload.daily_staffing,goals);assert.deepEqual(JSON.parse(JSON.stringify(h.state.rules.daily_staffing)),goals);assert.equal(h.document.querySelector('[aria-label="Remover sábado sem operação de 2026-11-28"]'),null);assert.ok(h.document.querySelector('[aria-label="Remover sábado sem operação de 2026-12-26"]'));
- await h.enter('escala-calendar');await clickText(h,'Próximo mês ›');await clickText(h,'Sortear novas folgas');await h.change('[aria-label="Semana exibida"]','2026-12-21');await showRoles(h);const closed=h.get('[data-date="2026-12-26"]');assert.deepEqual([...closed.querySelectorAll('.escala-role-count')].map(n=>Number(n.textContent)),[0,0]);assert.equal(closed.querySelectorAll('.rest li').length,27);assert.equal(closed.querySelectorAll('.available li').length,0);assert.equal(h.writes.length,2);assert.ok(h.writes.every(w=>w.args.p_action==='RULES_SAVE'));h.destroy();
+ await h.enter('escala-calendar');await clickText(h,'Próximo mês ›');await clickText(h,'Sortear folgas a partir de 14/12');await h.change('[aria-label="Semana exibida"]','2026-12-21');await showRoles(h);const closed=h.get('[data-date="2026-12-26"]');assert.deepEqual([...closed.querySelectorAll('.escala-role-count')].map(n=>Number(n.textContent)),[0,0]);assert.equal(closed.querySelectorAll('.rest li').length,27);assert.equal(closed.querySelectorAll('.available li').length,0);assert.equal(h.writes.length,2);assert.ok(h.writes.every(w=>w.args.p_action==='RULES_SAVE'));h.destroy();
 });
 
 test('novo sorteio mantém remanejamentos manuais sem oferecer desmarcar a preservação',async()=>{
@@ -213,13 +213,13 @@ test('a proposta de Natal não grava na prévia; aplicar salva exceções, não 
  state.holidays=[...officialHolidays(2026),...officialHolidays(2027)].map((h,i)=>({...h,id:'h'+i,revision:1}));
  const h=harness({state});await h.enter('escala-calendar');
  await clickText(h,'Próximo mês');
- await clickText(h,'Sortear novas folgas');
+ await clickText(h,'Sortear folgas a partir de 14/12');
  assert.match(h.get('.escala-dialog').textContent,/Diferença/);
  const differences=[...h.get('.escala-dialog').querySelectorAll('tbody tr')].map(row=>Number(row.lastElementChild.textContent));
  assert.ok(differences.some(n=>n>0));assert.ok(differences.some(n=>n<0));
  assert.equal(h.writes.length,0);
  await clickText(h,'Cancelar');assert.equal(h.writes.length,0);
- await clickText(h,'Sortear novas folgas');await clickText(h,'Aplicar ajuste e recalcular');
+ await clickText(h,'Sortear folgas a partir de 14/12');await clickText(h,'Aplicar ajuste e recalcular');
  assert.deepEqual(h.writes.map(w=>w.args.p_action),['RULES_SAVE']);
  assert.ok(Object.keys(h.state.rules.daily_staffing.dates).every(d=>d>='2026-12-21'&&d<='2026-12-24'),JSON.stringify(h.state.rules.daily_staffing.dates));
  assert.ok(h.memory.size);
@@ -229,4 +229,26 @@ test('a proposta de Natal não grava na prévia; aplicar salva exceções, não 
  assert.equal(h.state.plan.month,'2026-12-01');
  assert.deepEqual(h.writes[1].args.p_payload.days.slice(0,13),saved.days.slice(0,13));
  h.destroy();
+});
+
+for(const unit of ['Matriz Caicó','Filial Pau dos Ferros'])test('recupera dias salvos de 1 a 13 e abre a semana do primeiro sorteio em '+unit,async()=>{
+ const state=individualState(),month='2026-12-01';
+ state.plan={...generateMonth(state,month,'december-saved').plan,id:'saved-month',revision:3};
+ const baseline=structuredClone(state.plan.days.slice(0,13)),stale=structuredClone(state.plan);
+ stale.days[6].notes='Versão antiga deste aparelho';
+ stale.days[6].people.find(p=>p.mode==='ROUTE').mode='REST';
+ const key='disb_escala_draft_v1_admin|'+unit+'_'+month,memory=new Map([[key,JSON.stringify(stale)]]);
+ const h=harness({state,memory,context:{unit}});
+ try {
+  await h.enter('escala-calendar');
+  await clickText(h,'Próximo mês');
+  assert.match(h.get('.escala-calendar-actions').textContent,/14 a 31\/12/);
+  assert.deepEqual(JSON.parse(memory.get(key)).days.slice(0,13),baseline);
+  await clickText(h,'Sortear folgas a partir de 14/12');
+  assert.equal(h.get('[aria-label="Semana exibida"]').value,'2026-12-14');
+  assert.deepEqual(JSON.parse(memory.get(key)).days.slice(0,13),baseline);
+  assert.equal(h.writes.length,0);
+  await clickText(h,'Salvar escala •');
+  assert.deepEqual(JSON.parse(JSON.stringify(h.writes[0].args.p_payload.days.slice(0,13))),baseline);
+ } finally {h.destroy();}
 });

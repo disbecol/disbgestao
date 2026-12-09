@@ -1,4 +1,4 @@
-import {drawStart} from './draw-window.ts';
+import {drawStart,withSavedDrawPrefix} from './draw-window.ts';
 import type {EscalaState,MonthPlan} from './model';
 import {ALGORITHM,generateMonth,monthDates,teamMembers} from './engine.ts';
 import {refreshPlanMembers} from './composition.ts';
@@ -7,6 +7,7 @@ import {deliveryPeople,fixedTeam} from './person-policy.ts';
 
 export function prepareEscalaDraft(state:EscalaState,plan:MonthPlan|null){
  if(!plan||plan.status!=='DRAFT')return {plan,updated:false};
+ plan=withSavedDrawPrefix(plan,state.plan);
  const from=drawStart(plan.month),previous=new Map(plan.days.filter(d=>d.date<from).map(d=>[d.date,d]));
  const next=refreshPlanMembers(state,plan),refreshed={...next,days:next.days.map(day=>previous.get(day.date)??day)};
  const algorithm=state.individual_enabled?INDIVIDUAL_ALGORITHM:ALGORITHM;
