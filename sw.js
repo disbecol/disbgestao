@@ -1,5 +1,5 @@
 // Áreas dinâmicas e resultados privados por colaborador.
-const CACHE='disb-gestao-v1.8.1-pull-reliability-20261208';
+const CACHE='disb-gestao-v1.8.1-vacations-tabs-20261209';
 const IMAGE_CACHE=`${CACHE}-images`;
 const IMAGE_CACHE_LIMIT=200;
 const RETURNS_WORKSPACE_ASSET='src/devolucoes/returns-workspace.css?v=1.8.2-rlp-period';
@@ -52,7 +52,7 @@ STATIC.push('src/shared/screen-design.js?v=1.8.1-queixas','src/shared/screen-des
 STATIC.push('src/estoque/fefo-reports.js?v=1.8.1-fefo-reports');
 // BEGIN GENERATED FRONTEND ASSETS
 STATIC.push(...[
-  "src/gestao-app/forms-react.js?v=1.8.1-e9190091930f"
+  "src/gestao-app/forms-react.js?v=1.8.1-4040c92e36b0"
 ]);
 // END GENERATED FRONTEND ASSETS
 const STATIC_URLS=new Set(STATIC.map(path=>new URL(path,self.registration.scope).href));
