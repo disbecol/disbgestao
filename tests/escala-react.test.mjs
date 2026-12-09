@@ -202,3 +202,24 @@ test('a prévia usa o rascunho em tela mesmo se o aparelho não puder guardá-lo
 });
 
 test('sorteio inviável por feriado mantém o rascunho e pede ajustes por data em vez de exceder metas',async()=>{const state=individualState();state.plan=generateMonth(state,'2026-11-01','before-holiday').plan;state.holidays.push({id:'closed-friday',date:'2026-11-20',name:'Feriado',kind:'NATIONAL',enabled:true,operates:false,previous_saturday:true,confirmed:true,revision:1});const before=structuredClone(state.plan),h=harness({state});await h.enter('escala-calendar');await clickText(h,'Sortear novas folgas');assert.match(h.get('.escala-error').textContent,/Ajustes para datas específicas/);assert.match(h.get('.escala-error').textContent,/16\/11\/2026/);assert.equal(h.memory.size,0);assert.equal(h.writes.length,0);assert.deepEqual(h.state.plan,before);const save=[...h.document.querySelectorAll('.escala-app button')].find(b=>b.textContent.trim()==='Salvar escala');assert.ok(save.disabled);assert.ok(h.document.querySelector('.escala-daily-view'));h.destroy();});
+
+test('a proposta de Natal não grava na prévia; aplicar salva exceções, não a escala',async()=>{
+ const state=individualState();
+ state.rules.daily_staffing={mode:'REST',weekdays:Object.fromEntries([1,2,3,4,5].map(d=>[String(d),{drivers:[1,5].includes(d)?2:1,helpers:[1,5].includes(d)?3:2}])),dates:{},closed_saturdays:['2027-01-02']};
+ state.holidays=[...officialHolidays(2026),...officialHolidays(2027)].map((h,i)=>({...h,id:'h'+i,revision:1}));
+ const h=harness({state});await h.enter('escala-calendar');
+ await clickText(h,'Próximo mês');
+ await clickText(h,'Sortear folgas');
+ assert.match(h.get('.escala-dialog').textContent,/Vagas extras/);
+ assert.ok(h.get('.escala-dialog').querySelector('tbody tr'));
+ assert.equal(h.writes.length,0);
+ await clickText(h,'Cancelar');assert.equal(h.writes.length,0);
+ await clickText(h,'Sortear folgas');await clickText(h,'Aplicar ajuste e recalcular');
+ assert.deepEqual(h.writes.map(w=>w.args.p_action),['RULES_SAVE']);
+ assert.ok(Object.keys(h.state.rules.daily_staffing.dates).every(d=>d>='2026-12-21'&&d<='2026-12-24'),JSON.stringify(h.state.rules.daily_staffing.dates));
+ assert.ok(h.memory.size);
+ assert.equal(h.state.plan,null);
+ await clickText(h,'Salvar escala •');
+ assert.deepEqual(h.writes.map(w=>w.args.p_action),['RULES_SAVE','MONTH_SAVE']);
+ assert.equal(h.state.plan.month,'2026-12-01');h.destroy();
+});

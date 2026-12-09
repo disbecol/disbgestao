@@ -4,6 +4,7 @@ import {useEffect,useRef,useState,type FormEvent,type ReactNode,type PointerEven
 import {renderContent,releaseContent} from '../shared/react-host';
 import {CalendarFilters} from './calendar-filters';
 import {StaffingSettings} from './staffing-settings';
+import {previewRestAdjustment,RestCapacityError} from './individual-engine';
 import {redrawPlan,clearDraftPlan} from './redraw';
 import {CompositionDialog} from './composition-dialog';
 import {PlanningSteps,RestByTeam,MoveImpact} from './planning';
@@ -48,6 +49,7 @@ function App({adapter,view,selectedMonth,setSelectedMonth,onDirty,initialWeek,re
  const suppressClick=useRef(0),pointer=useRef<{team:string;from:string;x:number;y:number;active:boolean}|null>(null),drag=useRef<{team:string;from:string}|null>(null);
  const key=`disb_escala_draft_v1_${identity}_${selectedMonth}`;
  const [reviewOpen,setReviewOpen]=useState(false),[cleared,setCleared]=useState(false);
+ const [adjustment,setAdjustment]=useState<ReturnType<typeof previewRestAdjustment>>(null);
  const canEdit=adapter.hasPermission('ESCALA_MANAGE'),canConfig=adapter.hasPermission('ESCALA_CONFIG'),canApprove=adapter.hasPermission('ESCALA_APPROVE'),isAdmin=adapter.context().profile?.role==='ADMIN';
  function setCalendarView(mode:CalendarMode){updateCalendarView(mode);onCalendarView?.(mode);}
  function setCalendarPeriod(period:CalendarPeriod){updatePeriod(period);onPeriod?.(period);}
@@ -62,7 +64,7 @@ function App({adapter,view,selectedMonth,setSelectedMonth,onDirty,initialWeek,re
 
  const safe=()=>alive.current&&service.key()===identity;
  async function reload(restore=true){const seq=++loadId.current;setLoading(true);try{const state=await service.load(selectedMonth);if(!safe()||seq!==loadId.current)return;setData(state);setAudit(state.audit);let draft=state.plan,recovered=false,clearedDraft=false;if(restore){try{const stored=JSON.parse(localStorage.getItem(key)||'null'),local=readEscalaDraft(stored?.cleared===true?stored.plan:stored,selectedMonth,draft?.revision||0);if(local&&(!draft||draft.status==='DRAFT')){draft=local;recovered=true;clearedDraft=stored?.cleared===true;setNotice(clearedDraft?'Rascunho limpo neste aparelho. Sorteie as folgas para montar uma nova distribuição.':'Rascunho local recuperado. Confira e salve para compartilhar com a equipe.');}}catch{setNotice('Não foi possível recuperar o rascunho local. Os dados do servidor foram carregados.');}}if(canEdit&&!clearedDraft){const prepared=prepareEscalaDraft(state,draft);draft=prepared.plan;if(prepared.blocked)setNotice(prepared.blocked);if(prepared.updated){recovered=true;setGenerated(true);setNotice('Rascunho atualizado com limites de folga por dia, domingos de descanso e duas folgas semanais por colaborador. Confira o resumo antes de salvar.');}}else if(draft&&!clearedDraft)draft=refreshPlanMembers(state,draft);if(!draft&&referencePlan&&selectedMonth>referencePlan.month){try{const projected=comparisonPreview(state,referencePlan,selectedMonth);draft=projected.plan;setData(projected);setNotice('Prévia do mês seguinte, ainda não salva. Use Sortear novas folgas para organizar o mês e depois salvar.');}catch{setNotice('Este mês ainda não tem escala. Use Sortear folgas para organizá-lo.');}}setCleared(clearedDraft);setPlan(draft);setDirty(recovered);onDirty(recovered);setError('');}catch(e){if(safe())setError(escalaError(e));}finally{if(safe()&&seq===loadId.current)setLoading(false);}}
- useEffect(()=>{alive.current=true;setData(null);setPlan(null);setDirty(false);setCleared(false);void reload();return()=>{alive.current=false;loadId.current++;};},[selectedMonth]);
+ useEffect(()=>{alive.current=true;setData(null);setPlan(null);setDirty(false);setCleared(false);setAdjustment(null);void reload();return()=>{alive.current=false;loadId.current++;};},[selectedMonth]);
  useEffect(()=>{onDirty(dirty);if(dirty&&plan)try{localStorage.setItem(key,JSON.stringify(cleared?{cleared:true,plan}:plan));}catch{setNotice('O aparelho não conseguiu guardar o rascunho. Salve no servidor antes de sair.');}},[dirty,plan,cleared]);
  async function run<T,>(action:()=>Promise<T>){if(busy||!safe())return;setBusy(true);setError('');try{return await action();}catch(e){if(safe())setError(escalaError(e));return undefined;}finally{if(safe())setBusy(false);}}
  async function send(action:string,payload:Row,id:string|null=null,revision=0){if(!safe())throw Error('A sessão ou unidade mudou.');return service.command(action,payload,id,revision);}
@@ -74,7 +76,30 @@ function App({adapter,view,selectedMonth,setSelectedMonth,onDirty,initialWeek,re
  async function saveEdit(entity:string,values:Row,row:Row){await send(entity+'_SAVE',values,(row.id as string)||null,Number(row.revision||0));if(safe()){setEditing(null);await reload();setNotice('Cadastro salvo. Confira a escala e gere novamente se a composição mudou.');}}
  async function archive(entity:string,row:Row){const reason=prompt('Justificativa para excluir ou desativar este cadastro:');if(!reason?.trim())return;await run(async()=>{await send(entity+'_ARCHIVE',{reason},row.id as string,Number(row.revision));await reload();});}
  function openCrew(generateAfter=false){setError('');setCrewDialog({generateAfter});}
- function generateRest(){if(!data)return;const result=generateMonth({...data,plan:data.individual_enabled?redrawPlan(plan):plan},selectedMonth,crypto.randomUUID());setPlan(result.plan);setCleared(false);setDirty(true);setGenerated(true);setNotice(data.individual_enabled?'Folgas de motoristas e ajudantes recalculadas. Equipes fixas, dias bloqueados e registros realizados foram preservados.'+' Os remanejamentos manuais também foram mantidos.'+' Confira em Ver resumo e relatórios antes de salvar.':'Sorteio gerado para revisão. As folgas bloqueadas e as alterações manuais foram preservadas. Salve para compartilhar.');}
+ function showDraw(next:MonthPlan,message:string){setPlan(next);setCleared(false);setDirty(true);onDirty(true);setGenerated(true);setNotice(message);}
+ function generateRest(){
+  if(!data)return;
+  setAdjustment(null);
+  const input={...data,plan:data.individual_enabled?redrawPlan(plan):plan},seed=crypto.randomUUID();
+  try{
+   const result=generateMonth(input,selectedMonth,seed);
+   showDraw(result.plan,data.individual_enabled?'Folgas recalculadas. Equipes fixas, dias bloqueados e registros realizados foram preservados; os remanejamentos manuais também foram mantidos. Confira o resumo antes de salvar.':'Sorteio gerado para revisão. As folgas bloqueadas e as alterações manuais foram preservadas. Salve para compartilhar.');
+  }catch(e){
+   if(!(e instanceof RestCapacityError))throw e;
+   const proposal=previewRestAdjustment(input,selectedMonth,seed);
+   if(!proposal)throw e;
+   setAdjustment(proposal);
+  }
+ }
+ async function applyAdjustment(){
+  if(!adjustment||!data||!canConfig||!canEdit)return;
+  const current=adjustment;
+  const rules=await send('RULES_SAVE',{daily_staffing:current.dailyStaffing},(data.rules as EscalaState['rules']&{id?:string}).id||null,data.rules.revision) as EscalaState['rules'];
+  if(!safe())return;
+  setData({...data,rules:{...data.rules,...rules}});
+  setAdjustment(null);
+  showDraw(current.result.plan,'Limites dessas datas salvos nesta unidade. Confira o novo rascunho e use Salvar escala para compartilhar.');
+ }
  function generate(){if(!data)return;if(!data.individual_enabled&&randomCrewTeams(data,selectedMonth).some(t=>!teamMembers(data,t.id,selectedMonth).length)){openCrew(true);return;}generateRest();}
  async function saveCrew(seed:string,assignments:CrewAssignment[],helpers:number,area:string){
   if(!data?.composition_token)return;const generateAfter=crewDialog?.generateAfter,localDraft=dirty?plan:null;
@@ -114,6 +139,13 @@ function App({adapter,view,selectedMonth,setSelectedMonth,onDirty,initialWeek,re
   </>:null}
   {data&&view!=='escala-calendar'?renderPage():null}
   </div></div>
+  {adjustment&&data?<Dialog title="Ajuste de folgas por data" onClose={()=>setAdjustment(null)} busy={busy}><div className="escala-dialog-body">
+    <p>Os limites habituais não comportam as folgas. Confira as quantidades sugeridas para {adapter.context().unit}. As demais datas mantêm as regras atuais.</p>
+    <div style={{overflowX:"auto"}}><table aria-label="Limites de folga por data"><thead><tr><th scope="col">Data</th><th scope="col">Função</th><th scope="col">Atual</th><th scope="col">Sugerido</th><th scope="col">Vagas extras</th></tr></thead><tbody>{adjustment.changes.map(change=><tr key={change.date+'|'+change.role}><th scope="row">{date(change.date)}</th><td>{change.role==='DRIVER'?'Motoristas':'Ajudantes'}</td><td>{change.before}</td><td>{change.after}</td><td>+{change.after-change.before}</td></tr>)}</tbody></table></div>
+    <p>{canConfig?'Aplicar salva somente os limites das datas acima e atualiza o rascunho. A escala só é compartilhada quando você clicar em Salvar escala.':'Somente quem tem permissão para configurar a escala pode aplicar os novos limites.'}</p>
+    {error?<p role="alert">{error}</p>:null}
+    <footer><button type="button" disabled={busy} onClick={()=>setAdjustment(null)}>Cancelar</button><button type="button" className="primary" disabled={busy||!canConfig||!canEdit} onClick={()=>void run(applyAdjustment)}>Aplicar ajuste e recalcular</button></footer>
+  </div></Dialog>:null}
   {reportPreview&&data&&plan&&!cleared?<Dialog title="Resumo e relatórios da escala" onClose={()=>setReportPreview(false)}><div className="escala-dialog-body"><SchedulePdfActions data={deliveryPdfData(data,plan,adapter.context().unit)} adapter={adapter} unsaved={dirty}/>{data.individual_enabled?<IndividualBalance data={data} plan={plan} onCompare={person=>{setReportPreview(false);setCompare(person);}}/>:<Reports data={data} plan={plan} month={selectedMonth} adapter={adapter} showPdf={false}/>}</div></Dialog>:null}
   {compare!==null&&data?<Dialog title="Comparar meses por colaborador" onClose={()=>setCompare(null)}><CompareMonths adapter={adapter} month={selectedMonth} current={data} currentPlan={plan} currentDirty={dirty} initialPerson={compare} onOpenMonth={month=>{setCompare(null);changeMonth(month);}}/></Dialog>:null}
   {opening&&data?<Dialog title="Jornadas da primeira semana" onClose={()=>setOpening(false)} busy={busy}><OpeningEditor data={data} month={selectedMonth} busy={busy} onSave={days=>void run(async()=>{const rules=data.rules as unknown as Row;await send('OPENING_SAVE',{month:selectedMonth,days,attested:true,reason:'Saldo anterior ao início do mês conferido pela gestão'},String(rules.id||''),data.rules.revision);const fresh=await service.load(selectedMonth);if(safe()){setData(fresh);setOpening(false);setNotice('Saldo inicial salvo. Gere o sorteio novamente para considerar as jornadas informadas.');}})}/></Dialog>:null}

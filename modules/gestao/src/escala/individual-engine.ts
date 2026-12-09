@@ -4,12 +4,14 @@ import {dailyPeople,deliveryPeople,fixedTeam,personAt,personAvailable,personRole
 import {restLedger} from './fairness.ts';
 import {weeklyRest,legalRuleIssues} from './legal-policy.ts';
 import {assignRest,type RestChoice} from './rest-assignment.ts';
-import {staffingGoal,restGoal,operationalClosed,closedWeekSaturday} from './staffing-policy.ts';
+import {staffingGoal,restGoal,operationalClosed,closedWeekSaturday,type DailyStaffing} from './staffing-policy.ts';
 import {baselineMode,extendsRestSequence,restSequenceIssues} from './rest-sequences.ts';
 export const INDIVIDUAL_ALGORITHM='escala-individual-8-strict-rest-targets';
+type RestRole='DRIVER'|'HELPER';
+type RestIncrease={date:string;role:RestRole;before:number;after:number};
 export class RestCapacityError extends Error {
- readonly week:string;readonly role:'DRIVER'|'HELPER';readonly missing:number;
- constructor(week:string,role:'DRIVER'|'HELPER',missing:number){super('Semana de '+week.split('-').reverse().join('/')+': faltam '+missing+' vaga(s) de folga para '+(role==='DRIVER'?'motoristas':'ajudantes')+' sem exceder as quantidades configuradas nem formar três descansos seguidos. Revise as quantidades em Configurações → Ajustes para datas específicas. Não foi criada uma nova distribuição; os ajustes atuais foram mantidos.');this.name='RestCapacityError';this.week=week;this.role=role;this.missing=missing;}
+ readonly week:string;readonly role:'DRIVER'|'HELPER';readonly missing:number;readonly increases:readonly RestIncrease[];
+ constructor(week:string,role:'DRIVER'|'HELPER',missing:number,increases:readonly RestIncrease[]=[]){super('Semana de '+week.split('-').reverse().join('/')+': faltam '+missing+' vaga(s) de folga para '+(role==='DRIVER'?'motoristas':'ajudantes')+' sem exceder as quantidades configuradas nem formar três descansos seguidos. Revise as quantidades em Configurações → Ajustes para datas específicas. Não foi criada uma nova distribuição; os ajustes atuais foram mantidos.');this.name='RestCapacityError';this.week=week;this.role=role;this.missing=missing;this.increases=increases;}
 }
 const startWeek=(date:string)=>plusDays(date,-((weekday(date)+6)%7));
 const works=(d:PersonDuty|undefined)=>d?.mode==='ROUTE'||d?.mode==='RESERVE';
@@ -64,7 +66,17 @@ export function generateIndividualMonth(state:EscalaState,month:string,seed:stri
    if(result.flow<choices.length)result=assignRest(choices,[...limits,choices.length]);
    // Configured weekday quantities are hard limits. A failed draw must keep
    // the previous draft and request date-specific adjustments, never overflow.
-   if(result.flow<choices.length)throw new RestCapacityError(start,role,choices.length-result.flow);
+   if(result.flow<choices.length){
+    const eligible=week.slice(0,5).flatMap((date,i)=>date>=month&&date<=end&&!closed(state,date)&&!closedWeekSaturday(state.rules,date)?[i+1]:[]);
+    const preview=state.rules.daily_staffing?.mode==='REST'&&eligible.length
+     ?assignRest(choices,[...limits,choices.length],eligible):null;
+    const increases:RestIncrease[]=preview?.flow===choices.length?[...preview.extra].flatMap(([dow,extra])=>{
+     const date=week[dow-1],before=restGoal(state.rules,date,role)??capacity;
+     const after=before+extra;
+     return after<=1000?[{date,role,before,after}]:[];
+    }):[];
+    throw new RestCapacityError(start,role,choices.length-result.flow,increases);
+   }
    for(const [id,dow]of result.assignments){const date=week[dow-1],assignment=peopleByDay.get(date)!.find(p=>p.person.id===id)!;assignment.mode='REST';assignment.weekly_rest=true;}
   }
   for(const date of week.filter(d=>d>=month&&d<=end)){
@@ -97,4 +109,32 @@ export function validateIndividualPlan(state:EscalaState,plan:MonthPlan):Issue[]
  }
  issues.push(...restSequenceIssues(state,plan.month,known));
  return issues;
+}
+
+// Work on a copy. Do not offer an adjustment unless the normal (strict)
+// generator accepts it with the same seed and without new rest conflicts.
+export function previewRestAdjustment(state:EscalaState,month:string,seed:string){
+ const original=state.rules.daily_staffing;
+ if(original?.mode!=='REST')return null;
+ const rules:DailyStaffing=structuredClone(original);
+ const changes=new Map<string,RestIncrease>();
+ for(let attempt=0;attempt<14;attempt++){
+  try{
+   const result=generateIndividualMonth({...state,rules:{...state.rules,daily_staffing:rules}},month,seed);
+   if(!changes.size)return null;
+   const touched=new Set([...changes.values()].map(change=>startWeek(change.date)));
+   const invalid=result.issues.some(issue=>issue.severity==='ERROR'&&issue.date&&touched.has(startWeek(issue.date))&&
+    /^(REST_TARGET|REST_CAPACITY|CONSECUTIVE_REST|PERSON_WEEKLY|DOUBLE_REST|SUNDAY|UNAVAILABLE|CLOSED_SATURDAY)/.test(issue.code));
+   if(invalid)return null;
+   return {dailyStaffing:rules,changes:[...changes.values()].sort((a,b)=>a.date.localeCompare(b.date)||a.role.localeCompare(b.role)),result};
+  }catch(error){
+   if(!(error instanceof RestCapacityError)||!error.increases.length)return null;
+   for(const increase of error.increases){
+    const key=increase.role==='DRIVER'?'drivers':'helpers',id=increase.date+'|'+key;
+    rules.dates[increase.date]={...rules.dates[increase.date],[key]:increase.after};
+    changes.set(id,{...increase,before:changes.get(id)?.before??increase.before});
+   }
+  }
+ }
+ return null;
 }

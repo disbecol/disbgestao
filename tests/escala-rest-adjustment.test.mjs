@@ -1,0 +1,64 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {escalaFixture} from '../modules/gestao/tests/escala-fixture.ts';
+import {generateMonth,officialHolidays} from '../modules/gestao/src/escala/engine.ts';
+import {previewRestAdjustment,RestCapacityError} from '../modules/gestao/src/escala/individual-engine.ts';
+import {restGoal} from '../modules/gestao/src/escala/staffing-policy.ts';
+import {personAt,personRole} from '../modules/gestao/src/escala/person-policy.ts';
+import {assignRest} from '../modules/gestao/src/escala/rest-assignment.ts';
+
+const month='2026-12-01';
+function fixture(unit){
+ const state=escalaFixture();
+ state.individual_enabled=true;
+ if(unit==='Matriz'){
+  state.teams=state.teams.slice(0,2).map(t=>({...t,fixed_group:true}));
+  state.memberships=state.memberships.slice(0,6).map(m=>({...m,origin:'MANUAL',draw_month:null}));
+  state.staff=state.staff.filter(p=>!['team-8-person-2','team-9-person-2','team-10-person-2'].includes(p.id));
+ }else{
+  state.teams=[];state.memberships=[];
+  const drivers=state.staff.filter(p=>personRole(p.job)==='DRIVER'),helpers=state.staff.filter(p=>personRole(p.job)==='HELPER').slice(0,14);
+  state.staff=[...drivers,{...drivers[0],id:'extra-driver',name:'Motorista adicional'},...helpers];
+ }
+ state.rules.daily_staffing={mode:'REST',weekdays:Object.fromEntries([1,2,3,4,5].map(d=>[String(d),{drivers:unit==='Matriz'&&[1,5].includes(d)?2:1,helpers:unit==='Matriz'&&[1,5].includes(d)?3:2}])),dates:{'2026-12-10':{drivers:1}},closed_saturdays:['2027-01-02']};
+ state.holidays=[...officialHolidays(2026),...officialHolidays(2027)].map((h,i)=>({...h,id:'holiday-'+i,revision:1}));
+ return state;
+}
+for(const unit of ['Matriz','Filial'])test(unit+': propõe vagas do Natal, valida o sorteio e não altera os dados de origem',()=>{
+ const state=fixture(unit),before=structuredClone(state),seed='natal-'+unit;
+ assert.throws(()=>generateMonth(state,month,seed),RestCapacityError);
+ const preview=previewRestAdjustment(state,month,seed);
+ assert.ok(preview);
+ assert.deepEqual(state,before);
+ assert.deepEqual(preview.dailyStaffing.weekdays,before.rules.daily_staffing.weekdays);
+ assert.deepEqual(preview.dailyStaffing.dates['2026-12-10'],{drivers:1});
+ assert.ok(preview.changes.every(c=>c.date>='2026-12-21'&&c.date<='2026-12-24'&&c.after>c.before));
+ for(const c of preview.changes)assert.equal(restGoal({...state.rules,daily_staffing:preview.dailyStaffing},c.date,c.role),c.after);
+ const accepted=generateMonth({...state,rules:{...state.rules,daily_staffing:preview.dailyStaffing}},month,seed);
+ assert.deepEqual(accepted,preview.result);
+ assert.ok(!accepted.issues.some(i=>/^(REST_TARGET|REST_CAPACITY|CONSECUTIVE_REST|PERSON_WEEKLY|DOUBLE_REST|SUNDAY)/.test(i.code)));
+ const dated={...state,rules:{...state.rules,daily_staffing:preview.dailyStaffing}};
+ assert.equal(previewRestAdjustment(dated,month,seed),null);
+});
+test('mantém folga manual e registro concluído depois de aceitar uma sugestão',()=>{
+ const state=fixture('Matriz'),seed='protected-natal';
+ const initial=previewRestAdjustment(state,month,seed);
+ assert.ok(initial);
+ const draft=structuredClone(initial.result.plan);
+ const manual=draft.days.find(d=>d.date==='2026-12-10').people.find(p=>p.mode==='REST'&&!p.fixed_team_id);
+ manual.manual=true;
+ const completed=draft.days.find(d=>d.date==='2026-12-11').people.find(p=>p.mode==='ROUTE');
+ completed.completed=true;
+ const working={...state,plan:draft};
+ const suggestion=previewRestAdjustment(working,month,seed);
+ assert.ok(suggestion);
+ for(const [date,duty] of [['2026-12-10',manual],['2026-12-11',completed]])assert.deepEqual(personAt(suggestion.result.plan.days.find(d=>d.date===date),duty.person.id),duty);
+});
+test('o cálculo prefere ocupar as vagas já existentes antes de propor vaga extra',()=>{
+ const people=[{id:'a',days:[{day:1,cost:99},{day:2,cost:0}]},{id:'b',days:[{day:2,cost:0}]}];
+ const result=assignRest(people,[1,0,0,0,0,0],[1,2]);
+ assert.equal(result.flow,2);
+ assert.deepEqual([...result.extra],[[2,1]]);
+ assert.equal(result.assignments.get('a'),1);
+ assert.equal(assignRest(people,[1,0,0,0,0,0]).flow,1);
+});
