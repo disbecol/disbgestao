@@ -1,3 +1,4 @@
+import {drawStart} from './draw-window';
 import {SchedulePdfActions} from './pdf-actions';
 import {deliveryPdfData,downloadSchedulePdf} from './share-pdf';
 import {useEffect,useRef,useState,type FormEvent,type ReactNode,type PointerEvent as ReactPointerEvent} from 'react';
@@ -80,13 +81,16 @@ function App({adapter,view,selectedMonth,setSelectedMonth,onDirty,initialWeek,re
  function generateRest(){
   if(!data)return;
   setAdjustment(null);
-  const input={...data,plan:data.individual_enabled?redrawPlan(plan):plan},seed=crypto.randomUUID();
+  const from=drawStart(selectedMonth),base=data.individual_enabled?redrawPlan(plan):plan;
+  const drawPlan=cleared&&base&&data.plan&&from!==selectedMonth
+   ?{...base,days:[...data.plan.days.filter(d=>d.date<from),...base.days.filter(d=>d.date>=from)]}:base;
+  const input={...data,plan:drawPlan},seed=crypto.randomUUID();
   try{
-   const result=generateMonth(input,selectedMonth,seed);
-   showDraw(result.plan,data.individual_enabled?'Folgas recalculadas. Equipes fixas, dias bloqueados e registros realizados foram preservados; os remanejamentos manuais também foram mantidos. Confira o resumo antes de salvar.':'Sorteio gerado para revisão. As folgas bloqueadas e as alterações manuais foram preservadas. Salve para compartilhar.');
+   const result=generateMonth(input,selectedMonth,seed,from);
+   showDraw(result.plan,data.individual_enabled?(from!==selectedMonth?'Folgas recalculadas a partir de 14/12. Os dias anteriores foram mantidos. ':'Folgas recalculadas. ')+'Equipes fixas, dias bloqueados e registros realizados foram preservados; os remanejamentos manuais também foram mantidos. Confira o resumo antes de salvar.':'Sorteio gerado para revisão. As folgas bloqueadas e as alterações manuais foram preservadas. Salve para compartilhar.');
   }catch(e){
    if(!(e instanceof RestCapacityError))throw e;
-   const proposal=previewRestAdjustment(input,selectedMonth,seed);
+   const proposal=previewRestAdjustment(input,selectedMonth,seed,from);
    if(!proposal)throw e;
    setAdjustment(proposal);
   }
@@ -98,7 +102,7 @@ function App({adapter,view,selectedMonth,setSelectedMonth,onDirty,initialWeek,re
   if(!safe())return;
   setData({...data,rules:{...data.rules,...rules}});
   setAdjustment(null);
-  showDraw(current.result.plan,'Limites dessas datas salvos nesta unidade. Confira o novo rascunho e use Salvar escala para compartilhar.');
+  showDraw(current.result.plan,(drawStart(selectedMonth)!==selectedMonth?'Até 13/12, nada foi recalculado. ':'')+'Limites dessas datas salvos nesta unidade. Confira o novo rascunho e use Salvar escala para compartilhar.');
  }
  function generate(){if(!data)return;if(!data.individual_enabled&&randomCrewTeams(data,selectedMonth).some(t=>!teamMembers(data,t.id,selectedMonth).length)){openCrew(true);return;}generateRest();}
  async function saveCrew(seed:string,assignments:CrewAssignment[],helpers:number,area:string){
@@ -106,7 +110,7 @@ function App({adapter,view,selectedMonth,setSelectedMonth,onDirty,initialWeek,re
   await service.saveComposition(selectedMonth,data.composition_token,seed,assignments,helpers,area);const fresh=await service.load(selectedMonth);if(!safe())return;
   setData(fresh);setAudit(fresh.audit);setCrewDialog(null);
   const preserved=localDraft?refreshPlanMembers(fresh,{...localDraft,id:fresh.plan?.id||localDraft.id,revision:fresh.plan?.revision??localDraft.revision}):fresh.plan;
-  if(generateAfter){const result=generateMonth({...fresh,plan:preserved},selectedMonth,seed+'|folgas');setPlan(result.plan);setCleared(false);setDirty(true);onDirty(true);setGenerated(true);setNotice('Equipes sorteadas e salvas. Confira as folgas em rascunho e use Salvar escala para compartilhar o calendário.');}
+  if(generateAfter){const result=generateMonth({...fresh,plan:preserved},selectedMonth,seed+'|folgas',drawStart(selectedMonth));setPlan(result.plan);setCleared(false);setDirty(true);onDirty(true);setGenerated(true);setNotice('Equipes sorteadas e salvas. Confira as folgas em rascunho e use Salvar escala para compartilhar o calendário.');}
   else if(localDraft){setPlan(preserved);setDirty(true);onDirty(true);setNotice('Equipes sorteadas e salvas. Suas alterações de folgas foram mantidas no rascunho; use Salvar escala no Calendário para compartilhá-las.');}
   else{localStorage.removeItem(key);setPlan(fresh.plan);setDirty(false);onDirty(false);setNotice('Composições sorteadas e salvas para o mês. As equipes definidas manualmente foram preservadas.');}
  }

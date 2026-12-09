@@ -40,14 +40,18 @@ export function preservedMode(state:EscalaState,team:Team,date:string):Duty['mod
  if(state.holidays.some(h=>h.enabled&&h.kind!=='OPTIONAL'&&h.date===date&&!h.operates))return 'REST';
  return 'ROUTE';
 }
-export function generateMonth(state:EscalaState,month:string,seed:string):{plan:MonthPlan;issues:Issue[]}{
- if(state.individual_enabled)return generateIndividualMonth(state,month,seed);
+export function generateMonth(state:EscalaState,month:string,seed:string,from=month):{plan:MonthPlan;issues:Issue[]}{
+ if(state.individual_enabled)return generateIndividualMonth(state,month,seed,undefined,from);
  if(state.plan?.status&&state.plan.status!=='DRAFT')throw Error('Desbloqueie a escala aprovada antes de realizar outro sorteio.');
  const rules=state.rules||defaultRules,teams=state.teams.filter(t=>t.active&&!t.deleted_at),rng=random(seed),fixed=new Set(teams.filter(t=>manualCrew(state,t.id,month)).map(t=>t.id));
  const prior=new Map([...(state.rotation_history||[]),...state.history].filter(d=>d.date<month).map(d=>[d.date,d]));const allPast=[...prior.values()].sort((a,b)=>a.date.localeCompare(b.date)),days:PlanDay[]=[],ledger=restLedger(state,allPast);
  const remember=(day:PlanDay)=>{days.push(day);ledger.remember(day);};
  for(const date of monthDates(month)){
   const stored=state.plan?.days.find(d=>d.date===date),protectedDay=stored&&(stored.locked||stored.manual)?stored:null;
+  if(date<from){
+   if(!stored)throw Error('Carregue a escala já registrada até 13/12 antes de sortear a partir de 14/12.');
+   remember(structuredClone(stored));continue;
+  }
   if(protectedDay){const copy=structuredClone(protectedDay);let changed=false;if(!copy.locked)for(const duty of copy.duties){if(duty.completed)continue;if(weekday(date)===0&&rules.sunday_rest&&work(duty)){duty.mode='REST';changed=true;}if(fixed.has(duty.team_id)){const team=teams.find(t=>t.id===duty.team_id);if(team){const mode=preservedMode(state,team,date);if(mode!==duty.mode){duty.mode=mode;changed=true;}}}}if(changed)attachTrucks(state,copy,true);remember(copy);continue;}
   const dow=weekday(date),holiday=state.holidays.find(h=>h.enabled&&h.kind!=='OPTIONAL'&&h.date===date),sunday=dow===0&&rules.sunday_rest;
   const day:PlanDay={date,kind:holiday?'HOLIDAY':dow===0?'SUNDAY':dow===6?'SATURDAY':'NORMAL',required:sunday||holiday&&!holiday.operates?0:dow===6?0:rules.weekday_routes,notes:'',confirmed:!holiday?.operates&&!specialSaturday(state,date).length,locked:false,manual:false,duties:[]};

@@ -1,3 +1,4 @@
+import {drawStart} from './draw-window';
 import type {EscalaState,MonthPlan} from './model';
 import {manualCrew} from './crew-policy';
 import {dailyPeople,fixedTeam} from './person-policy';
@@ -17,7 +18,7 @@ export function clearDraftPlan(state:EscalaState,plan:MonthPlan):ClearedDraft{
  let protectedDays=0,protectedAssignments=0;
  next.seed='';next.notes='';next.approved_at=null;next.approved_by=null;
  next.days=next.days.map(day=>{
-  if(day.locked){protectedDays++;protectedAssignments+=individual?dailyPeople(day).length:day.duties.length;return day;}
+  if(day.locked||day.date<drawStart(plan.month)){protectedDays++;protectedAssignments+=individual?dailyPeople(day).length:day.duties.length;return day;}
   const people=(individual?dailyPeople(day):day.people||[]).filter(row=>row.completed||!!fixedTeam(state,row.person.id,day.date));
   const duties=day.duties.filter(duty=>duty.completed||manualCrew(state,duty.team_id,plan.month));
   protectedAssignments+=individual?people.length:duties.length;

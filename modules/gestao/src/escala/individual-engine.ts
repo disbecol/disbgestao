@@ -17,11 +17,17 @@ const startWeek=(date:string)=>plusDays(date,-((weekday(date)+6)%7));
 const works=(d:PersonDuty|undefined)=>d?.mode==='ROUTE'||d?.mode==='RESERVE';
 const closed=(s:EscalaState,date:string)=>operationalClosed(s.rules,date)||s.holidays.some(h=>h.date===date&&h.enabled&&h.kind!=='OPTIONAL'&&!h.operates);
 function tie(seed:string,value:string){let n=2166136261;for(const c of seed+'|'+value)n=Math.imul(n^c.charCodeAt(0),16777619);return (n>>>0)%17;}
-export function generateIndividualMonth(state:EscalaState,month:string,seed:string,balance?:{weeks:ReadonlySet<string>;reference:MonthPlan}){
+export function generateIndividualMonth(state:EscalaState,month:string,seed:string,balance?:{weeks:ReadonlySet<string>;reference:MonthPlan},from=month){
  if(state.plan&&state.plan.status!=='DRAFT')throw Error('Desbloqueie a escala aprovada antes de realizar outro sorteio.');
- const roster=deliveryPeople(state),dates=monthDates(month),end=dates.at(-1)!,known=new Map([...(state.rotation_history||[]),...state.history,...(state.adjacent_days||[])].filter(d=>d.date<month||d.date>end).map(d=>[d.date,d])),stored=new Map((state.plan?.days||[]).map(d=>[d.date,d])),days:PlanDay[]=[],ledger=restLedger(state,[...known.values()].filter(d=>d.date<month).sort((a,b)=>a.date.localeCompare(b.date)));
+ const roster=deliveryPeople(state),dates=monthDates(month),end=dates.at(-1)!,known=new Map([...(state.rotation_history||[]),...state.history,...(state.adjacent_days||[])].filter(d=>d.date<month||d.date>end).map(d=>[d.date,d])),stored=new Map((state.plan?.days||[]).map(d=>[d.date,d])),days:PlanDay[]=[];
+ for(const date of dates.filter(date=>date<from)){
+  const prior=stored.get(date);
+  if(!prior)throw Error('Carregue a escala já registrada até 13/12 antes de sortear a partir de 14/12.');
+  const kept=structuredClone(prior);days.push(kept);known.set(date,kept);
+ }
+ const ledger=restLedger(state,[...known.values()].filter(d=>d.date<from).sort((a,b)=>a.date.localeCompare(b.date)));
  const teamIds=state.teams.filter(t=>t.active&&!t.deleted_at&&(t.fixed_group||state.memberships.some(m=>m.team_id===t.id&&m.origin==='MANUAL'))).map(t=>t.id);
- for(let start=startWeek(month);start<=end;start=plusDays(start,7)){
+ for(let start=startWeek(from);start<=end;start=plusDays(start,7)){
   const week=Array.from({length:7},(_,n)=>plusDays(start,n)),peopleByDay=new Map<string,PersonDuty[]>(),protectedPeople=new Set<string>();
   for(const date of week){const prior=known.get(date),original=stored.get(date);
    if(original?.locked){const people=structuredClone(dailyPeople(original));for(const p of people)protectedPeople.add(date+'|'+p.person.id);peopleByDay.set(date,people);continue;}
@@ -126,7 +132,7 @@ export function validateIndividualPlan(state:EscalaState,plan:MonthPlan):Issue[]
 
 // Work on a copy. Do not offer an adjustment unless the normal (strict)
 // generator accepts it with the same seed and without new rest conflicts.
-export function previewRestAdjustment(state:EscalaState,month:string,seed:string){
+export function previewRestAdjustment(state:EscalaState,month:string,seed:string,from=month){
  const original=state.rules.daily_staffing;
  if(original?.mode!=='REST')return null;
  const rules:DailyStaffing=structuredClone(original);
@@ -147,7 +153,7 @@ export function previewRestAdjustment(state:EscalaState,month:string,seed:string
  }
  for(let attempt=0;attempt<20;attempt++){
   try{
-   const result=generateIndividualMonth({...state,rules:{...state.rules,daily_staffing:rules}},month,seed);
+   const result=generateIndividualMonth({...state,rules:{...state.rules,daily_staffing:rules}},month,seed,undefined,from);
    if(!changes.size)return null;
    const touched=new Set([...changes.values()].map(change=>startWeek(change.date)));
    const relevant=result.issues.filter(issue=>issue.severity==='ERROR'&&issue.date&&touched.has(startWeek(issue.date)));
@@ -176,7 +182,7 @@ export function previewRestAdjustment(state:EscalaState,month:string,seed:string
    // Use the first feasible draw to hold Saturday coverage constant, then
    // refine the entire affected workweek, not just the additional slots.
    try{
-    const even=generateIndividualMonth({...state,rules:{...state.rules,daily_staffing:rules}},month,seed,{weeks:touched,reference:result.plan});
+    const even=generateIndividualMonth({...state,rules:{...state.rules,daily_staffing:rules}},month,seed,{weeks:touched,reference:result.plan},from);
     const refined=structuredClone(original),refinedChanges:RestIncrease[]=[];
     const roster=new Map(deliveryPeople(state).map(person=>[person.id,person]));
     for(const day of even.plan.days){
@@ -194,7 +200,7 @@ export function previewRestAdjustment(state:EscalaState,month:string,seed:string
       }
      }
     }
-    const strict=generateIndividualMonth({...state,rules:{...state.rules,daily_staffing:refined}},month,seed);
+    const strict=generateIndividualMonth({...state,rules:{...state.rules,daily_staffing:refined}},month,seed,undefined,from);
     if(refinedChanges.length&&!strict.issues.some(issue=>issue.severity==='ERROR'&&issue.date&&touched.has(startWeek(issue.date))&&invalidRest.test(issue.code)))return finish(refined,refinedChanges,strict);
    }catch(error){if(!(error instanceof RestCapacityError))throw error;}
    const effective=[...changes.values()].filter(change=>change.before!==change.after);

@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {drawStart} from '../modules/gestao/src/escala/draw-window.ts';
 import {escalaFixture} from '../modules/gestao/tests/escala-fixture.ts';
 import {generateMonth,officialHolidays} from '../modules/gestao/src/escala/engine.ts';
 import {previewRestAdjustment,RestCapacityError} from '../modules/gestao/src/escala/individual-engine.ts';
@@ -96,4 +97,35 @@ test('minimiza o pico mesmo com todas as preferências no mesmo dia e preserva o
  assert.equal(assigned.filter(d=>d===6).length,1);
  assert.equal(assigned.filter(d=>d===5).length,0);
  assert.deepEqual(fixed.slice(0,4).map((n,i)=>n+assigned.filter(d=>d===i+1).length).sort(),[2,2,2,3]);
+});
+
+for(const unit of ['Matriz','Filial'])test(unit+': sorteia dezembro a partir do dia 14 sem tocar nos primeiros 13 dias',()=>{
+ const state=fixture(unit),from=drawStart(month),seed='corte-'+unit;
+ const saved=previewRestAdjustment(state,month,'saved-'+unit);
+ assert.ok(saved);
+ const prior=structuredClone(saved.result.plan);
+ prior.days.find(d=>d.date==='2026-12-12').notes='Registro existente';
+ const original=structuredClone(prior.days.slice(0,13));
+ const input={...state,plan:prior};
+ // One immovable week before the cutover cannot trigger a new suggestion.
+ for(const d of ['07','08','09','10','11'])state.rules.daily_staffing.dates['2026-12-'+d]={drivers:0,helpers:0};
+ const preview=previewRestAdjustment(input,month,seed,from);
+ assert.ok(preview);
+ assert.ok(preview.changes.length&&preview.changes.every(c=>c.date>=from));
+ assert.deepEqual(preview.result.plan.days.slice(0,13),original);
+ const next=generateMonth({...input,rules:{...state.rules,daily_staffing:preview.dailyStaffing}},month,seed,from);
+ assert.equal(next.plan.days.length,31);
+ assert.deepEqual(next.plan.days.slice(0,13),original);
+ assert.ok(next.plan.days.filter(d=>d.date>='2026-12-14'&&d.date<='2026-12-20').every(d=>d.people.length));
+ assert.deepEqual(prior.days.slice(0,13),original);
+});
+test('em janeiro, volta a sortear o mês inteiro',()=>{
+ const state=fixture('Filial'),january='2027-01-01',from=drawStart(january);
+ delete state.rules.daily_staffing;
+ assert.equal(from,january);
+ assert.equal(drawStart('2027-12-01'),'2027-12-01');
+ const {plan}=generateMonth(state,january,'jan-full',from);
+ assert.equal(plan.days.length,31);
+ assert.equal(plan.days[0].date,january);
+ assert.ok(plan.days[0].people.length);
 });

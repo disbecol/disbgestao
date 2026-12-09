@@ -32,6 +32,8 @@ O quadro mensal mostra somente semanas completas, de segunda a domingo. Acrescen
 
 Novos sorteios preservam os remanejamentos manuais por pessoa, inclusive após salvar/reabrir. Também preservam fixos, bloqueios e realizações. As pessoas que não foram alteradas continuam participando do sorteio. Marcadores antigos de edição do dia inteiro são preservados por compatibilidade, pois não identificam individualmente as pessoas alteradas.
 
+Na Entrega da Matriz e da Filial, o sorteio de dezembro de 2026 começa em 14/12 (semana de 14 a 20). Os registros de 01 a 13/12 ficam como estão e continuam sendo usados para verificar a transição entre semanas. A partir de janeiro de 2027, o sorteio abrange o mês inteiro.
+
 ## Limpar rascunho do mês
 
 O botão no Calendário exige confirmação e remove a distribuição editável e seus ajustes locais, mantendo o mesmo mês, id e revisão de base. Cadastros, históricos, grupos fixos, dias bloqueados e registros realizados não são apagados. A limpeza vale para o usuário/unidade/mês e fica guardada neste aparelho; não exclui uma escala salva no servidor. Para recomeçar, sorteie novamente e salve a nova distribuição.

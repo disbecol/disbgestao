@@ -57,7 +57,7 @@ test('Escala uses the shared React entry and displays a real monthly calendar wi
 test('o comparador atualiza um rascunho antigo do segundo mês e confere semanas de segunda a domingo sem gravar',async()=>{
  const state=escalaFixture();state.memberships.slice(0,6).forEach(m=>{m.origin='MANUAL';m.draw_month=null;});state.plan=generateMonth(state,'2026-11-01','november').plan;
  const december={...generateMonth({...state,plan:null,rotation_history:state.plan.days},'2026-12-01','december').plan,id:'december',revision:2,algorithm_version:'escala-weekly-4-fair-rest'};
- for(const day of december.days)if(new Date(day.date+'T12:00:00Z').getUTCDay()===0)day.duties.forEach(d=>d.mode='ROUTE');
+ for(const day of december.days)if(day.date>='2026-12-14'&&new Date(day.date+'T12:00:00Z').getUTCDay()===0)day.duties.forEach(d=>d.mode='ROUTE');
  const key='disb_escala_draft_v1_admin|Matriz Caicó_2026-12-01',memory=new Map([[key,JSON.stringify(december)]]),h=harness({state,memory,rpc:(name,args)=>name==='escala_state'&&args.p_month==='2026-12-01'?{data:{...structuredClone(state),plan:structuredClone(december)},error:null}:undefined});
  await h.enter('escala-calendar');const stored=memory.get(key);await clickText(h,'Comparar meses');await h.change('[aria-label="Colaborador"]','team-3-person-0');const next=h.document.querySelectorAll('.escala-compare-month')[1];assert.match(next.textContent,/Rascunho atualizado/);
  for(const row of next.querySelectorAll('.escala-compare-week')){assert.deepEqual([...row.querySelectorAll('.weekday')].map(c=>c.textContent),['Seg','Ter','Qua','Qui','Sex','Sáb','Dom']);assert.equal(row.querySelectorAll('.escala-compare-date').length,7);}
@@ -171,11 +171,11 @@ test('configura motoristas e ajudantes DE FOLGA somente em dias úteis, com exce
 test('metas antigas de disponíveis são exibidas como folgas para revisão sem gravar durante a consulta',async()=>{const state=individualState();state.rules.daily_staffing={weekdays:{'1':{drivers:8,helpers:13},'6':{drivers:4}},dates:{'2026-12-26':{helpers:7}}};const h=harness({state});await h.enter('escala-settings');assert.equal(h.get('[aria-label="Motoristas de folga na Segunda-feira"]').value,'2');assert.equal(h.get('[aria-label="Ajudantes de folga na Segunda-feira"]').value,'4');assert.equal(h.document.querySelectorAll('.escala-staffing-settings tbody tr').length,5);assert.equal(h.writes.length,0);h.destroy();});
 
 test('salva e remove sábado sem operação preservando metas e o fechamento do mês seguinte',async()=>{
- const state=individualState(),goals={mode:'REST',weekdays:{'1':{drivers:2,helpers:4},'2':{drivers:0,helpers:0}},dates:{'2026-12-24':{drivers:0,helpers:3}},closed_saturdays:['2026-12-26']};state.rules.daily_staffing=structuredClone(goals);const h=harness({state}),save=async()=>{h.get('.escala-staffing-settings form').dispatchEvent(new h.window.Event('submit',{bubbles:true,cancelable:true}));await h.settle();};await h.enter('escala-settings');assert.equal(h.writes.length,0);
+ const state=individualState(),goals={mode:'REST',weekdays:{'1':{drivers:2,helpers:4},'2':{drivers:0,helpers:0}},dates:{'2026-12-24':{drivers:0,helpers:3}},closed_saturdays:['2026-12-26']};state.plan=generateMonth(state,'2026-12-01','saved-before-closure').plan;state.rules.daily_staffing=structuredClone(goals);const h=harness({state}),save=async()=>{h.get('.escala-staffing-settings form').dispatchEvent(new h.window.Event('submit',{bubbles:true,cancelable:true}));await h.settle();};await h.enter('escala-settings');assert.equal(h.writes.length,0);
  const saturday=h.document.querySelectorAll('.escala-staffing-add input')[1];saturday.value='2026-11-27';saturday.dispatchEvent(new h.window.Event('input',{bubbles:true}));await h.settle();assert.equal([...h.document.querySelectorAll('.escala-staffing-add button')].find(b=>b.textContent==='Adicionar sábado').disabled,true);saturday.value='2026-11-28';saturday.dispatchEvent(new h.window.Event('input',{bubbles:true}));await h.settle();await clickText(h,'Adicionar sábado');await save();
  const added={...goals,closed_saturdays:['2026-11-28','2026-12-26']};assert.deepEqual(h.writes[0].args.p_payload.daily_staffing,added);assert.deepEqual(JSON.parse(JSON.stringify(h.state.rules.daily_staffing)),added);assert.ok(h.document.querySelector('[aria-label="Remover sábado sem operação de 2026-11-28"]'));assert.equal(h.get('[aria-label="Ajudantes de folga em 2026-12-24"]').value,'3');
  await clickText(h,'Remover sábado sem operação de 2026-11-28');await save();assert.deepEqual(h.writes[1].args.p_payload.daily_staffing,goals);assert.deepEqual(JSON.parse(JSON.stringify(h.state.rules.daily_staffing)),goals);assert.equal(h.document.querySelector('[aria-label="Remover sábado sem operação de 2026-11-28"]'),null);assert.ok(h.document.querySelector('[aria-label="Remover sábado sem operação de 2026-12-26"]'));
- await h.enter('escala-calendar');await clickText(h,'Próximo mês ›');await clickText(h,'Sortear folgas');await h.change('[aria-label="Semana exibida"]','2026-12-21');await showRoles(h);const closed=h.get('[data-date="2026-12-26"]');assert.deepEqual([...closed.querySelectorAll('.escala-role-count')].map(n=>Number(n.textContent)),[0,0]);assert.equal(closed.querySelectorAll('.rest li').length,27);assert.equal(closed.querySelectorAll('.available li').length,0);assert.equal(h.writes.length,2);assert.ok(h.writes.every(w=>w.args.p_action==='RULES_SAVE'));h.destroy();
+ await h.enter('escala-calendar');await clickText(h,'Próximo mês ›');await clickText(h,'Sortear novas folgas');await h.change('[aria-label="Semana exibida"]','2026-12-21');await showRoles(h);const closed=h.get('[data-date="2026-12-26"]');assert.deepEqual([...closed.querySelectorAll('.escala-role-count')].map(n=>Number(n.textContent)),[0,0]);assert.equal(closed.querySelectorAll('.rest li').length,27);assert.equal(closed.querySelectorAll('.available li').length,0);assert.equal(h.writes.length,2);assert.ok(h.writes.every(w=>w.args.p_action==='RULES_SAVE'));h.destroy();
 });
 
 test('novo sorteio mantém remanejamentos manuais sem oferecer desmarcar a preservação',async()=>{
@@ -207,22 +207,26 @@ test('a proposta de Natal não grava na prévia; aplicar salva exceções, não 
  const state=individualState();
  const drivers=state.staff.filter(p=>p.job==='Motorista'),helpers=state.staff.filter(p=>p.job==='Ajudante');
  state.teams=[];state.memberships=[];state.staff=[...drivers,{...drivers[0],id:'motorista-extra'},...helpers.slice(0,14)];
+ state.plan={...generateMonth(state,'2026-12-01','saved-december').plan,id:'saved-month',revision:3};
+ const saved=structuredClone(state.plan);
  state.rules.daily_staffing={mode:'REST',weekdays:Object.fromEntries([1,2,3,4,5].map(d=>[String(d),{drivers:2,helpers:4}])),dates:{},closed_saturdays:['2027-01-02']};
  state.holidays=[...officialHolidays(2026),...officialHolidays(2027)].map((h,i)=>({...h,id:'h'+i,revision:1}));
  const h=harness({state});await h.enter('escala-calendar');
  await clickText(h,'Próximo mês');
- await clickText(h,'Sortear folgas');
+ await clickText(h,'Sortear novas folgas');
  assert.match(h.get('.escala-dialog').textContent,/Diferença/);
  const differences=[...h.get('.escala-dialog').querySelectorAll('tbody tr')].map(row=>Number(row.lastElementChild.textContent));
  assert.ok(differences.some(n=>n>0));assert.ok(differences.some(n=>n<0));
  assert.equal(h.writes.length,0);
  await clickText(h,'Cancelar');assert.equal(h.writes.length,0);
- await clickText(h,'Sortear folgas');await clickText(h,'Aplicar ajuste e recalcular');
+ await clickText(h,'Sortear novas folgas');await clickText(h,'Aplicar ajuste e recalcular');
  assert.deepEqual(h.writes.map(w=>w.args.p_action),['RULES_SAVE']);
  assert.ok(Object.keys(h.state.rules.daily_staffing.dates).every(d=>d>='2026-12-21'&&d<='2026-12-24'),JSON.stringify(h.state.rules.daily_staffing.dates));
  assert.ok(h.memory.size);
- assert.equal(h.state.plan,null);
+ assert.deepEqual(h.state.plan,saved);
  await clickText(h,'Salvar escala •');
  assert.deepEqual(h.writes.map(w=>w.args.p_action),['RULES_SAVE','MONTH_SAVE']);
- assert.equal(h.state.plan.month,'2026-12-01');h.destroy();
+ assert.equal(h.state.plan.month,'2026-12-01');
+ assert.deepEqual(h.writes[1].args.p_payload.days.slice(0,13),saved.days.slice(0,13));
+ h.destroy();
 });
