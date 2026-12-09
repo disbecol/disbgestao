@@ -5,7 +5,7 @@ import {generateMonth,officialHolidays} from '../modules/gestao/src/escala/engin
 import {previewRestAdjustment,RestCapacityError} from '../modules/gestao/src/escala/individual-engine.ts';
 import {restGoal} from '../modules/gestao/src/escala/staffing-policy.ts';
 import {personAt,personRole} from '../modules/gestao/src/escala/person-policy.ts';
-import {assignRest} from '../modules/gestao/src/escala/rest-assignment.ts';
+import {assignRest,balanceRestWeek} from '../modules/gestao/src/escala/rest-assignment.ts';
 
 const month='2026-12-01';
 function fixture(unit){
@@ -34,6 +34,11 @@ for(const unit of ['Matriz','Filial'])test(unit+': propõe vagas do Natal, valid
  assert.deepEqual(preview.dailyStaffing.dates['2026-12-10'],{drivers:1});
  assert.ok(preview.changes.every(c=>c.date>='2026-12-21'&&c.date<='2026-12-24'&&c.after>c.before));
  for(const c of preview.changes)assert.equal(restGoal({...state.rules,daily_staffing:preview.dailyStaffing},c.date,c.role),c.after);
+ for(const role of ['DRIVER','HELPER']){
+  const totals=preview.rows.filter(c=>c.role===role).map(c=>c.after);
+  assert.equal(totals.length,4);
+  assert.ok(Math.max(...totals)-Math.min(...totals)<=1,`${role}: ${totals}`);
+ }
  const accepted=generateMonth({...state,rules:{...state.rules,daily_staffing:preview.dailyStaffing}},month,seed);
  assert.deepEqual(accepted,preview.result);
  assert.ok(!accepted.issues.some(i=>/^(REST_TARGET|REST_CAPACITY|CONSECUTIVE_REST|PERSON_WEEKLY|DOUBLE_REST|SUNDAY)/.test(i.code)));
@@ -74,8 +79,21 @@ test('Pau dos Ferros: sugere +3 vagas para motoristas e ajusta metas para 14 aju
   assert.ok(p);
   const net=role=>p.changes.filter(c=>c.role===role).reduce((n,c)=>n+c.after-c.before,0);
   assert.equal(net('DRIVER'),3);assert.equal(net('HELPER'),-2);
+  assert.deepEqual(p.rows.filter(c=>c.role==='DRIVER').map(c=>c.after).sort(),[2,3,3,3]);
+  assert.deepEqual(p.rows.filter(c=>c.role==='HELPER').map(c=>c.after).sort(),[3,3,4,4]);
   assert.ok(p.changes.every(c=>c.date>='2026-12-21'&&c.date<='2026-12-24'));
   assert.ok(!p.result.issues.some(i=>i.date>='2026-12-21'&&i.date<='2026-12-27'&&/REST_TARGET|CONSECUTIVE_REST|PERSON_WEEKLY|DOUBLE_REST/.test(i.code)));
   assert.deepEqual(state,before);
  }
+});
+
+test('minimiza o pico mesmo com todas as preferências no mesmo dia e preserva o sábado',()=>{
+ const choices=Array.from({length:9},(_,i)=>({id:String(i),days:[{day:1,cost:0},{day:2,cost:90},{day:3,cost:90},{day:4,cost:90},{day:5,cost:0},{day:6,cost:100}]}));
+ const fixed=[1,0,0,0,0];
+ const result=balanceRestWeek(choices,fixed,[true,true,true,true,false],1);
+ assert.ok(result);
+ const assigned=[...result.assignments.values()];
+ assert.equal(assigned.filter(d=>d===6).length,1);
+ assert.equal(assigned.filter(d=>d===5).length,0);
+ assert.deepEqual(fixed.slice(0,4).map((n,i)=>n+assigned.filter(d=>d===i+1).length).sort(),[2,2,2,3]);
 });

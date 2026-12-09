@@ -50,6 +50,6 @@ No Calendário da Entrega e do Armazém, o botão **Ver resumo e relatórios** a
 
 ### Sugestão de ajuste por data no sorteio individual
 
-Se os limites úteis não forem suficientes (por exemplo, na semana do Natal após remover as exceções), o calendário pode mostrar uma proposta por data e função. A tabela indica o limite atual, o sugerido e a diferença. O cálculo reaproveita as vagas normais e a elegibilidade do sorteio; se a distribuição não for viável ou se as regras continuarem em conflito, mantém o rascunho e informa o problema.
+Se os limites úteis não forem suficientes (por exemplo, na semana do Natal após remover as exceções), o calendário pode mostrar uma proposta por data e função. A tabela mostra o limite atual, o sugerido e a diferença em cada dia útil da semana afetada, inclusive onde não há mudança. A sugestão busca o menor pico de folgas por função e distribui o restante tão uniformemente quanto a disponibilidade permite, sem mudar a cobertura de sábado. O cálculo reaproveita as vagas normais e a elegibilidade do sorteio; se a distribuição não for viável ou se as regras continuarem em conflito, mantém o rascunho e informa o problema.
 
 A prévia não grava nada. Um usuário com permissão para editar e configurar a escala pode clicar em **Aplicar ajuste e recalcular** para guardar somente essas exceções na unidade atual. A distribuição permanece como rascunho até **Salvar escala**. Os limites semanais recorrentes, as demais exceções, os ajustes manuais, os dias bloqueados e os registros realizados não são sobrescritos pela proposta.

@@ -3,7 +3,7 @@ import {monthDates,plusDays,weekday,teamMembers,preservedMode,legalWeeklyMinutes
 import {dailyPeople,deliveryPeople,fixedTeam,personAt,personAvailable,personRole} from './person-policy.ts';
 import {restLedger} from './fairness.ts';
 import {weeklyRest,legalRuleIssues} from './legal-policy.ts';
-import {assignRest,type RestChoice} from './rest-assignment.ts';
+import {assignRest,balanceRestWeek,type RestChoice} from './rest-assignment.ts';
 import {staffingGoal,restGoal,operationalClosed,closedWeekSaturday,type DailyStaffing} from './staffing-policy.ts';
 import {baselineMode,extendsRestSequence,restSequenceIssues} from './rest-sequences.ts';
 export const INDIVIDUAL_ALGORITHM='escala-individual-8-strict-rest-targets';
@@ -17,7 +17,7 @@ const startWeek=(date:string)=>plusDays(date,-((weekday(date)+6)%7));
 const works=(d:PersonDuty|undefined)=>d?.mode==='ROUTE'||d?.mode==='RESERVE';
 const closed=(s:EscalaState,date:string)=>operationalClosed(s.rules,date)||s.holidays.some(h=>h.date===date&&h.enabled&&h.kind!=='OPTIONAL'&&!h.operates);
 function tie(seed:string,value:string){let n=2166136261;for(const c of seed+'|'+value)n=Math.imul(n^c.charCodeAt(0),16777619);return (n>>>0)%17;}
-export function generateIndividualMonth(state:EscalaState,month:string,seed:string){
+export function generateIndividualMonth(state:EscalaState,month:string,seed:string,balance?:{weeks:ReadonlySet<string>;reference:MonthPlan}){
  if(state.plan&&state.plan.status!=='DRAFT')throw Error('Desbloqueie a escala aprovada antes de realizar outro sorteio.');
  const roster=deliveryPeople(state),dates=monthDates(month),end=dates.at(-1)!,known=new Map([...(state.rotation_history||[]),...state.history,...(state.adjacent_days||[])].filter(d=>d.date<month||d.date>end).map(d=>[d.date,d])),stored=new Map((state.plan?.days||[]).map(d=>[d.date,d])),days:PlanDay[]=[],ledger=restLedger(state,[...known.values()].filter(d=>d.date<month).sort((a,b)=>a.date.localeCompare(b.date)));
  const teamIds=state.teams.filter(t=>t.active&&!t.deleted_at&&(t.fixed_group||state.memberships.some(m=>m.team_id===t.id&&m.origin==='MANUAL'))).map(t=>t.id);
@@ -64,6 +64,19 @@ export function generateIndividualMonth(state:EscalaState,month:string,seed:stri
    // If staffing and weekly rest are incompatible, keep the weekly rest and
    // flag the staffing shortfall for review rather than silently overworking.
    if(result.flow<choices.length)result=assignRest(choices,[...limits,choices.length]);
+   if(balance?.weeks.has(start)){
+    const saturday=balance.reference.days.find(day=>day.date===week[5]);
+    const eligible=week.slice(0,5).map(date=>date>=month&&date<=end&&!closed(state,date)&&!closedWeekSaturday(state.rules,date));
+    if(saturday&&eligible.some(Boolean)){
+     const countRest=(date:string,rows:PersonDuty[])=>rows.filter(d=>!d.fixed_team_id&&personRole(d.person.job)===role&&weeklyRest(state,date,d)).length;
+     const fixed=week.slice(0,5).map(date=>countRest(date,peopleByDay.get(date)||[]));
+     const saturdayCount=countRest(week[5],dailyPeople(saturday))-countRest(week[5],peopleByDay.get(week[5])||[]);
+     // Keep duties outside the editable weekdays unchanged.
+     const candidates=choices.map(p=>({...p,days:p.days.filter(d=>d.day===6||eligible[d.day-1])}));
+     const even=balanceRestWeek(candidates,fixed,eligible,saturdayCount);
+     if(even)result=even;
+    }
+   }
    // Configured weekday quantities are hard limits. A failed draw must keep
    // the previous draft and request date-specific adjustments, never overflow.
    if(result.flow<choices.length){
@@ -124,6 +137,14 @@ export function previewRestAdjustment(state:EscalaState,month:string,seed:string
   rules.dates[change.date]={...rules.dates[change.date],[key]:change.after};
   changes.set(id,{...change,before});
  }
+ function finish(dailyStaffing:DailyStaffing,edits:RestIncrease[],result:ReturnType<typeof generateIndividualMonth>){
+  const weeks=new Set(edits.map(c=>startWeek(c.date)));
+  const rows=result.plan.days.flatMap(({date})=>!weeks.has(startWeek(date))||weekday(date)<1||weekday(date)>5||closed(state,date)||closedWeekSaturday(state.rules,date)?[]: (['DRIVER','HELPER'] as const).map(role=>{
+   const fallback=role==='DRIVER'?1:2;
+   return {date,role,before:restGoal(state.rules,date,role)??fallback,after:restGoal({daily_staffing:dailyStaffing},date,role)??fallback};
+  }));
+  return {dailyStaffing,changes:edits,rows,result};
+ }
  for(let attempt=0;attempt<20;attempt++){
   try{
    const result=generateIndividualMonth({...state,rules:{...state.rules,daily_staffing:rules}},month,seed);
@@ -151,8 +172,33 @@ export function previewRestAdjustment(state:EscalaState,month:string,seed:string
     if(!changed)return null;
     continue;
    }
+   const invalidRest=/^(REST_TARGET|REST_CAPACITY|CONSECUTIVE_REST|PERSON_WEEKLY|DOUBLE_REST|SUNDAY|UNAVAILABLE|CLOSED_SATURDAY)/;
+   // Use the first feasible draw to hold Saturday coverage constant, then
+   // refine the entire affected workweek, not just the additional slots.
+   try{
+    const even=generateIndividualMonth({...state,rules:{...state.rules,daily_staffing:rules}},month,seed,{weeks:touched,reference:result.plan});
+    const refined=structuredClone(original),refinedChanges:RestIncrease[]=[];
+    const roster=new Map(deliveryPeople(state).map(person=>[person.id,person]));
+    for(const day of even.plan.days){
+     if(!touched.has(startWeek(day.date))||weekday(day.date)<1||weekday(day.date)>5||closed(state,day.date)||closedWeekSaturday(state.rules,day.date))continue;
+     for(const role of ['DRIVER','HELPER'] as const){
+      const before=restGoal(state.rules,day.date,role)??(role==='DRIVER'?1:2);
+      const after=dailyPeople(day).filter(duty=>{
+       const person=roster.get(duty.person.id);
+       return !duty.fixed_team_id&&duty.mode==='REST'&&personRole(duty.person.job)===role&&!!person&&personAvailable(state,person,day.date);
+      }).length;
+      if(after!==before){
+       const key=role==='DRIVER'?'drivers':'helpers';
+       refined.dates[day.date]={...refined.dates[day.date],[key]:after};
+       refinedChanges.push({date:day.date,role,before,after});
+      }
+     }
+    }
+    const strict=generateIndividualMonth({...state,rules:{...state.rules,daily_staffing:refined}},month,seed);
+    if(refinedChanges.length&&!strict.issues.some(issue=>issue.severity==='ERROR'&&issue.date&&touched.has(startWeek(issue.date))&&invalidRest.test(issue.code)))return finish(refined,refinedChanges,strict);
+   }catch(error){if(!(error instanceof RestCapacityError))throw error;}
    const effective=[...changes.values()].filter(change=>change.before!==change.after);
-   return effective.length?{dailyStaffing:rules,changes:effective.sort((a,b)=>a.date.localeCompare(b.date)||a.role.localeCompare(b.role)),result}:null;
+   return effective.length?finish(rules,effective.sort((a,b)=>a.date.localeCompare(b.date)||a.role.localeCompare(b.role)),result):null;
   }catch(error){
    if(!(error instanceof RestCapacityError)||!error.increases.length)return null;
    for(const increase of error.increases)revise(increase);
