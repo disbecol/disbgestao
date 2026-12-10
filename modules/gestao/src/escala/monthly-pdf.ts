@@ -36,23 +36,29 @@ export async function renderMonthlySchedulePdf(data:SchedulePdf,providedLibrary?
  }
  const byRole=data.area==='Entrega',splitRoles=byRole&&hasIntermittentGroup(data.people),rowHeight=byRole?17:22,groupHeight=19,totalHeight=20,dayMap=new Map(data.days.map(d=>[d.date,d]));
  const rolePage=(group:string)=>group.startsWith('Motoristas')?'Motoristas':group.startsWith('Ajudantes')?'Ajudantes':'Outros colaboradores';
- function totalRow(label:string,counts:readonly (string|number)[]){const top=y-(totalHeight-8)/2;box(M,y,NW,totalHeight,soft);text(label.toLocaleUpperCase('pt-BR'),M+7,top,8,true,muted);counts.forEach((count,i)=>{box(M+NW+i*CW,y,CW,totalHeight,soft);centered(String(count),M+NW+i*CW,top,CW,8,true,muted);});box(W-M-TOTAL,y,TOTAL,totalHeight,soft);y-=totalHeight;}
+ function totalRow(label:string,counts:readonly (string|number)[],combined=false){const top=y-(totalHeight-8)/2,bg=combined?rgb(.89,.94,1):soft,fg=combined?navy:muted;box(M,y,NW,totalHeight,bg);text(label.toLocaleUpperCase('pt-BR'),M+7,top,8,true,fg,NW-14);counts.forEach((count,i)=>{box(M+NW+i*CW,y,CW,totalHeight,bg);centered(String(count),M+NW+i*CW,top,CW,8,true,fg);});box(W-M-TOTAL,y,TOTAL,totalHeight,bg);y-=totalHeight;}
  let group='',section='';
  for(const [index,row] of model.rows.entries()){
   const role=row.person.group,nextSection=splitRoles?rolePage(role):'';
   if(index===0||nextSection!==section){section=nextSection;newPage(true,false,section);group='';}
-  const gap=group==='Motoristas'&&role==='Motoristas intermitentes'?rowHeight:0;
+  const gap=splitRoles&&group===section&&role===section+' intermitentes'?rowHeight:0;
   const extra=role===group?0:groupHeight+gap;
-  const totalLabel=byRole&&model.rows[index+1]?.person.group!==role?deliveryGroupTotalLabel(role,data.people):null;
-  if(y-rowHeight-extra-(totalLabel?totalHeight:0)<66){newPage(true,true,section);group='';}
+  const nextRole=model.rows[index+1]?.person.group;
+  const totalLabel=byRole&&nextRole!==role?deliveryGroupTotalLabel(role,data.people):null;
+  const combined=splitRoles&&(section==='Motoristas'||section==='Ajudantes')&&(!nextRole||rolePage(nextRole)!==section);
+  if(y-rowHeight-extra-(totalLabel?totalHeight:0)-(combined?totalHeight:0)<66){newPage(true,true,section);group='';}
   if(group!==role){
-   if(group==='Motoristas'&&role==='Motoristas intermitentes')y-=gap;
+   if(group)y-=gap;
    box(M,y,TW,groupHeight,soft);text(role.toLocaleUpperCase('pt-BR'),M+8,y-(groupHeight-9)/2,9,true,muted);y-=groupHeight;group=role;
   }
   box(M,y,NW,rowHeight);text(row.person.name,M+7,y-(rowHeight-9)/2,9,true,ink,NW-14);
   for(const [i,cell]of row.cells.entries()){const x=M+NW+i*CW,c=colors[cell.mode];box(x,y,CW,rowHeight,c.bg);centered(cell.code,x,y-(rowHeight-9)/2,CW,9,cell.mode!=='AVAILABLE',c.fg);}
   box(W-M-TOTAL,y,TOTAL,rowHeight,soft);centered(String(row.rest),W-M-TOTAL,y-(rowHeight-9)/2,TOTAL,9,true);y-=rowHeight;
   if(totalLabel)totalRow(totalLabel,model.dates.map(date=>scheduleGroupTotal(data.people,dayMap.get(date),role)));
+  if(combined)totalRow('Total '+section+' (fixos + intermitentes)',model.dates.map(date=>{
+   const day=dayMap.get(date),regular=scheduleGroupTotal(data.people,day,section),intermittent=scheduleGroupTotal(data.people,day,section+' intermitentes');
+   return regular==='-'&&intermittent==='-'?'-':(Number(regular)||0)+(Number(intermittent)||0);
+  }),true);
  }
  if(!byRole){if(y-20<45)newPage(true,true);totalRow('Escalados por dia',model.available);}
  const generated=new Date().toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo',dateStyle:'short',timeStyle:'short'}),pages=doc.getPages();for(const [i,p]of pages.entries()){page=p;page.drawLine({start:{x:M,y:35},end:{x:W-M,y:35},thickness:.5,color:border});text(data.status==='DRAFT'?'Rascunho - revise antes de divulgar.':'Programação da escala.',M,26,8,false,muted);centered('Emitido em '+generated,W/2-110,26,220,8,false,muted);text((i+1)+' / '+pages.length,W-M-32,26,8,false,muted);}

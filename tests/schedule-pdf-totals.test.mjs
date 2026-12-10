@@ -92,8 +92,24 @@ test('intermitentes ficam abaixo dos regulares da mesma função, com totais sep
   assert.ok(monthly.texts.some(t=>t.value===label&&t.pageIndex===page),label);
  }
  for(const person of data.people)assert.equal(monthly.texts.find(t=>t.value===person.name)?.pageIndex,person.group.startsWith('Motoristas')?0:1);
- const totalDriver=monthly.texts.find(t=>t.value==='MOTORISTAS REGULARES ESCALADOS'),intermittentHeading=monthly.texts.find(t=>t.value==='MOTORISTAS INTERMITENTES');
- assert.ok(totalDriver.y-intermittentHeading.y>=35,'Uma linha em branco separa os motoristas regulares e intermitentes.');
+ for(const [pageIndex,role] of ['Motoristas','Ajudantes'].entries()){
+  const regularTotal=monthly.texts.find(t=>t.value===role.toUpperCase()+' REGULARES ESCALADOS');
+  const intermitTitle=monthly.texts.find(t=>t.value===role.toUpperCase()+' INTERMITENTES');
+  const intermitTotal=monthly.texts.find(t=>t.value===role.toUpperCase()+' INTERMITENTES ESCALADOS');
+  const label='TOTAL '+role.toUpperCase()+' (FIXOS + INTERMITENTES)';
+  const matches=monthly.texts.filter(t=>t.value===label);
+  assert.equal(matches.length,1,label);
+  const [combined]=matches;
+  assert.equal(combined.pageIndex,pageIndex);
+  assert.ok(regularTotal.y-intermitTitle.y>=35,'Uma linha em branco separa os grupos de '+role);
+  assert.ok(intermitTotal.y>combined.y&&combined.y>35,'Total fica abaixo das duas listas e acima do rodapé');
+  assert.ok(!weekly.texts.some(t=>t.value===label),'O PDF semanal não foi alterado');
+  const ids=data.people.filter(p=>p.group===role||p.group===role+' intermitentes').map(p=>p.id);
+  assert.deepEqual(monthly.texts.filter(t=>t.pageIndex===pageIndex&&t.x>combined.x&&Math.abs(t.y-combined.y)<.01).map(t=>t.value),month.dates.map(date=>{
+   const day=data.days.find(d=>d.date===date);
+   return day&&Object.values(day.entries).some(cell=>cell.mode!=='UNASSIGNED')?String(ids.filter(id=>day.entries[id]?.mode==='AVAILABLE').length):'-';
+  }),label+' soma somente as duas listas da mesma função');
+ }
  for(const [drawing,dates] of [[weekly,weekDates(saved.date)],[monthly,month.dates]]){
   checkGroupRows(drawing,data,dates,expectedGroups);
   let previous=-1;
