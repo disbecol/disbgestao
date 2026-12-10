@@ -1,6 +1,3 @@
-Warning: truncated output (original token count: 53305)
-Total output lines: 1864
-
 <!doctype html>
 <html lang="pt-BR">
 <head>
@@ -687,7 +684,760 @@ Total output lines: 1864
       <section id="view-avaria-minhas" class="view role-avaria dv-workspace" data-permission="DELIVERY_DAMAGE_CREATE">
         <nav class="dv-nav" aria-label="Avarias de entrega"><button type="button" data-wh-view="avaria-cadastro" data-permission="DELIVERY_DAMAGE_CREATE">Registrar avaria</button><button type="button" data-wh-view="avaria-minhas" data-permission="DELIVERY_DAMAGE_CREATE" aria-current="page">Minhas avarias</button><button type="button" data-wh-view="avaria-admin" data-permission-any="DELIVERY_DAMAGE_VIEW_ALL,DELIVERY_DAMAGE_REVIEW,DELIVERY_DAMAGE_POST">Todas as avarias</button><button type="button" data-wh-view="avaria-dashboard" data-permission-any="DELIVERY_DAMAGE_VIEW_ALL,DELIVERY_DAMAGE_REVIEW,DELIVERY_DAMAGE_POST">Dashboard</button></nav>
         <div class="page-head"><div><div class="breadcrumb">Entrega / Avarias</div><h1>Minhas avarias</h1><p>Acompanhe o status de cada produto das avarias que você registrou.</p></div><span class="page-chip">ENTREGA</span></div>
-        <div class="card delivery-my-filters"><div class="grid grid-4"><div class="field span-2"><label for="avMySearch">Pesquisar</label><input id="avMySearch" type="search" placeholder="PDV, mapa, produto ou motivo"></div><div class="field"><label for="avMyStatus">Status do pr…18305 tokens truncated…"section-title">Notas de Puxada</div><p class="muted-text">Anexe uma ou mais notas em PDF. Os produtos e paletes serão somados para os NRIs; lote e validade serão informados no recebimento.</p><div id="pullInvoiceDriverStatus" class="notice compact">Nenhuma nota anexada.</div><div class="actions right"><button id="pullInvoiceDriverButton" type="button" class="btn secondary">Anexar nota em PDF</button></div></div>
+        <div class="card delivery-my-filters"><div class="grid grid-4"><div class="field span-2"><label for="avMySearch">Pesquisar</label><input id="avMySearch" type="search" placeholder="PDV, mapa, produto ou motivo"></div><div class="field"><label for="avMyStatus">Status do produto</label><select id="avMyStatus"><option value="">Todos</option><option value="PENDENTE">Pendente</option><option value="APROVADO">Aprovado</option><option value="REPROVADO">Reprovado</option><option value="LANCADO">Lançado no Sistema</option><option value="ENTREGUE">Entregue</option><option value="CANCELADO">Cancelado</option></select></div><div class="actions end"><button id="btnAvMyRefresh" type="button" class="btn secondary">Atualizar</button></div></div></div>
+        <div class="delivery-my-heading"><strong id="avMyCount">Carregando avarias...</strong><small>Atualização automática enquanto esta tela estiver aberta. Use Atualizar para consultar novamente.</small></div>
+        <div id="avMyCards" class="delivery-my-list" aria-live="polite"><div class="empty-state">Carregando avarias...</div></div>
+      </section>
+
+      <!-- AVARIAS DE VENDAS - CADASTRO -->
+      <section id="view-sales-avaria-cadastro" class="view role-sales-damage" data-permission="SALES_DAMAGE_CREATE">
+        <div class="page-head"><div><div class="breadcrumb">Vendas / Avarias</div><h1>Nova solicitação de avaria</h1><p>Cadastre um ou mais produtos avariados do PDV. Uma foto é obrigatória por produto.</p></div><span class="page-chip sales">VENDAS</span></div>
+        <div class="card">
+          <form id="formSalesDamage" novalidate>
+            <div class="form-block">
+              <div class="block-head"><span class="step">1</span><div><strong>Solicitação</strong><small>Data e vendedor são preenchidos automaticamente.</small></div></div>
+              <div class="grid grid-4">
+                <div class="field"><label>Data</label><input id="salesDamageDate" type="date" readonly></div>
+                <div class="field"><label>Vendedor</label><input id="salesDamageSeller" readonly></div>
+                <div class="field span-2"><label>Código PDV *</label><input id="salesDamagePdv" inputmode="numeric" autocomplete="off" required placeholder="Código do cliente"></div>
+              </div>
+              <div id="salesDamageCustomerCard" class="customer-card customer-card-4">
+                <div><small>PDV</small><strong id="salesDamageCustomerName">Digite um código</strong></div>
+                <div><small>CÓDIGO</small><strong id="salesDamageCustomerCode">—</strong></div>
+                <div><small>CIDADE</small><strong id="salesDamageCustomerCity">—</strong></div>
+                <div><small>FILIAL</small><strong id="salesDamageCustomerBranch">—</strong></div>
+              </div>
+              <div id="salesDamageCustomerDuplicate" class="field hidden" style="margin-top:10px"><label>Cliente / filial *</label><select id="salesDamageCustomerChoice"><option value="">Selecione o cliente</option></select></div>
+              <div class="field sales-damage-request-observation" style="margin-top:12px">
+                <label>Observação da solicitação <span class="optional-label">(opcional)</span></label>
+                <textarea id="salesDamageObservation" rows="3" maxlength="500" placeholder="Ex.: contexto da avaria, condição encontrada no PDV ou informação importante para a análise."></textarea>
+                <small>Esta observação será exibida aos responsáveis pela análise da Avaria de Vendas.</small>
+              </div>
+            </div>
+
+            <div class="form-block accent sales-damage-item-editor">
+              <div class="block-head"><span class="step">2</span><div><strong>Produto avariado</strong><small>Cada foto registra GPS. Para Validade, informe data e lote e podem ser registradas até 2 fotos.</small></div></div>
+              <div class="grid grid-4">
+                <div class="field span-2 sales-product-field">
+                  <label>Produto avariado *</label>
+                  <div id="salesDamageProductPicker" class="sales-product-picker">
+                    <input id="salesDamageProduct" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="salesDamageProductOptions" placeholder="Digite código ou descrição do produto">
+                    <button id="btnSalesDamageProductClear" type="button" class="sales-product-clear hidden" aria-label="Limpar produto selecionado">×</button>
+                    <div id="salesDamageProductOptions" class="sales-product-options hidden" role="listbox"></div>
+                  </div>
+                  <div id="salesDamageProductSelected" class="sales-product-selected muted">Digite para pesquisar e selecione um produto da base.</div>
+                </div>
+                <div class="field"><label>Quantidade *</label><input id="salesDamageQuantity" type="number" min="0.01" step="0.01"></div>
+                <div class="field"><label>Unidade *</label><select id="salesDamageUnit"><option value="CAIXA">Caixa</option><option value="UNIDADE">Unidade</option></select></div>
+                <div class="field span-2"><label>Motivo *</label><select id="salesDamageReason"><option value="">Selecione</option><option value="VALIDADE">Validade</option><option value="QUEBRADO">Quebrado</option><option value="EMBALAGEM">Embalagem amassada/rasgada</option><option value="FURADA">Furada</option><option value="SEM_TAMPA">Sem tampa</option><option value="MAL_CHEIA">Mal cheia</option><option value="OUTROS">Outros</option></select></div>
+                <div id="salesDamageValidityWrap" class="field hidden"><label>Data de validade *</label><input id="salesDamageValidity" type="date"></div>
+                <div id="salesDamageLotWrap" class="field hidden">
+                  <label>Lote *</label>
+                  <input id="salesDamageLot" maxlength="40" autocomplete="off" placeholder="Informe o lote">
+                  <small>Obrigatório quando o motivo for Validade.</small>
+                </div>
+              </div>
+              <div class="evidence-card sales-photo-card">
+                <div class="evidence-card-head"><div><strong>Foto do produto *</strong><small>Somente câmera. 1 foto obrigatória; para avaria por validade, até 2 fotos. Cada foto registra GPS.</small></div><span id="salesDamagePhotoStatus" class="counter">0/1 foto</span></div>
+                <div class="actions"><button type="button" id="btnSalesDamageCamera" class="btn secondary">📷 Abrir câmera</button></div>
+                <input id="salesDamageCamera" type="file" accept="image/*" capture="environment" class="hidden">
+                <div id="salesDamagePhotoPreview" class="photo-gallery empty"><span>Nenhuma foto adicionada.</span></div>
+                <div id="salesDamageGpsStatus" class="gps-status">Abra a câmera para tirar a foto e capturar a localização.</div>
+              </div>
+              <div class="actions right"><button type="button" id="btnSalesDamageCancelItem" class="btn secondary hidden">Cancelar edição</button><button type="button" id="btnSalesDamageAddItem" class="btn primary">+ Adicionar produto</button></div>
+            </div>
+
+            <div class="list-card"><div class="list-head"><div><strong>Produtos da solicitação</strong><small>Cada produto seguirá o fluxo Pendente → Em análise → Aprovado/Reprovado → Lançado no Sistema → Entregue.</small></div><span id="salesDamageItemCounter" class="counter">0 produtos</span></div><div id="salesDamageItemList" class="item-list empty-state">Nenhum produto adicionado.</div></div>
+            <div class="actions right"><button type="button" id="btnSalesDamageClear" class="btn secondary">Limpar</button><button type="submit" id="btnSalesDamageSubmit" class="btn primary">Enviar solicitação</button></div>
+          </form>
+        </div>
+      </section>
+
+      <!-- AVARIAS DE VENDAS - MINHAS -->
+      <section id="view-sales-avaria-minhas" class="view role-sales-damage" data-permission="SALES_DAMAGE_VIEW_OWN">
+        <div class="page-head"><div><div class="breadcrumb">Vendas / Avarias</div><h1>Minhas solicitações</h1><p>Acompanhe apenas o status atual de cada produto solicitado.</p></div><span class="page-chip sales">VENDAS</span></div>
+        <div class="card"><div class="grid grid-3"><div class="field span-2"><label>Pesquisar</label><input id="salesDamageMySearch" placeholder="Código da solicitação, PDV, produto, motivo..."></div><div class="field"><label>Status</label><select id="salesDamageMyStatus"><option value="">Todos</option><option value="PENDENTE">Pendente</option><option value="EM_ANALISE">Em análise</option><option value="PARCIAL">Parcial</option><option value="APROVADO">Aprovado</option><option value="REPROVADO">Reprovado</option><option value="LANCADO">Lançado no Sistema</option><option value="ENTREGUE">Entregue</option></select></div></div><div class="table-wrap"><table><thead><tr><th>Solicitação</th><th>PDV</th><th>Produtos</th><th>Status</th><th>Ação</th></tr></thead><tbody id="tbodySalesDamageMy"></tbody></table></div></div>
+      </section>
+
+      <!-- AVARIAS DE VENDAS - GESTAO -->
+      <section id="view-sales-avaria-gestao" class="view role-sales-damage" data-permission-any="SALES_DAMAGE_VIEW_ALL,SALES_DAMAGE_REVIEW,SALES_DAMAGE_OVERRIDE,SALES_DAMAGE_POST">
+        <div class="page-head"><div><div class="breadcrumb">Gerência de Vendas / Avarias</div><h1>Gestão de solicitações</h1><p>Fluxo: decisão do Gerente de Vendas, decisão final, lançamento no sistema e confirmação de entrega.</p></div><span class="page-chip sales manager">GERÊNCIA</span></div>
+        <div class="card"><div class="grid grid-4"><div class="field span-2"><label>Pesquisar</label><input id="salesDamageManageSearch" placeholder="Solicitação, vendedor, PDV, produto, motivo..."></div><div class="field"><label>Status</label><select id="salesDamageManageStatus"><option value="">Todos</option><option value="PENDENTE">Pendente</option><option value="EM_ANALISE">Em análise</option><option value="PARCIAL">Parcial</option><option value="APROVADO">Aprovado</option><option value="REPROVADO">Reprovado</option><option value="LANCADO">Lançado no Sistema</option><option value="ENTREGUE">Entregue</option></select></div><div class="actions end"><button id="btnSalesDamageCsv" type="button" class="btn secondary">Baixar CSV</button><button id="btnSalesDamageRefresh" type="button" class="btn secondary">Atualizar</button></div></div><div class="table-wrap"><table><thead><tr><th>Solicitação</th><th>Vendedor</th><th>PDV</th><th>Produtos</th><th>Status</th><th>Ação</th></tr></thead><tbody id="tbodySalesDamageManage"></tbody></table></div></div>
+      </section>
+
+      <section id="view-sales-stock-validity" class="view" data-permission="SALES_STOCK_VALIDITY_VIEW">
+        <div class="page-head"><div><div class="breadcrumb">Vendas / Validade do Estoque</div><h1>Consulta de validades</h1><p>Pesquise por código ou nome e veja o vencimento mais próximo do produto na unidade atual.</p></div><span class="page-chip sales">VENDAS</span></div>
+        <div class="card stock-validity-search-card">
+          <div class="stock-validity-context"><div><small>UNIDADE CONSULTADA</small><strong id="stockValidityUnit">—</strong></div><div><small id="stockValidityUpdatedLabel">BASE ATUALIZADA EM</small><strong id="stockValidityUpdated">—</strong></div></div>
+          <div class="field"><label for="stockValiditySearch">Código ou nome do produto</label><input id="stockValiditySearch" type="search" autocomplete="off" placeholder="Digite o código ou nome do produto"></div>
+          <div class="stock-validity-search-actions"><span id="stockValidityCount" role="status" aria-live="polite"></span><button id="btnStockValidityRefresh" type="button" class="btn secondary">Atualizar consulta</button></div>
+        </div>
+        <div id="stockValidityResults" class="stock-validity-results" aria-live="polite"><div class="empty-state">Digite um código ou nome para pesquisar.</div></div>
+        <div class="card stock-validity-import" data-permission="SALES_STOCK_VALIDITY_IMPORT">
+          <div class="section-heading"><div><strong>Atualizar base de validades</strong><span>Somente administradores. Cada arquivo substitui a base da unidade selecionada.</span></div></div>
+          <div class="grid grid-2"><div class="field"><label for="stockValidityImportUnit">Unidade do arquivo *</label><select id="stockValidityImportUnit"></select></div><div class="field"><label for="stockValidityFile">Arquivo CSV ou XLSX *</label><input id="stockValidityFile" type="file" accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"><small>Use a primeira aba do XLSX. Colunas: PRODUTO, DESCRIÇÃO, VENCIMENTO; LOCAL, RUA e QUANTIDADE são opcionais.</small></div></div>
+          <div class="actions right"><button id="btnStockValidityPreview" type="button" class="btn secondary">Conferir arquivo</button></div>
+          <div id="stockValidityPreview" class="stock-validity-preview hidden" aria-live="polite"></div>
+          <div class="actions right"><button id="btnStockValidityImport" type="button" class="btn primary" disabled>Atualizar base da unidade</button></div>
+        </div>
+      </section>
+
+      <section id="view-sales-pricing" class="view" data-permission="SALES_PRICING_VIEW">
+        <div class="page-head"><div><div class="breadcrumb">Vendas / Escalonada Digital</div><h1>Consulta de preços</h1><p>Pesquise um produto pelo código ou nome para consultar TTC e TTV por segmento.</p></div><span class="page-chip sales">VENDAS</span></div>
+        <div class="card sales-pricing-search-card">
+          <div class="sales-pricing-source"><div><small>FONTE</small><strong>Planilha Escalonada Digital</strong></div><div><small>ATUALIZADA NA PLANILHA EM</small><strong id="salesPricingUpdated">—</strong></div></div>
+          <div class="field"><label for="salesPricingSearch">Código ou nome do produto</label><div class="sales-pricing-input"><input id="salesPricingSearch" type="search" autocomplete="off" placeholder="Digite o código ou nome do produto"><button id="salesPricingClear" class="hidden" type="button" aria-label="Limpar pesquisa">×</button></div></div>
+          <div class="sales-pricing-actions"><span id="salesPricingCount" role="status" aria-live="polite"></span><button id="btnSalesPricingRefresh" type="button" class="btn secondary">Atualizar preços</button></div>
+          <small id="salesPricingStatus" class="sales-pricing-status" aria-live="polite">Aguardando consulta.</small>
+        </div>
+        <div id="salesPricingAlert" class="notice sales-pricing-alert hidden" role="alert"></div>
+        <button id="btnSalesPricingRetry" type="button" class="btn secondary hidden">Tentar novamente</button>
+        <div id="salesPricingResults" class="sales-pricing-results" aria-live="polite"><div class="empty-state">Digite um código ou nome para pesquisar.</div></div>
+      </section>
+
+      <section id="view-rating-clients" class="view" data-permission-any="RATING_VIEW,RATING_EDIT">
+        <div class="page-head"><div><div class="breadcrumb">Vendas / Rating de Clientes</div><h1>Avaliações de clientes</h1><p>Consulte as avaliações da planilha e registre as tratativas no sistema.</p></div><span class="page-chip sales">RATING</span></div>
+        <div class="card rating-card">
+          <div class="rating-context"><div><small>PLANILHA</small><strong>Google Sheets · Rating de Clientes</strong></div><div><small>UNIDADE</small><strong id="ratingUnitLabel">—</strong></div><a id="ratingSheetLink" class="btn secondary" target="_blank" rel="noopener" hidden>Abrir aba no Google ↗</a><button id="btnRatingRefresh" type="button" class="btn secondary">Atualizar</button></div>
+          <div class="rating-controls"><div id="ratingUnitTabs" class="rating-unit-tabs" role="tablist" aria-label="Unidade do rating"></div><div class="field rating-search"><label for="ratingSearch">Pesquisar avaliações</label><input id="ratingSearch" type="search" autocomplete="off" placeholder="Cliente, código, cidade, motorista ou motivo"></div></div>
+          <div class="rating-filters">
+            <div class="field"><label for="ratingFrom">Avaliação de</label><input id="ratingFrom" type="date"></div>
+            <div class="field"><label for="ratingTo">Até</label><input id="ratingTo" type="date"></div>
+            <div class="field"><label for="ratingCity">Cidade</label><select id="ratingCity"><option value="">Todos</option></select></div>
+            <div class="field"><label for="ratingDriver">Motorista</label><select id="ratingDriver"><option value="">Todos</option></select></div>
+            <div class="field"><label for="ratingMotive">Motivo</label><select id="ratingMotive"><option value="">Todos</option></select></div>
+            <button id="ratingClearFilters" type="button" class="btn secondary">Limpar filtros</button>
+          </div>
+          <div id="ratingFilterError" class="rating-filter-error" role="alert"></div>
+          <div id="ratingAlert" class="notice rating-alert hidden" role="alert"></div>
+          <div id="ratingStatus" class="sales-pricing-status" role="status" aria-live="polite"></div>
+          <div class="rating-table-wrap"><table class="rating-table"><thead><tr><th>Data</th><th>Cód. Cliente</th><th>Nome</th><th>Cidade</th><th>Motorista</th><th>Motivo</th><th>Comentário da avaliação</th><th>Tratativa no sistema</th></tr></thead><tbody id="ratingRows"><tr><td colspan="8">Selecione uma unidade para consultar.</td></tr></tbody></table></div>
+        </div>
+      </section>
+
+      <section id="view-queixas" class="view">
+        <div class="page-head"><div><div class="breadcrumb">Entrega / Devoluções / Queixas</div><h1>Queixas</h1><p>Cadastre, acompanhe e analise as reclamações.</p></div><span class="page-chip sales">QUEIXAS</span></div>
+        <div class="complaint-toolbar">
+          <div class="complaint-tabs" role="group" aria-label="Seções de queixas">
+            <button type="button" class="active" data-complaint-tab="summary" aria-controls="complaintSummaryPanel" aria-pressed="true">Visão geral</button>
+            <button type="button" data-complaint-tab="charts" aria-controls="complaintChartsPanel" aria-pressed="false">Indicadores</button>
+            <button type="button" data-complaint-tab="records" aria-controls="complaintRecordsPanel" aria-pressed="false">Registros</button>
+            <button type="button" data-complaint-tab="new" aria-controls="complaintNewPanel" aria-pressed="false">＋ Nova queixa</button>
+          </div>
+          <button id="complaintRefresh" type="button" class="btn secondary">Atualizar</button>
+        </div>
+        <div id="complaintMessage" class="complaint-message" role="status" aria-live="polite"></div>
+        <div id="complaintSummaryPanel" class="complaint-panel">
+          <div class="complaint-section-heading"><div><h2>Visão geral</h2><p>Acompanhe os principais números e pontos de atenção.</p></div></div>
+          <div id="complaintSummary"></div>
+        </div>
+        <div id="complaintChartsPanel" class="complaint-panel" hidden>
+          <div class="complaint-section-heading"><div><h2>Indicadores</h2><p>Somente registros com data válida e queixa preenchida. Campos ausentes não são estimados.</p></div></div>
+          <div id="complaintDashboard"></div>
+        </div>
+        <div id="complaintNewPanel" class="card complaint-panel" hidden>
+          <div class="complaint-section-heading"><div><h2>Cadastrar queixa</h2><p>Preencha os dados disponíveis. Os campos com * são obrigatórios.</p></div></div>
+          <form id="complaintForm">
+            <div class="grid grid-3">
+              <div class="field"><label for="complaintDate">Data da queixa *</label><input id="complaintDate" name="date" type="date" required></div>
+              <div class="field"><label for="complaintCode">Código</label><input id="complaintCode" name="code"></div>
+              <div class="field"><label for="complaintUnit">Unidade</label><input id="complaintUnit" name="unit"></div>
+              <div class="field"><label for="complaintCity">Cidade</label><input id="complaintCity" name="city"></div>
+              <div class="field"><label for="complaintName">Fantasia</label><input id="complaintName" name="name"></div>
+              <div class="field"><label for="complaintSeller">Vendedor</label><input id="complaintSeller" name="seller"></div>
+              <div class="field"><label for="complaintChannel">Canal</label><select id="complaintChannel" name="channel"><option value="">Selecione</option><option>Zendesk</option><option>WhatsApp</option><option>Pessoalmente</option><option>Email</option><option>Ligação</option></select></div>
+              <div class="field"><label for="complaintType">Tipo</label><select id="complaintType" name="type"><option value="">Selecione</option><option>Pedido</option><option>Produto</option><option>Motorista</option><option>Endereço</option><option>Financeiro</option><option>Comunicação</option><option>Vendedor</option></select></div>
+              <div class="field"><label for="complaintStatus">Status</label><select id="complaintStatus" name="status"><option value="">Selecione</option><option>Tratando</option><option>Resolvido</option><option>Sem resposta</option></select></div>
+              <div class="field span-2"><label for="complaintDescription">Queixa / motivo *</label><textarea id="complaintDescription" name="complaint" required></textarea></div>
+              <div class="field"><label for="complaintTreatmentDate">Data da tratativa</label><input id="complaintTreatmentDate" name="treatment_date" type="date"></div>
+              <div class="field span-2"><label for="complaintTreatment">Tratativa</label><textarea id="complaintTreatment" name="treatment"></textarea></div>
+            </div>
+            <div class="actions"><button type="submit" class="btn primary">Salvar queixa</button></div>
+          </form>
+        </div>
+        <div id="complaintRecordsPanel" class="card complaint-panel" hidden>
+          <div class="complaint-section-heading"><div><h2>Registros</h2><p>Tratativa e status mostram os valores atuais. Os dados originais ficam disponíveis em Atualizar tratativa.</p></div></div>
+          <div class="complaint-record-controls"><div class="field"><label for="complaintSearch">Pesquisar em todas as colunas</label><input id="complaintSearch" type="search" placeholder="Data, cliente, cidade, vendedor, queixa..."></div><button id="complaintClearSearch" type="button" class="btn secondary">Limpar pesquisa</button><span id="complaintRecordCount" role="status" aria-live="polite"></span></div>
+          <p class="complaint-note">Clique no título de uma coluna para ordenar; clique novamente para inverter. A pesquisa afeta apenas os registros exibidos.</p>
+          <div id="complaintEditor"></div>
+          <div class="rating-table-wrap complaint-table-wrap"><table class="rating-table"><thead><tr><th><button type="button" data-complaint-sort="date">Data da queixa</button></th><th><button type="button" data-complaint-sort="treatment_date">Data da tratativa</button></th><th><button type="button" data-complaint-sort="days">Dias para responder</button></th><th><button type="button" data-complaint-sort="code">Cód.</button></th><th><button type="button" data-complaint-sort="unit">Unidade</button></th><th><button type="button" data-complaint-sort="city">Cidade</button></th><th><button type="button" data-complaint-sort="name">Fantasia</button></th><th><button type="button" data-complaint-sort="seller">Vendedor</button></th><th><button type="button" data-complaint-sort="channel">Canal</button></th><th><button type="button" data-complaint-sort="type">Tipo</button></th><th><button type="button" data-complaint-sort="complaint">Queixa</button></th><th><button type="button" data-complaint-sort="treatment">Tratativa</button></th><th><button type="button" data-complaint-sort="status">Status</button></th><th>Ação</th></tr></thead><tbody id="complaintRows"></tbody></table></div>
+        </div>
+      </section>
+
+      <!-- HISTORICO DE PALETES AVARIADOS -->
+      <section id="view-nri-avarias-historico" class="view admin-only role-nri wh-module" data-permission="NRI_DAMAGE_HISTORY">
+        <div class="page-head dashboard-page-head">
+          <div>
+            <div class="breadcrumb">
+              Admin / NRI / Qualidade
+            </div>
+            <h1>Histórico de paletes avariados</h1>
+            <p>Rastreabilidade separada das NRIs, com Nota Fiscal, produto, lote, origem, fotos e dados do recebimento.</p>
+          </div>
+          <span class="page-chip admin">AVARIAS DE RECEBIMENTO</span>
+        </div>
+        <nav class="wh-module-nav" aria-label="NRI">
+          <button type="button" data-wh-view="nri-cadastro" data-permission="NRI_CREATE">Cadastrar carreta</button>
+          <button type="button" data-wh-view="nri-carretas" data-permission="NRI_PENDING_VIEW">Recebimentos</button>
+          <button type="button" data-wh-view="nri-pendentes" data-permission="NRI_PRINT">Impressões</button>
+          <button type="button" data-wh-view="nri-historico" data-permission="NRI_HISTORY">Histórico</button>
+          <button type="button" data-wh-view="nri-avarias-historico" data-permission="NRI_DAMAGE_HISTORY" aria-current="page">Paletes avariados</button>
+        </nav>
+        <div class="card dashboard-filter-card damage-history-filter">
+          <div class="wh-section-head">
+            <div>
+              <h2>Rastreabilidade de avarias</h2>
+              <p>Notas, produtos e evidências do recebimento.</p>
+            </div>
+          </div>
+          <div class="section-title">
+            Filtros do histórico
+          </div>
+          <div class="grid grid-4">
+            <div class="field span-2">
+              <label>Pesquisar</label>
+              <input id="damageHistSearch" placeholder="NF, NRI, produto, lote, fornecedor, placa, conferente...">
+            </div>
+            <div class="field">
+              <label>Tipo</label>
+              <select id="damageHistType"><option value="">Todos</option><option value="AMBEV">Ambev / Puxada</option><option value="MARKETPLACE">Marketplace</option></select>
+            </div>
+            <div class="field">
+              <label>Unidade</label>
+              <select id="damageHistUnit"><option value="">Todas</option></select>
+            </div>
+            <div class="field">
+              <label>De</label>
+              <input id="damageHistDe" type="date">
+            </div>
+            <div class="field">
+              <label>Até</label>
+              <input id="damageHistAte" type="date">
+            </div>
+            <div class="actions end span-2">
+              <button id="btnDamageHistRefresh" class="btn secondary">Atualizar</button>
+              <button id="btnDamageHistCsv" class="btn primary">Baixar CSV</button>
+            </div>
+          </div>
+        </div>
+        <div class="kpi-grid dashboard-kpi-grid damage-history-kpis">
+          <div class="kpi">
+            <span>Registros de avaria</span>
+            <strong id="damageHistKpiRecords">0</strong>
+          </div>
+          <div class="kpi negative">
+            <span>Paletes avariados</span>
+            <strong id="damageHistKpiPallets">0</strong>
+          </div>
+          <div class="kpi">
+            <span>Fotos registradas</span>
+            <strong id="damageHistKpiPhotos">0</strong>
+          </div>
+          <div class="kpi">
+            <span>Notas fiscais</span>
+            <strong id="damageHistKpiInvoices">0</strong>
+          </div>
+        </div>
+        <div class="card dashboard-section-card">
+          <div class="section-heading">
+            <div>
+              <strong>Rastreabilidade completa</strong>
+              <span>Cada informação fica em uma coluna. Use o CSV para análise externa.</span>
+            </div>
+          </div>
+          <div class="table-wrap damage-history-table-wrap">
+            <table class="damage-history-table">
+              <thead>
+                <tr>
+                  <th>Registro</th>
+                  <th>Origem</th>
+                  <th>Operação</th>
+                  <th>Nota Fiscal</th>
+                  <th>Unidade</th>
+                  <th>Fornecedor / Fábrica</th>
+                  <th>Recebimento</th>
+                  <th>Conferente</th>
+                  <th>Placa</th>
+                  <th>Motorista</th>
+                  <th>NRI(s)</th>
+                  <th>Produto</th>
+                  <th>Lote</th>
+                  <th>Paletes recebidos</th>
+                  <th>Paletes avariados</th>
+                  <th>Motivo</th>
+                  <th>Fotos</th>
+                  <th>Ações</th>
+                </tr>
+              </thead>
+              <tbody id="tbodyDamageHistory"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- CONFERENCIA CADASTRO -->
+      <section id="view-conf-cadastro" class="view role-conferencia cf-workspace" data-permission="CONF_CREATE">
+        <div class="page-head"><div><div class="breadcrumb">Armazém / Conferência</div><h1>Conferência de vasilhames</h1><p>Registre o retorno físico e as vendas dos mapas conferidos.</p></div><span class="page-chip">CONTAGEM</span></div>
+        <nav class="cf-nav" aria-label="Conferência de vasilhames"><button type="button" data-wh-view="conf-cadastro" data-permission="CONF_CREATE" aria-current="page">Nova conferência</button><button type="button" data-wh-view="conf-minhas" data-permission="CONF_OWN_HISTORY" >Minhas conferências</button><button type="button" data-wh-view="conf-historico" data-permission="CONF_HISTORY" >Histórico</button><button type="button" data-wh-view="conf-dashboard" data-permission="CONF_DASHBOARD" >Comparativo</button></nav>
+        <form id="formConferencia" class="cf-entry-layout">
+          <div class="cf-entry-main">
+            <section class="card cf-map-card">
+              <div class="cf-section-head"><span class="cf-step">1</span><div><h2>Quais mapas você está conferindo?</h2><p>Adicione os mapas que fazem parte deste mesmo retorno.</p></div></div>
+              <div id="confMapFields" class="conference-map-fields"><div class="field conference-map-row"><label for="confMapa">Mapa 1 *</label><input id="confMapa" inputmode="numeric" maxlength="12" required placeholder="Número do mapa"></div></div>
+              <button id="btnConfAddMap" type="button" class="btn secondary conference-add-map">+ Adicionar mapa</button>
+            </section>
+            <section class="card cf-count-card">
+              <div class="cf-section-head"><span class="cf-step">2</span><div><h2>Conte os itens retornados</h2><p>Preencha o que retornou e registre as vendas em cada item, quando houver.</p></div></div>
+              <div class="cf-count-search"><label for="confQuantitySearch">Localizar item</label><input id="confQuantitySearch" type="search" placeholder="Garrafeira, barril, Chapatex ou PBR…"><small id="confQuantityResultCount">9 itens</small></div>
+              <div id="confQuantityCards" class="qty-grid"></div>
+              <p id="confQuantityEmpty" class="cf-search-empty hidden">Nenhum item encontrado. Altere a busca para continuar a contagem.</p>
+            </section>
+          </div>
+          <aside class="card cf-entry-summary">
+            <div class="cf-section-head"><span class="cf-step">3</span><div><h2>Resumo da conferência</h2><p>Confira antes de registrar.</p></div></div>
+            <div class="live-info"><div><small>Conferente</small><strong id="confConferente">—</strong></div><div><small>Data e hora</small><strong id="confAgora">—</strong></div></div>
+            <dl class="cf-summary-counts"><div><dt>Mapas informados</dt><dd id="confMapTotal">0</dd></div><div><dt>Garrafeiras retornadas</dt><dd id="confCrateTotal">0</dd></div><div><dt>Barris retornados</dt><dd id="confKegTotal">0</dd></div><div><dt>Outros ativos</dt><dd id="confOtherTotal">0</dd></div></dl>
+            <div class="conference-bottle-summary" aria-live="polite"><span>Garrafas retornadas estimadas</span><strong id="confBottleTotal">0 unidades</strong><small id="confBottleFormula">Calculada pelas garrafeiras de 300ml × 23, 600ml × 24 e Litrão × 12.</small></div>
+            <p class="cf-summary-note">As garrafas são estimadas a partir das garrafeiras e vendas. Não é necessário contá-las separadamente.</p>
+            <div class="actions cf-submit"><button class="btn primary" type="submit">Registrar conferência</button><button type="button" id="btnLimparConf" class="btn secondary">Limpar contagem</button></div>
+          </aside>
+        </form>
+      </section>
+
+      <section id="view-conf-minhas" class="view role-conferencia cf-workspace" data-permission="CONF_OWN_HISTORY">
+        <div class="page-head"><div><div class="breadcrumb">Armazém / Conferência</div><h1>Minhas conferências</h1><p>Consulte os retornos que você registrou e compartilhe o comparativo.</p></div><span class="page-chip">MEUS REGISTROS</span></div>
+        <nav class="cf-nav" aria-label="Conferência de vasilhames"><button type="button" data-wh-view="conf-cadastro" data-permission="CONF_CREATE" >Nova conferência</button><button type="button" data-wh-view="conf-minhas" data-permission="CONF_OWN_HISTORY" aria-current="page">Minhas conferências</button><button type="button" data-wh-view="conf-historico" data-permission="CONF_HISTORY" >Histórico</button><button type="button" data-wh-view="conf-dashboard" data-permission="CONF_DASHBOARD" >Comparativo</button></nav>
+        <section class="card cf-filter-card"><div class="cf-section-head"><div><h2>Buscar conferências</h2><p>Os filtros são aplicados enquanto você preenche.</p></div></div><div class="filters cf-filters"><div class="field"><label for="minhasMapa">Número do mapa</label><input id="minhasMapa" inputmode="numeric" placeholder="Todos os mapas"></div><div class="field"><label for="minhasData">Data da conferência</label><input id="minhasData" type="date"></div><div class="actions"><button type="button" data-cf-clear="own" class="btn secondary">Limpar filtros</button><button id="btnAtualizarMinhas" type="button" class="btn primary">Atualizar</button></div></div></section>
+        <section class="card cf-records-card"><div class="cf-section-head"><div><h2>Retornos registrados</h2><p>Abra as quantidades de cada registro para ver todos os itens.</p></div><span id="confOwnResultCount" class="cf-result-count" aria-live="polite">0 conferências</span></div><div class="table-wrap"><table><thead><tr><th>Conferida em</th><th>Mapas</th><th>Retorno físico</th><th>Garrafas estimadas</th><th>Vendas</th><th>Ações</th></tr></thead><tbody id="tbodyMinhas"></tbody></table></div></section>
+      </section>
+
+      <!-- CONTAGEM FEFO -->
+      <section id="view-fefo-contagem" class="view role-fefo wh-module" data-permission="FEFO_CREATE">
+        <div class="page-head">
+          <div>
+            <div class="breadcrumb">
+              Armazém / FEFO
+            </div>
+            <h1>Contagem de FEFO</h1>
+            <p>Conte o estoque por produto, validade e posição, priorizando os vencimentos mais próximos.</p>
+          </div>
+          <span class="page-chip">FEFO</span>
+        </div>
+        <nav class="wh-module-nav" aria-label="FEFO">
+          <button type="button" data-wh-view="fefo-contagem" data-permission="FEFO_CREATE" aria-current="page">Contagem</button>
+          <button type="button" data-wh-view="fefo-andamento" data-permission="FEFO_ACTIVE">Em andamento</button>
+          <button type="button" data-wh-view="fefo-relatorios" data-permission="FEFO_REPORT">Relatórios</button>
+        </nav>
+        <div id="fefoStartCard" class="card">
+          <div class="form-block accent">
+            <div class="block-head">
+              <span class="step">1</span>
+              <div>
+                <strong>Nova Contagem</strong>
+                <small>Selecione a unidade para iniciar. Cada usuário mantém uma única contagem em andamento.</small>
+              </div>
+            </div>
+            <div class="grid grid-3">
+              <div class="field">
+                <label>Unidade *</label>
+                <select id="fefoStartUnit"><option value="">Selecione</option></select>
+              </div>
+              <div class="field span-2">
+                <label>Responsável</label>
+                <input id="fefoStartCounter" readonly>
+              </div>
+            </div>
+            <div class="actions right">
+              <button id="btnFefoStart" type="button" class="btn primary">Iniciar contagem</button>
+            </div>
+          </div>
+        </div>
+        <div id="fefoActiveArea" class="hidden">
+          <div class="fefo-hero card">
+            <div>
+              <small>CONTAGEM EM ANDAMENTO</small>
+              <h2 id="fefoActiveCode">—</h2>
+              <span id="fefoActiveSummary">—</span>
+            </div>
+            <div class="fefo-hero-stats">
+              <div>
+                <small>ITENS</small>
+                <strong id="fefoActiveItemsCount">0</strong>
+              </div>
+              <div>
+                <small>MENOR VALIDADE</small>
+                <strong id="fefoActiveEarliest">—</strong>
+              </div>
+            </div>
+          </div>
+          <div class="wh-fefo-layout">
+            <div class="card wh-fefo-editor">
+              <form id="formFefoItem" novalidate>
+                <input id="fefoItemId" type="hidden">
+                <div class="form-block accent">
+                  <div class="block-head">
+                    <span class="step">2</span>
+                    <div>
+                      <strong id="fefoItemFormTitle">Adicionar produto</strong>
+                      <small>Selecione o produto, informe a validade e registre as quantidades.</small>
+                    </div>
+                  </div>
+                  <div class="grid grid-4 fefo-editor-grid">
+                    <div class="field span-2 sales-product-field">
+                      <label>Produto *</label>
+                      <div id="fefoProductPicker" class="sales-product-picker">
+                        <input id="fefoCodigo" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="fefoProductOptions" placeholder="Digite código ou descrição do produto">
+                        <button type="button" id="btnFefoProductClear" class="sales-product-clear hidden" aria-label="Limpar produto">×</button>
+                        <div id="fefoProductOptions" class="sales-product-options hidden" role="listbox"></div>
+                      </div>
+                      <div id="fefoProductSelected" class="sales-product-selected muted">
+                        Digite para pesquisar e selecione um produto da base.
+                      </div>
+                    </div>
+                    <div class="field">
+                      <label>Validade *</label>
+                      <input id="fefoValidade" inputmode="numeric" maxlength="10" placeholder="DD/MM/AAAA">
+                      <small id="fefoValidityHint" class="field-help">Informe a validade do produto.</small>
+                    </div>
+                    <div class="field">
+                      <label>Rua</label>
+                      <input id="fefoRua" maxlength="40" autocomplete="off" placeholder="Ex.: 03">
+                    </div>
+                    <div class="field">
+                      <label>Palete</label>
+                      <input id="fefoPalete" type="number" min="0" step="1" value="0">
+                    </div>
+                    <div class="field">
+                      <label>Lastro</label>
+                      <input id="fefoLastro" type="number" min="0" step="1" value="0">
+                    </div>
+                    <div class="field">
+                      <label>Caixa</label>
+                      <input id="fefoCaixa" type="number" min="0" step="1" value="0">
+                    </div>
+                    <div class="field">
+                      <label>Unidade</label>
+                      <input id="fefoUnidadeQtd" type="number" min="0" step="1" value="0">
+                      <small class="field-help">Quantidade avulsa, conforme o campo “Unidade” do DisbStock.</small>
+                    </div>
+                  </div>
+                  <div class="actions right">
+                    <button id="btnFefoCancelEdit" type="button" class="btn secondary hidden">Cancelar edição</button>
+                    <button id="btnFefoSaveItem" class="btn primary" type="submit">Adicionar à contagem</button>
+                  </div>
+                </div>
+              </form>
+            </div>
+            <div class="card wh-fefo-items">
+              <div class="section-heading">
+                <div>
+                  <strong>Itens da contagem</strong>
+                  <span>Ordenados por validade para facilitar o FEFO. Itens vencidos são destacados.</span>
+                </div>
+                <div class="actions">
+                  <button id="btnFefoRefreshItems" type="button" class="btn secondary">Atualizar</button>
+                </div>
+              </div>
+              <div class="table-wrap">
+                <table class="fefo-table">
+                  <thead>
+                    <tr>
+                      <th>Produto</th>
+                      <th>Validade</th>
+                      <th>Rua</th>
+                      <th>Palete</th>
+                      <th>Lastro</th>
+                      <th>Caixa</th>
+                      <th>Unidade</th>
+                      <th>Ações</th>
+                    </tr>
+                  </thead>
+                  <tbody id="tbodyFefoItems"></tbody>
+                </table>
+              </div>
+              <div class="fefo-final-actions">
+                <button id="btnFefoCancelCount" type="button" class="btn secondary">Cancelar contagem</button>
+                <button id="btnFefoFinish" type="button" class="btn primary">Finalizar Contagem</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="view-fefo-andamento" class="view role-fefo wh-module" data-permission="FEFO_ACTIVE">
+        <div class="page-head">
+          <div>
+            <div class="breadcrumb">
+              Armazém / FEFO
+            </div>
+            <h1>Contagens em andamento</h1>
+            <p>Retome uma contagem ainda não finalizada.</p>
+          </div>
+          <span class="page-chip">EM ANDAMENTO</span>
+        </div>
+        <nav class="wh-module-nav" aria-label="FEFO">
+          <button type="button" data-wh-view="fefo-contagem" data-permission="FEFO_CREATE">Contagem</button>
+          <button type="button" data-wh-view="fefo-andamento" data-permission="FEFO_ACTIVE" aria-current="page">Em andamento</button>
+          <button type="button" data-wh-view="fefo-relatorios" data-permission="FEFO_REPORT">Relatórios</button>
+        </nav>
+        <div class="card">
+          <div class="wh-section-head">
+            <div>
+              <h2>Contagens abertas</h2>
+              <p>Retome a contagem e continue de onde parou.</p>
+            </div>
+          </div>
+          <div class="toolbar">
+            <button id="btnFefoActiveRefresh" type="button" class="btn secondary">Atualizar</button>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Contagem</th>
+                  <th>Unidade</th>
+                  <th>Responsável</th>
+                  <th>Início</th>
+                  <th>Itens</th>
+                  <th>Ações</th>
+                </tr>
+              </thead>
+              <tbody id="tbodyFefoActiveCounts"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <section id="view-fefo-relatorios" class="view role-fefo wh-module" data-permission="FEFO_REPORT">
+        <div class="page-head">
+          <div>
+            <div class="breadcrumb">
+              Armazém / FEFO
+            </div>
+            <h1>Relatórios FEFO</h1>
+            <p>Histórico das contagens finalizadas, consulta dos itens e exportação em CSV.</p>
+          </div>
+          <span class="page-chip">RELATÓRIOS</span>
+        </div>
+        <nav class="wh-module-nav" aria-label="FEFO">
+          <button type="button" data-wh-view="fefo-contagem" data-permission="FEFO_CREATE">Contagem</button>
+          <button type="button" data-wh-view="fefo-andamento" data-permission="FEFO_ACTIVE">Em andamento</button>
+          <button type="button" data-wh-view="fefo-relatorios" data-permission="FEFO_REPORT" aria-current="page">Relatórios</button>
+        </nav>
+        <div class="card">
+          <div class="wh-section-head">
+            <div>
+              <h2>Contagens finalizadas</h2>
+              <p>Consulte os itens, exporte o relatório ou revise uma contagem.</p>
+            </div>
+            <span id="fefoReportResultCount" class="wh-result-count" role="status" aria-live="polite"></span>
+          </div>
+          <div class="filters grid grid-4 wh-filters">
+            <div class="field span-2">
+              <label>Pesquisar</label>
+              <input id="fefoReportSearch" placeholder="Contagem, responsável, produto ou código...">
+            </div>
+            <div class="field">
+              <label>Unidade</label>
+              <select id="fefoReportUnit"><option value="">Todas</option></select>
+            </div>
+            <div class="field">
+              <label>De</label>
+              <input id="fefoReportFrom" type="date">
+            </div>
+            <div class="field">
+              <label>Até</label>
+              <input id="fefoReportTo" type="date">
+            </div>
+            <div class="actions end span-2">
+              <button id="btnFefoReportsRefresh" type="button" class="btn secondary">Atualizar</button>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Contagem</th>
+                  <th>Unidade</th>
+                  <th>Responsável</th>
+                  <th>Início</th>
+                  <th>Finalização</th>
+                  <th>Itens</th>
+                  <th>Menor validade</th>
+                  <th>Ações</th>
+                </tr>
+              </thead>
+              <tbody id="tbodyFefoReports"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ADMIN AVARIAS -->
+      <section id="view-avaria-admin" class="view admin-only damage-admin-workspace dv-workspace" data-permission-any="DELIVERY_DAMAGE_VIEW_ALL,DELIVERY_DAMAGE_REVIEW,DELIVERY_DAMAGE_POST">
+        <nav class="dv-nav" aria-label="Avarias de entrega"><button type="button" data-wh-view="avaria-cadastro" data-permission="DELIVERY_DAMAGE_CREATE">Registrar avaria</button><button type="button" data-wh-view="avaria-minhas" data-permission="DELIVERY_DAMAGE_CREATE">Minhas avarias</button><button type="button" data-wh-view="avaria-admin" data-permission-any="DELIVERY_DAMAGE_VIEW_ALL,DELIVERY_DAMAGE_REVIEW,DELIVERY_DAMAGE_POST" aria-current="page">Todas as avarias</button><button type="button" data-wh-view="avaria-dashboard" data-permission-any="DELIVERY_DAMAGE_VIEW_ALL,DELIVERY_DAMAGE_REVIEW,DELIVERY_DAMAGE_POST">Dashboard</button></nav>
+        <div class="page-head"><div><div class="breadcrumb">Entrega / Avarias</div><h1>Todas as avarias</h1><p>Acompanhe cada ocorrência, da análise à entrega ao cliente.</p></div><div class="damage-page-actions"><button id="btnVerifyDamageReceipt" type="button" class="btn secondary">Validar comprovante</button><button id="btnAvariasCsv" type="button" class="btn secondary">Baixar CSV</button><button id="btnAtualizarAvarias" type="button" class="btn primary">Atualizar</button></div></div>
+        <div class="damage-workload-grid" role="group" aria-label="Filtrar pela etapa dos produtos"><button type="button" class="damage-workload is-review" data-damage-list-stage="review" aria-pressed="false"><span class="damage-workload-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><path d="M12 8v5l3 2"/></svg></span><span class="damage-workload-label">Para analisar</span><strong>—</strong><small>produtos</small></button><button type="button" class="damage-workload is-launch" data-damage-list-stage="launch" aria-pressed="false"><span class="damage-workload-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3h7l4 4v14H6V3h1M14 3v5h5M9 12h6M9 16h6"/></svg></span><span class="damage-workload-label">Para lançar</span><strong>—</strong><small>produtos</small></button><button type="button" class="damage-workload is-deliver" data-damage-list-stage="deliver" aria-pressed="false"><span class="damage-workload-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h11v11H3zM14 10h4l3 4v3h-7"/><circle cx="7" cy="18" r="2"/><circle cx="18" cy="18" r="2"/></svg></span><span class="damage-workload-label">Para entregar</span><strong>—</strong><small>produtos</small></button><button type="button" class="damage-workload is-closed" data-damage-list-stage="closed" aria-pressed="false"><span class="damage-workload-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><path d="m8 12 3 3 5-6"/></svg></span><span class="damage-workload-label">Finalizados</span><strong>—</strong><small>produtos</small></button></div>
+        <div class="card damage-admin-list">
+          <div class="damage-admin-filters"><div class="field"><label for="avAdminBusca">Buscar ocorrência</label><input id="avAdminBusca" type="search" placeholder="PDV, cliente, motorista, mapa, produto, lote ou código DGB"></div><div class="field"><label for="avAdminStatus">Situação da ocorrência</label><select id="avAdminStatus"><option value="">Todas as situações</option><option value="PENDENTE">Pendente</option><option value="PARCIAL">Parcial</option><option value="APROVADO">Aprovada</option><option value="LANCADO">Lançada no sistema</option><option value="ENTREGUE">Entregue</option><option value="REPROVADO">Reprovada</option><option value="CANCELADO">Cancelada</option></select></div></div>
+          <p id="avReceiptSearchHint" class="filter-help" role="status"></p>
+          <div class="damage-list-heading"><div><h2>Ocorrências <span id="damageAdminCount" aria-live="polite">Carregando…</span></h2><p id="damageAdminCaption">Abra uma ocorrência para conferir os produtos e executar a próxima ação.</p></div><button type="button" class="damage-list-all" data-damage-list-stage="all" aria-pressed="true">Todas as etapas</button></div>
+          <div class="table-wrap"><table><thead><tr><th>Cliente e entrega</th><th>Produtos e lotes</th><th>Andamento</th><th><span class="sr-only">Ações</span></th></tr></thead><tbody id="tbodyAvariasAdmin"></tbody></table></div>
+        </div>
+      </section>
+
+      <!-- HISTORICO NRI -->
+      <section id="view-nri-historico" class="view admin-only wh-module" data-permission="NRI_HISTORY">
+        <div class="page-head">
+          <div>
+            <div class="breadcrumb">
+              Admin / NRI
+            </div>
+            <h1>Histórico / rastreabilidade</h1>
+            <p>Consulte NRIs por lote, produto, placa, conferente, cadastro ou validade.</p>
+          </div>
+          <span class="page-chip admin">ADMIN</span>
+        </div>
+        <nav class="wh-module-nav" aria-label="NRI">
+          <button type="button" data-wh-view="nri-cadastro" data-permission="NRI_CREATE">Cadastrar carreta</button>
+          <button type="button" data-wh-view="nri-carretas" data-permission="NRI_PENDING_VIEW">Recebimentos</button>
+          <button type="button" data-wh-view="nri-pendentes" data-permission="NRI_PRINT">Impressões</button>
+          <button type="button" data-wh-view="nri-historico" data-permission="NRI_HISTORY" aria-current="page">Histórico</button>
+          <button type="button" data-wh-view="nri-avarias-historico" data-permission="NRI_DAMAGE_HISTORY">Paletes avariados</button>
+        </nav>
+        <div class="card">
+          <div class="wh-section-head">
+            <div>
+              <h2>Consultar NRIs</h2>
+              <p>Use os filtros para localizar uma requisição ou rastrear um lote.</p>
+            </div>
+          </div>
+          <div class="filters grid grid-4 wh-filters">
+            <div class="field span-2">
+              <label>Pesquisar</label>
+              <input id="histNriBusca">
+            </div>
+            <div class="field">
+              <label>Status</label>
+              <select id="histNriStatus"><option value="">Todos</option><option>PENDENTE</option><option>IMPRESSO</option><option>REMOVIDO</option></select>
+            </div>
+            <div class="field">
+              <label>Unidade</label>
+              <select id="histNriUnidade"><option value="">Todas</option></select>
+            </div>
+            <div class="field">
+              <label for="histNriDe">Cadastro de</label>
+              <input id="histNriDe" type="date">
+            </div>
+            <div class="field">
+              <label for="histNriAte">Cadastro até</label>
+              <input id="histNriAte" type="date">
+            </div>
+            <div class="field">
+              <label for="histNriValidade">Validade</label>
+              <input id="histNriValidade" type="date">
+            </div>
+            <div class="actions end">
+              <button id="btnAtualizarHistNri" class="btn secondary">Atualizar</button>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Cadastro</th>
+                  <th>NRI / Produto</th>
+                  <th>Lote / Validade</th>
+                  <th>Unidade / Transporte</th>
+                  <th>Avaria</th>
+                  <th>Usuário / Conferente</th>
+                  <th>Status</th>
+                  <th>Ações</th>
+                </tr>
+              </thead>
+              <tbody id="tbodyHistNri"></tbody>
+            </table>
+          </div>
+          <div class="toolbar">
+            <span id="histNriResultCount" class="counter"></span>
+            <button id="btnHistNriMore" type="button" class="btn secondary hidden">Mostrar mais</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- HISTORICO CONFERENCIA -->
+      <section id="view-conf-historico" class="view admin-only cf-workspace" data-permission="CONF_HISTORY">
+        <div class="page-head"><div><div class="breadcrumb">Armazém / Conferência</div><h1>Histórico de conferências</h1><p>Acompanhe os registros, consulte os retornos e exporte os dados filtrados.</p></div><button id="btnExportarHistConf" type="button" class="btn secondary">Baixar CSV</button></div>
+        <nav class="cf-nav" aria-label="Conferência de vasilhames"><button type="button" data-wh-view="conf-cadastro" data-permission="CONF_CREATE" >Nova conferência</button><button type="button" data-wh-view="conf-minhas" data-permission="CONF_OWN_HISTORY" >Minhas conferências</button><button type="button" data-wh-view="conf-historico" data-permission="CONF_HISTORY" aria-current="page">Histórico</button><button type="button" data-wh-view="conf-dashboard" data-permission="CONF_DASHBOARD" >Comparativo</button></nav>
+        <section class="card cf-filter-card"><div class="cf-section-head"><div><h2>Buscar no histórico</h2><p>Período baseado na data em que a conferência foi registrada.</p></div></div><div class="filters cf-filters cf-history-filters"><div class="field"><label for="histConfMapa">Número do mapa</label><input id="histConfMapa" inputmode="numeric" placeholder="Todos os mapas"></div><div class="field"><label for="histConfConferente">Conferente</label><input id="histConfConferente" placeholder="Nome do conferente"></div><div class="field"><label for="histConfDe">De</label><input id="histConfDe" type="date"></div><div class="field"><label for="histConfAte">Até</label><input id="histConfAte" type="date"></div><div class="actions"><button type="button" data-cf-clear="history" class="btn secondary">Limpar</button><button id="btnAtualizarHistConf" type="button" class="btn primary">Atualizar</button></div></div></section>
+        <section class="card cf-records-card"><div class="cf-section-head"><div><h2>Conferências registradas</h2><p>Quantidades detalhadas e comparativo disponíveis em cada registro.</p></div><span id="confHistoryResultCount" class="cf-result-count" aria-live="polite">0 conferências</span></div><div class="table-wrap"><table><thead><tr><th>Data / conferente</th><th>Mapas / cidade</th><th>Equipe da rota</th><th>Retorno físico</th><th>Garrafas estimadas</th><th>Vendas</th><th>Ações</th></tr></thead><tbody id="tbodyHistConf"></tbody></table></div></section>
+      </section>
+
+      <!-- DASHBOARD -->
+      <section id="view-conf-dashboard" class="view admin-only dashboard-view cf-workspace" data-permission="CONF_DASHBOARD">
+        <div class="page-head"><div><div class="breadcrumb">Armazém / Conferência</div><h1>Dashboard comparativo</h1><p>Veja o previsto, o retorno conferido e o impacto das diferenças.</p></div><span class="page-chip">COMPARATIVO</span></div>
+        <nav class="cf-nav" aria-label="Conferência de vasilhames"><button type="button" data-wh-view="conf-cadastro" data-permission="CONF_CREATE" >Nova conferência</button><button type="button" data-wh-view="conf-minhas" data-permission="CONF_OWN_HISTORY" >Minhas conferências</button><button type="button" data-wh-view="conf-historico" data-permission="CONF_HISTORY" >Histórico</button><button type="button" data-wh-view="conf-dashboard" data-permission="CONF_DASHBOARD" aria-current="page">Comparativo</button></nav>
+        <section class="card cf-filter-card"><div class="cf-section-head"><div><h2>Filtrar a análise</h2><p>Use a data da rota na base MAPAS, mesmo quando a conferência foi feita em outro dia.</p></div></div><div class="dashboard-filters cf-filters"><div class="field"><label for="dashPeriodo">Período da rota</label><select id="dashPeriodo"><option value="TODAS">Todas as conferências</option><option value="DATA">Data específica</option></select></div><div class="field"><label for="dashData">Data da rota</label><input id="dashData" type="date" disabled></div><div class="field"><label for="dashMapa">Número do mapa</label><input id="dashMapa" inputmode="numeric" placeholder="Todos os mapas"></div><div class="field"><label for="dashCidade">Cidade</label><input id="dashCidade" placeholder="Todas as cidades"></div><div class="actions"><button id="btnLimparDashboard" type="button" class="btn secondary">Limpar</button><button id="btnAtualizarDashboard" type="button" class="btn primary">Atualizar</button></div></div></section>
+        <div class="kpi-grid dashboard-kpi-grid cf-kpis"><div class="kpi"><span>Conferências analisadas</span><strong id="kpiConferencias">0</strong><small>no filtro selecionado</small></div><div class="kpi cf-metric-good"><span>Sem diferença</span><strong id="kpiSemDiferenca">0</strong><small>quantidades conciliadas</small></div><div class="kpi cf-metric-warn"><span>Com diferença</span><strong id="kpiDivergentes">0</strong><small>retornos para verificar</small></div><div class="kpi"><span>Sem base MAPAS</span><strong id="kpiSemBase">0</strong><small>comparação pendente</small></div><div class="kpi cf-metric-good"><span>Divergências positivas</span><strong id="kpiPositivo">R$ 0,00</strong><small>valor das quantidades a mais</small></div><div class="kpi cf-metric-bad"><span>Divergências negativas</span><strong id="kpiNegativo">R$ 0,00</strong><small>valor das quantidades a menos</small></div></div>
+        <div class="card conf-outcome-card" aria-labelledby="confOutcomeTitle">
+          <div class="section-heading"><div><strong id="confOutcomeTitle">Panorama das conferências</strong><span>Distribuição dos resultados no filtro selecionado.</span></div></div>
+          <div class="conf-outcome-layout">
+            <div id="confOutcomeDonut" class="conf-outcome-donut" role="img" aria-label="Nenhuma conferência no filtro"><div><strong id="confOutcomeRate">0%</strong><span>sem diferença</span></div></div>
+            <div class="conf-outcome-bars" aria-label="Resultados por situação">
+              <div class="conf-outcome-row"><div><span><i class="conf-dot ok"></i>Sem diferença</span><strong id="confOutcomeOk">0</strong></div><div class="conf-outcome-track"><i id="confOutcomeOkBar" class="ok"></i></div></div>
+              <div class="conf-outcome-row"><div><span><i class="conf-dot warning"></i>Com diferença</span><strong id="confOutcomeDiff">0</strong></div><div class="conf-outcome-track"><i id="confOutcomeDiffBar" class="warning"></i></div></div>
+              <div class="conf-outcome-row"><div><span><i class="conf-dot neutral"></i>Sem base MAPAS</span><strong id="confOutcomeNoBase">0</strong></div><div class="conf-outcome-track"><i id="confOutcomeNoBaseBar" class="neutral"></i></div></div>
+            </div>
+          </div>
+        </div>
+        <section class="card cf-records-card cf-comparison-card"><div class="cf-section-head"><div><h2>Conferências conciliadas</h2><p>Selecione uma situação e abra o comparativo para conferir as diferenças por item.</p></div><span id="confDashboardResultCount" class="cf-result-count" aria-live="polite">0 conferências</span></div><div id="confDashboardScopes" class="cf-scopes" role="group" aria-label="Situação das conferências"></div><div class="table-wrap"><table><thead><tr><th>Mapas / data da rota</th><th>Cidade / equipe</th><th>Conferente</th><th>Resultado</th><th>Impacto das diferenças</th><th>Ações</th></tr></thead><tbody id="tbodyDashboard"></tbody></table></div></section>
+        <div class="ranking-grid cf-ranking-grid"><details class="card cf-ranking-card" open><summary>Motoristas com divergências <small>Ordenados pelo valor negativo</small></summary><div class="table-wrap"><table><thead><tr><th>#</th><th>Motorista</th><th>Conferências divergentes</th><th>Valor positivo</th><th>Valor negativo</th></tr></thead><tbody id="rankMotoristas"></tbody></table></div></details><details class="card cf-ranking-card" open><summary>Ajudantes com divergências <small>Ordenados pelo valor negativo</small></summary><div class="table-wrap"><table><thead><tr><th>#</th><th>Ajudante</th><th>Conferências divergentes</th><th>Valor positivo</th><th>Valor negativo</th></tr></thead><tbody id="rankAjudantes"></tbody></table></div></details></div>
+      </section>
+
+      <!-- PUXADA - PLANEJAMENTO -->
+      <section id="view-puxada-cadastrar" class="view role-puxada" data-permission="PULL_PLAN">
+        <div class="page-head"><div><div class="breadcrumb">Puxada / Planejamento</div><h1>Cadastrar viagens</h1><p>Prepare a viagem e atribua os motoristas. Habilite a permissão “Cadastrar viagens” para o analista na tela Usuários.</p></div><span class="page-chip">PLANEJAMENTO</span></div>
+        <div class="card pull-plan-form-card"><div class="section-title">Dados da viagem</div><form id="formPullPlan"><input id="pullPlanId" type="hidden"><div class="grid grid-3">
+          <div class="field"><label for="pullPlanType">Tipo *</label><select id="pullPlanType" required><option value="PULL">Puxada</option><option value="TRANSFER">Transferência</option></select></div>
+          <div class="field"><label for="pullPlanPlate">Placa *</label><select id="pullPlanPlate" required><option value="">Selecione</option></select></div>
+          <div class="field"><label for="pullPlanOrigin">Origem *</label><select id="pullPlanOrigin" required><option value="">Selecione</option></select></div>
+          <div class="field"><label for="pullPlanFactory">Fábrica *</label><select id="pullPlanFactory" required><option value="">Selecione</option></select></div>
+          <div class="field"><label for="pullPlanDriver1">Motorista 1 *</label><select id="pullPlanDriver1" required><option value="">Selecione</option></select></div>
+          <div class="field" id="pullPlanDriver2Field"><label for="pullPlanDriver2">Motorista 2 *</label><select id="pullPlanDriver2"><option value="">Selecione</option></select></div>
+          <div class="field" id="pullPlanScheduledField"><label for="pullPlanScheduled">Data e horário de agendamento na fábrica *</label><input id="pullPlanScheduled" type="datetime-local"></div>
+        </div><fieldset id="pullPlanWeekField" class="pull-week-choice hidden"><legend>Posição da viagem na semana *</legend><div class="pull-week-buttons" id="pullPlanWeekChoice" role="radiogroup" aria-label="Posição da viagem na semana"><label><input type="radio" name="pullPlanWeek" value="FIRST"><span>Primeira viagem da semana</span></label><label><input type="radio" name="pullPlanWeek" value="ROUTINE"><span>Viagem de rotina</span></label><label><input type="radio" name="pullPlanWeek" value="LAST"><span>Última viagem da semana</span></label></div></fieldset><label class="pull-solo-choice"><input id="pullPlanSolo" type="checkbox"><span><strong>Viagem sozinho</strong><small>O Motorista 1 executará as etapas aplicáveis, sem Motorista 2.</small></span></label>
+        <div class="actions right"><button id="pullPlanClear" type="button" class="btn secondary">Limpar</button><button id="pullPlanSave" type="submit" class="btn primary">Cadastrar viagem</button></div></form></div>
+        <div class="card"><div class="pull-plan-list-head"><div class="section-title">Viagens cadastradas</div><button id="pullPlansRefresh" type="button" class="btn secondary">Atualizar</button></div><div class="pull-plan-date-filter" role="group" aria-label="Intervalo de dias das viagens"><div class="field"><label for="pullPlansFrom">De</label><input id="pullPlansFrom" type="date"></div><div class="field"><label for="pullPlansTo">Até</label><input id="pullPlansTo" type="date"></div><button id="pullPlansToday" type="button" class="btn secondary">Hoje</button><span id="pullPlansCount" class="pull-plan-filter-count" aria-live="polite"></span></div><p class="pull-plan-filter-help">Puxadas por agendamento; transferências por data do cadastro.</p><div id="pullPlansList" class="pull-plan-list empty-state">Carregando viagens…</div></div>
+        <div class="card"><div class="section-title">Ciclos encerrados aguardando NRI</div><p class="muted-text">É possível cadastrar a NF após a chegada, enquanto os NRIs ainda não foram emitidos.</p><div id="pullPlanClosedList" class="pull-plan-list empty-state">Carregando ciclos…</div></div>
+      </section>
+
+      <!-- PUXADA - MOTORISTA -->
+      <section id="view-puxada-viagem" class="view role-puxada puxador-only" data-permission="PULL_TRIP">
+        <div class="page-head"><div><div class="breadcrumb">Puxada / Motorista</div><h1>Minha Operação</h1><p>Suas viagens cadastradas ficam prontas para iniciar. As etapas registram GPS, data e hora automaticamente.</p></div><span class="page-chip">PUXADA / TRANSFERÊNCIA</span></div>
+        <div id="pullDriverStartCard" class="card">
+          <div class="pull-plan-list-head"><div><div class="section-title">Minhas viagens cadastradas</div><p class="muted-text">Somente o Motorista 1 pode iniciar. O Motorista 2 acompanha a viagem e registra suas etapas após o início.</p></div><button id="pullAssignedRefresh" type="button" class="btn secondary">Atualizar</button></div><div id="pullAssignedPlans" class="pull-plan-list empty-state">Carregando viagens atribuídas…</div><div id="pullAssignedGps" class="gps-status">A localização será capturada ao iniciar.</div>
+          <form id="formPullStart" class="hidden" aria-hidden="true">
+            <div class="form-block accent"><div class="block-head"><span class="step">▶</span><div><strong>Iniciar ciclo</strong><small>Selecione o tipo de operação antes de preencher os dados.</small></div></div>
+              <div class="field"><label>Tipo do ciclo *</label><div id="pullCycleChoice" class="choice-toggle cycle-choice"><button type="button" class="choice-btn active" data-pull-cycle="PULL">Puxada</button><button type="button" class="choice-btn" data-pull-cycle="TRANSFER">Transferência</button></div><input id="pullStartCycleType" type="hidden" value="PULL"></div>
+              <div class="grid grid-3"><div class="field"><label>Placa do veículo *</label><select id="pullStartPlate" required><option value="">Selecione</option></select></div></div>
+              <div id="pullStartPullFields" class="grid grid-3">
+                <div class="field"><label>Origem da viagem *</label><select id="pullStartOrigin"><option value="">Selecione</option></select></div>
+                <div class="field"><label>Fábrica *</label><select id="pullStartFactory"><option value="">Selecione</option></select></div>
+                <div class="field" id="pullStartDriver2Field"><label>Motorista 2 *</label><select id="pullStartDriver2"><option value="">Selecione</option></select></div>
+                <label class="pull-solo-choice"><input id="pullStartSolo" type="checkbox"><span><strong>Viagem sozinho</strong><small>Você registra todas as etapas e ocorrências, sem Motorista 2.</small></span></label>
+              </div>
+              <div id="pullStartTransferFields" class="transfer-start-summary hidden"><div><small>ORIGEM</small><strong>Matriz Caicó</strong></div><div><small>ROTA</small><strong>Matriz Caicó → Filial Pau dos Ferros → Matriz Caicó</strong></div><div><small>MOTORISTA</small><strong id="pullTransferDriver">—</strong></div></div>
+              <div id="pullStartGps" class="gps-status">A localização será capturada ao iniciar.</div>
+              <div class="actions right"><button id="btnPullStart" class="btn primary" type="submit">Iniciar viagem</button></div>
+            </div>
+          </form>
+        </div>
+        <div id="pullDriverActive" class="hidden">
+          <div class="card pull-next-card"><div class="pull-next-head"><small>PRÓXIMA ETAPA</small><button id="btnPullRefreshSteps" type="button" class="btn secondary" aria-label="Atualizar etapas desta viagem">↻ Atualizar etapas</button></div><h2 id="pullNextStepName">—</h2><p id="pullNextStepHint">Carregando etapa…</p><button id="btnPullNextStep" type="button" class="btn primary wide">Registrar próxima etapa</button><p id="pullStepSyncNotice" class="notice warning hidden" role="status" aria-live="polite"></p></div>
+          <div class="card"><div class="section-title">Ocorrências</div><p class="muted-text">Descanso, abastecimento e outras exceções podem ser apontadas sem alterar a sequência principal.</p><div id="pullOpenOccurrence" class="pull-open-occurrence hidden"></div><div id="pullOccurrenceButtons" class="pull-occurrence-buttons"></div></div>
+          <details id="pullDriverDetails" class="card pull-driver-details"><summary>Dados da viagem e agendamento</summary><div class="pull-driver-detail-summary"><div><small id="pullActiveTypeLabel">CICLO EM ANDAMENTO</small><h2 id="pullActiveCode">—</h2><span id="pullActiveSummary">—</span></div><div class="pull-live-time"><small>TEMPO EM VIAGEM</small><strong id="pullActiveElapsed">00:00:00</strong></div></div><div class="grid grid-3 pull-driver-info"><div class="detail-card"><small>PLACA</small><strong id="pullActivePlate">—</strong></div><div class="detail-card"><small>FÁBRICA</small><strong id="pullActiveFactory">—</strong></div><div class="detail-card"><small>MOTORISTA ATUAL</small><strong id="pullActiveDriver">—</strong></div></div><div id="pullActiveSchedule" class="pull-appointment-summary hidden"></div></details>
+          <div class="card"><div class="pull-plan-list-head"><div><div class="section-title">Fotos do ciclo</div><p class="muted-text">Até 10 fotos de notas e documentos.</p></div><span id="pullAttachmentCount" class="status pending">0 / 10</span></div><form id="formPullAttachment"><div class="field"><label for="pullAttachmentCamera">Foto</label><button id="pullAttachmentCamera" type="button" class="btn secondary pull-camera-button">📷 Tirar foto</button><input id="pullAttachmentFile" type="file" accept="image/*" capture="environment" class="hidden" aria-label="Capturar foto do ciclo pela câmera"><div id="pullAttachmentPreview" class="pull-attachment-preview" aria-live="polite">Nenhuma foto tirada.</div></div><div class="actions right"><button id="pullAttachmentSave" type="submit" class="btn primary" disabled>Anexar foto</button></div></form><div id="pullAttachmentList" class="pull-attachment-grid empty-state">Nenhuma foto anexada.</div></div>
+          <div id="pullInvoiceDriverCard" class="card"><div class="section-title">Notas de Puxada</div><p class="muted-text">Anexe uma ou mais notas em PDF. Os produtos e paletes serão somados para os NRIs; lote e validade serão informados no recebimento.</p><div id="pullInvoiceDriverStatus" class="notice compact">Nenhuma nota anexada.</div><div class="actions right"><button id="pullInvoiceDriverButton" type="button" class="btn secondary">Anexar nota em PDF</button></div></div>
           <div class="card"><div class="section-title">Etapas já apontadas</div><div id="pullDriverTimeline" class="pull-timeline empty-state">Nenhuma etapa.</div></div>
         </div>
       </section>
