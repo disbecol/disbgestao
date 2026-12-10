@@ -13,7 +13,7 @@ function checkGroupRows(drawing,data,dates,expectedGroups=groups){
   const matches=drawing.texts.filter(t=>t.value===label);
   assert.equal(matches.length,1,label);
   const heading=matches[0],people=data.people.filter(p=>p.group===group);
-  assert.deepEqual(drawing.texts.filter(t=>t.x>heading.x&&Math.abs(t.y-heading.y)<.01).map(t=>t.value),dates.map(date=>{
+  assert.deepEqual(drawing.texts.filter(t=>t.pageIndex===heading.pageIndex&&t.x>heading.x&&Math.abs(t.y-heading.y)<.01).map(t=>t.value),dates.map(date=>{
    const day=data.days.find(d=>d.date===date);
    return day&&(!group.endsWith(' intermitentes')||people.some(p=>day.entries[p.id]))?String(people.filter(p=>day.entries[p.id]?.mode==='AVAILABLE').length):'-';
   }),label+' fica abaixo da lista e inclui só os escalados da função em cada data');
@@ -85,7 +85,15 @@ test('intermitentes ficam abaixo dos regulares da mesma função, com totais sep
  assert.deepEqual(month.rows.filter(r=>r.person.group==='Ajudantes intermitentes').map(r=>r.person.id).sort(),[helperByJob.id,helperByFlag.id].sort());
  const weeklyPdf=await renderSchedulePdf(data,saved.date,weekly.library),monthlyPdf=await renderMonthlySchedulePdf(data,monthly.library);
  assert.equal((await PDFLib.PDFDocument.load(weeklyPdf)).getPageCount(),1);
- assert.equal((await PDFLib.PDFDocument.load(monthlyPdf)).getPageCount(),1);
+ assert.equal((await PDFLib.PDFDocument.load(monthlyPdf)).getPageCount(),2);
+ for (const [ix,[group,label]] of expectedGroups.entries()){
+  const page=ix<2?0:1;
+  assert.ok(monthly.texts.some(t=>t.value===group.toUpperCase()&&t.pageIndex===page),group);
+  assert.ok(monthly.texts.some(t=>t.value===label&&t.pageIndex===page),label);
+ }
+ for(const person of data.people)assert.equal(monthly.texts.find(t=>t.value===person.name)?.pageIndex,person.group.startsWith('Motoristas')?0:1);
+ const totalDriver=monthly.texts.find(t=>t.value==='MOTORISTAS REGULARES ESCALADOS'),intermittentHeading=monthly.texts.find(t=>t.value==='MOTORISTAS INTERMITENTES');
+ assert.ok(totalDriver.y-intermittentHeading.y>=35,'Uma linha em branco separa os motoristas regulares e intermitentes.');
  for(const [drawing,dates] of [[weekly,weekDates(saved.date)],[monthly,month.dates]]){
   checkGroupRows(drawing,data,dates,expectedGroups);
   let previous=-1;

@@ -306,22 +306,23 @@ test('Filial pode gerar e salvar o sorteio de Natal com pendências sem alterar 
  h.destroy();
 });
 
-test('programa intermitentes no arraste amarelo sem entrar no sorteio ou misturar funções',async()=>{
+test('programa intermitentes dentro das abas regulares, mantendo amarelo e fora do sorteio',async()=>{
  const state=individualState(),date='2026-11-23';
  state.plan={...generateMonth(state,'2026-11-01','intermit-board').plan,id:'saved-month',revision:16};
  state.intermittent={people:[{id:'intermit-driver',name:'Motorista de teste',role:'DRIVER',starts_on:'2026-11-01'},{id:'intermit-helper',name:'Ajudante de teste',role:'HELPER',starts_on:'2026-11-01'}],assignments:[]};
  const h=harness({state});await h.enter('escala-calendar');await h.change('[aria-label="Semana exibida"]',date);await showRoles(h);
  const card='[data-date="'+date+'"] ',groups=[...h.get(card.trim()).querySelectorAll('.escala-role-details:not(.escala-fixed-drag)')];
- assert.deepEqual(groups.map(d=>d.dataset.role),['DRIVER','INTERMITTENT_DRIVER','HELPER','INTERMITTENT_HELPER']);
- const src=h.get(card+'[data-role="INTERMITTENT_DRIVER"] .unavailable button.escala-intermittent-person');
+ assert.deepEqual(groups.map(d=>d.dataset.role),['DRIVER','HELPER']);
+ const src=h.get(card+'[data-role="DRIVER"] .unassigned button.escala-intermittent-person');
  dragRest(h,src,h.get(card+'[data-role="HELPER"] .rest'));await h.settle();assert.equal(h.writes.length,0);
- dragRest(h,src,h.get(card+'[data-role="INTERMITTENT_DRIVER"] .rest'));await h.settle();
- assert.match(h.get(card+'[data-role="INTERMITTENT_DRIVER"] .rest').textContent,/Motorista de teste/);
+ dragRest(h,src,h.get(card+'[data-role="DRIVER"] .available'));await h.settle();
+ assert.match(h.get(card+'[data-role="DRIVER"] .available').textContent,/Motorista de teste/);
  assert.deepEqual(h.state.plan,state.plan);
- const intermitWrite=h.writes.find(w=>w.name==='escala_intermitente_save');assert.equal(intermitWrite?.args.p_mode,'REST');
+ const intermitWrite=h.writes.find(w=>w.name==='escala_intermitente_save');assert.equal(intermitWrite?.args.p_mode,'ROUTE');
+ assert.match(h.get(card+'[data-role="DRIVER"] .available button.escala-intermittent-person').textContent,/Motorista de teste/);
  await clickText(h,'Sortear novas folgas');await clickText(h,'Salvar escala •');
  const draw=h.writes.find(w=>w.args.p_action==='MONTH_SAVE');
  assert.equal(draw.args.p_payload.days.flatMap(d=>d.people).some(p=>p.person.id.startsWith('intermit-')),false);
- assert.equal(h.state.intermittent.assignments[0].mode,'REST');
+ assert.equal(h.state.intermittent.assignments[0].mode,'ROUTE');
  h.destroy();
 });
