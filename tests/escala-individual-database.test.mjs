@@ -154,3 +154,21 @@ test('guarda exceção de equipe fixa no rascunho, preserva padrão e bloqueia a
  sunday.days.find(d=>d.date==='2027-04-11').people.find(p=>p.fixed_team_id===team).mode='ROUTE';
  await assert.rejects(()=>individualCommand('MONTH_SAVE',{...sunday,manual:true,reason:'Teste de domingo'},again.id,again.revision),/ESCALA_SUNDAY_REST/);
 });
+
+test('intermitente grava de forma isolada, verifica escopo, protege dias e preserva revisão da escala',async()=>{
+ const m='2027-07-01',day='2027-07-05',fixtureId=randomUUID();
+ await db.exec('reset role');
+ await db.exec(read('supabase/migrations/20261210142858_escala_intermitentes_manuais.sql'));
+ await q("insert into escala_private.delivery_intermittents(id,unit,name,role,starts_on) values ($1,$2,'Ajudante fictício','HELPER',$3)",[fixtureId,U,m]);
+ await as();
+ let current=await individualState(m);if(!current.plan)await individualCommand('MONTH_SAVE',generateMonth(current,m,'for-intermittent').plan);else if(current.plan.status!=='DRAFT')await individualCommand('UNLOCK',{month:m,reason:'Teste independente'},current.plan.id,current.plan.revision);
+ const before=await individualState(m), readOverlay=()=>rpc('escala_intermitente_state',[U,m],['','::date']),writeOverlay=(date,mode,rev)=>rpc('escala_intermitente_save',[U,date,fixtureId,mode,rev],['','::date','::uuid','','']);
+ assert.equal((await readOverlay()).people.length,1);assert.equal((await readOverlay()).assignments.length,0);
+ assert.equal((await writeOverlay(day,'REST',0)).mode,'REST');assert.equal((await writeOverlay(day,'REST',0)).revision,1);
+ await assert.rejects(()=>writeOverlay(day,'ROUTE',0),/ESCALA_VERSION_CONFLICT/);
+ assert.equal((await writeOverlay(day,'UNASSIGNED',1)).revision,2);
+ assert.equal((await readOverlay()).assignments[0].mode,'UNASSIGNED');
+ await assert.rejects(()=>writeOverlay('2027-07-04','ROUTE',0),/ESCALA_INTERMIT_CLOSED/);
+ assert.deepEqual((await individualState(m)).plan,before.plan);
+ await as(ids.branch);await assert.rejects(()=>readOverlay(),/FORBIDDEN/);await assert.rejects(()=>writeOverlay(day,'REST',2),/FORBIDDEN/);await as();
+});

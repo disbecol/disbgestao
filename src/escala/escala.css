@@ -77,3 +77,12 @@ html[data-theme=dark] .escala-app{--escala-holiday-bg:#173754;--escala-holiday-t
 
 @media print{.warehouse-app .warehouse-person-hours{display:none!important}}
 .escala-redraw-preserved{display:block;margin:5px 0}.escala-app .escala-clear-draft{color:var(--screen-muted)}.escala-cleared-draft p{max-width:720px;margin-inline:auto}
+
+/* Distinct manual-only names; dark text keeps the yellow marker legible on either theme. */
+.escala-rest-person.escala-intermittent-person {
+ color: #382800;
+ background: #ffea9a;
+ border: 1px solid #b2840d;
+ border-radius: .45rem;
+}
+.escala-rest-person.escala-intermittent-person:focus-visible { outline: 2px solid #b2840d; outline-offset: 2px; }

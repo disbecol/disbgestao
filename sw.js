@@ -1,5 +1,5 @@
 // Áreas dinâmicas e resultados privados por colaborador.
-const CACHE='disb-gestao-v1.8.1-escala-20261210';
+const CACHE='disb-gestao-v1.8.1-intermitentes-20261210';
 const IMAGE_CACHE=`${CACHE}-images`;
 const IMAGE_CACHE_LIMIT=200;
 const RETURNS_WORKSPACE_ASSET='src/devolucoes/returns-workspace.css?v=1.8.2-rlp-period';
@@ -20,7 +20,7 @@ STATIC.push('src/shared/appearance.css?v=1.8.1','src/shared/appearance.js?v=1.8.
 STATIC.push('src/shared/signature-pad.css?v=1.8.1','src/shared/signature-pad.js?v=1.8.1');
 STATIC.push('src/estoque/stock-validity.css?v=1.7.41','src/estoque/stock-validity.js?v=1.7.41','vendor/read-excel-file.min.js');
 STATIC.push('src/queixas/queixas.css?v=7','src/queixas/queixas.js?v=1.8.1-seller-base','app.js?v=1.8.1-pull-reliability-20261208');
-STATIC.push('src/escala/escala.css?v=1.8.1-weekday-rest');
+STATIC.push('src/escala/escala.css?v=1.8.1-intermitentes');
 STATIC.push('src/forms/forms.css?v=1.8.1','src/forms/forms.js?v=1.8.1');
 STATIC.push('src/shared/workspace-theme.css?v=1.8.1','src/avarias/damage-review.css?v=1.8.1','src/shared/workspace-theme.js?v=1.8.1','assets/fonts/dm-sans-latin.woff2','assets/fonts/dm-sans-latin-ext.woff2','assets/fonts/manrope-latin.woff2','assets/fonts/manrope-latin-ext.woff2');
 STATIC.push('src/devolucoes/returns.js?v=1.8.1-monitor-order-20261208','src/devolucoes/returns-google.js?v=1.8.1','src/devolucoes/returns-file.js?v=1.8.1','src/devolucoes/returns-ui.js?v=1.8.1-monitor-order-20261208','src/devolucoes/returns.css?v=1.8.1-monitor-order-20261208','vendor/fflate.min.js');
@@ -52,7 +52,7 @@ STATIC.push('src/shared/screen-design.js?v=1.8.1-queixas','src/shared/screen-des
 STATIC.push('src/estoque/fefo-reports.js?v=1.8.1-fefo-reports');
 // BEGIN GENERATED FRONTEND ASSETS
 STATIC.push(...[
-  "src/gestao-app/forms-react.js?v=1.8.1-c574072bc020"
+  "src/gestao-app/forms-react.js?v=1.8.1-ad23235bc678"
 ]);
 // END GENERATED FRONTEND ASSETS
 const STATIC_URLS=new Set(STATIC.map(path=>new URL(path,self.registration.scope).href));

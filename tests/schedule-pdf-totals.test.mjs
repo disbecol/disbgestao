@@ -8,14 +8,14 @@ import {monthlyScheduleModel,renderMonthlySchedulePdf} from '../modules/gestao/s
 import {weekDates} from '../modules/gestao/src/escala/weeks.ts';
 
 const groups=[['Motoristas','MOTORISTAS ESCALADOS'],['Ajudantes','AJUDANTES ESCALADOS']];
-function checkGroupRows(drawing,data,dates){
- for(const [group,label] of groups){
+function checkGroupRows(drawing,data,dates,expectedGroups=groups){
+ for(const [group,label] of expectedGroups){
   const matches=drawing.texts.filter(t=>t.value===label);
   assert.equal(matches.length,1,label);
   const heading=matches[0],people=data.people.filter(p=>p.group===group);
   assert.deepEqual(drawing.texts.filter(t=>t.x>heading.x&&Math.abs(t.y-heading.y)<.01).map(t=>t.value),dates.map(date=>{
    const day=data.days.find(d=>d.date===date);
-   return day?String(people.filter(p=>day.entries[p.id]?.mode==='AVAILABLE').length):'-';
+   return day&&(!group.endsWith(' intermitentes')||people.some(p=>day.entries[p.id]))?String(people.filter(p=>day.entries[p.id]?.mode==='AVAILABLE').length):'-';
   }),label+' fica abaixo da lista e inclui só os escalados da função em cada data');
   const lastPerson=drawing.texts.filter(t=>people.some(p=>p.name===t.value)).at(-1);
   assert.ok(lastPerson&&lastPerson.y>heading.y);
@@ -55,4 +55,84 @@ test('total combinado permanece no relatório do Armazém',async()=>{
  assert.ok(monthly.texts.some(t=>t.value==='ESCALADOS POR DIA'));
  assert.ok(weekly.texts.some(t=>/^\d+ escalados$/.test(t.value)));
  for(const drawing of [monthly,weekly])assert.ok(!drawing.texts.some(t=>groups.some(([,label])=>label===t.value)));
+});
+
+test('intermitentes ficam abaixo dos regulares da mesma função, com totais separados nos dois layouts',async()=>{
+ const {delivery}=disclosureFixtures(),byRole=(job)=>delivery.staff.filter(person=>person.job===job);
+ const [driverByJob,driverByFlag]=byRole('Motorista'),[helperByJob,helperByFlag]=byRole('Ajudante');
+ const plan=generateMonth(delivery,'2026-12-01','totals-with-intermittent').plan;
+ for(const day of plan.days){
+  day.people.find(row=>row.person.id===driverByJob.id).person.job='Motorista intermitente';
+  day.people.find(row=>row.person.id===helperByJob.id).person.job='Ajudante (INTERMITENTE)';
+  day.people.find(row=>row.person.id===driverByFlag.id).intermittent=true;
+  day.people.find(row=>row.person.id===helperByFlag.id).person.intermittent=true;
+ }
+ const saved=plan.days.find(day=>day.date==='2026-12-14');
+ saved.people.find(row=>row.person.id===driverByJob.id).mode='RESERVE';
+ saved.people.find(row=>row.person.id===helperByJob.id).mode='UNAVAILABLE';
+ // A previous/next month's title must not move a December collaborator to the wrong list.
+ const adjacent=structuredClone(saved);adjacent.date='2027-01-01';adjacent.people.find(row=>row.person.id===driverByJob.id).person.job='Motorista';
+ const data=deliveryReportPdfData({...delivery,adjacent_days:[adjacent]},plan,'Filial Pau dos Ferros');
+ const month=monthlyScheduleModel(data),weekly=recordPdfDrawing(PDFLib),monthly=recordPdfDrawing(PDFLib);
+ const expectedGroups=[
+  ['Motoristas','MOTORISTAS REGULARES ESCALADOS'],
+  ['Motoristas intermitentes','MOTORISTAS INTERMITENTES ESCALADOS'],
+  ['Ajudantes','AJUDANTES REGULARES ESCALADOS'],
+  ['Ajudantes intermitentes','AJUDANTES INTERMITENTES ESCALADOS']
+ ];
+ assert.deepEqual([...new Set(month.rows.map(r=>r.person.group))],expectedGroups.map(([group])=>group));
+ assert.deepEqual(month.rows.filter(r=>r.person.group==='Motoristas intermitentes').map(r=>r.person.id).sort(),[driverByJob.id,driverByFlag.id].sort());
+ assert.deepEqual(month.rows.filter(r=>r.person.group==='Ajudantes intermitentes').map(r=>r.person.id).sort(),[helperByJob.id,helperByFlag.id].sort());
+ const weeklyPdf=await renderSchedulePdf(data,saved.date,weekly.library),monthlyPdf=await renderMonthlySchedulePdf(data,monthly.library);
+ assert.equal((await PDFLib.PDFDocument.load(weeklyPdf)).getPageCount(),1);
+ assert.equal((await PDFLib.PDFDocument.load(monthlyPdf)).getPageCount(),1);
+ for(const [drawing,dates] of [[weekly,weekDates(saved.date)],[monthly,month.dates]]){
+  checkGroupRows(drawing,data,dates,expectedGroups);
+  let previous=-1;
+  for(const [group,label] of expectedGroups){
+   const header=drawing.texts.findIndex(t=>t.value===group.toLocaleUpperCase('pt-BR'));
+   const total=drawing.texts.findIndex(t=>t.value===label);
+   assert.ok(header>previous&&total>header,group+' precisa aparecer depois do grupo anterior');
+   previous=total;
+  }
+ }
+ assert.equal(month.dates[0],'2026-12-14');
+ assert.equal(month.dates.at(-1),'2027-01-03');
+});
+
+test('overlay manual aparece apenas a partir da data de início e não preenche dias sem escala',async()=>{
+ const {delivery}=disclosureFixtures(),spares=delivery.staff.slice(-2).map(p=>p.id);
+ delivery.staff=delivery.staff.filter(p=>!spares.includes(p.id));
+ delivery.intermittent={people:[
+  {id:'manual-driver',name:'Motorista Manual',role:'DRIVER',starts_on:'2026-12-16'},
+  {id:'manual-helper',name:'Ajudante Manual',role:'HELPER',starts_on:'2026-12-17'},
+ ],assignments:[
+  {person_id:'manual-driver',date:'2026-12-16',mode:'ROUTE',revision:1},
+  {person_id:'manual-driver',date:'2026-12-18',mode:'UNASSIGNED',revision:1},
+  {person_id:'manual-helper',date:'2026-12-17',mode:'REST',revision:1},
+  {person_id:'manual-helper',date:'2026-12-18',mode:'ROUTE',revision:1},
+ ]};
+ const plan=generateMonth(delivery,'2026-12-01','pdf-overlay').plan;
+ const before=structuredClone({delivery,plan});
+ const data=deliveryReportPdfData(delivery,plan,'Matriz Caicó'),monthly=recordPdfDrawing(PDFLib),weekly=recordPdfDrawing(PDFLib);
+ const reportDay=date=>data.days.find(d=>d.date===date)?.entries;
+ assert.equal(reportDay('2026-12-15')['manual-driver'],undefined);
+ assert.equal(reportDay('2026-12-16')['manual-helper'],undefined);
+ assert.equal(reportDay('2026-12-16')['manual-driver'].mode,'AVAILABLE');
+ assert.equal(reportDay('2026-12-17')['manual-driver'].mode,'UNASSIGNED');
+ assert.equal(reportDay('2026-12-17')['manual-helper'].mode,'REST');
+ assert.equal(reportDay('2026-12-18')['manual-driver'].mode,'UNASSIGNED');
+ assert.equal(reportDay('2026-12-18')['manual-helper'].mode,'AVAILABLE');
+ const dates=weeklyDates(),expected=[
+  ['Motoristas','MOTORISTAS REGULARES ESCALADOS'],
+  ['Motoristas intermitentes','MOTORISTAS INTERMITENTES ESCALADOS'],
+  ['Ajudantes','AJUDANTES REGULARES ESCALADOS'],
+  ['Ajudantes intermitentes','AJUDANTES INTERMITENTES ESCALADOS'],
+ ];
+ function weeklyDates(){return weekDates('2026-12-14');}
+ await renderSchedulePdf(data,dates[0],weekly.library);
+ await renderMonthlySchedulePdf(data,monthly.library);
+ checkGroupRows(weekly,data,dates,expected);
+ checkGroupRows(monthly,data,monthlyScheduleModel(data).dates,expected);
+ assert.deepEqual({delivery,plan},before);
 });

@@ -9,6 +9,8 @@ function harness(options={}){
  const h=formsThemeHarness({...options,factory:'createEscala',openView:view=>{void api?.enter(view);},async rpc(name,args,context){
   if(options.rpc){const result=await options.rpc(name,args,context,state);if(result!==undefined)return result;}
   if(name==='escala_state')return {data:{...structuredClone(state),plan:state.plan?.month===args.p_month?structuredClone(state.plan):null},error:null};
+  if(name==='escala_intermitente_state')return {data:state.intermittent??null,error:null};
+  if(name==='escala_intermitente_save'){const a={person_id:args.p_person,date:args.p_date,mode:args.p_mode,revision:args.p_revision+1};state.intermittent.assignments=state.intermittent.assignments.filter(x=>x.date!==a.date||x.person_id!==a.person_id).concat(a);return {data:a,error:null};}
   if(name==='escala_audit_page')return {data:[],error:null};
   if(name==='escala_command'){
    if(args.p_action==='MONTH_SAVE'){state.plan={...structuredClone(args.p_payload),id:state.plan?.id||'saved-month',revision:args.p_revision+1};return {data:structuredClone(state.plan),error:null};}
@@ -301,5 +303,25 @@ test('Filial pode gerar e salvar o sorteio de Natal com pendências sem alterar 
  assert.deepEqual(h.state.rules.daily_staffing,state.rules.daily_staffing);
  assert.deepEqual(h.state.plan.days.slice(0,13),savedPrefix);
  assert.match(h.get('.escala-individual-actions').textContent,/Rascunho salvo · revisão 17/);
+ h.destroy();
+});
+
+test('programa intermitentes no arraste amarelo sem entrar no sorteio ou misturar funções',async()=>{
+ const state=individualState(),date='2026-11-23';
+ state.plan={...generateMonth(state,'2026-11-01','intermit-board').plan,id:'saved-month',revision:16};
+ state.intermittent={people:[{id:'intermit-driver',name:'Motorista de teste',role:'DRIVER',starts_on:'2026-11-01'},{id:'intermit-helper',name:'Ajudante de teste',role:'HELPER',starts_on:'2026-11-01'}],assignments:[]};
+ const h=harness({state});await h.enter('escala-calendar');await h.change('[aria-label="Semana exibida"]',date);await showRoles(h);
+ const card='[data-date="'+date+'"] ',groups=[...h.get(card.trim()).querySelectorAll('.escala-role-details:not(.escala-fixed-drag)')];
+ assert.deepEqual(groups.map(d=>d.dataset.role),['DRIVER','INTERMITTENT_DRIVER','HELPER','INTERMITTENT_HELPER']);
+ const src=h.get(card+'[data-role="INTERMITTENT_DRIVER"] .unavailable button.escala-intermittent-person');
+ dragRest(h,src,h.get(card+'[data-role="HELPER"] .rest'));await h.settle();assert.equal(h.writes.length,0);
+ dragRest(h,src,h.get(card+'[data-role="INTERMITTENT_DRIVER"] .rest'));await h.settle();
+ assert.match(h.get(card+'[data-role="INTERMITTENT_DRIVER"] .rest').textContent,/Motorista de teste/);
+ assert.deepEqual(h.state.plan,state.plan);
+ const intermitWrite=h.writes.find(w=>w.name==='escala_intermitente_save');assert.equal(intermitWrite?.args.p_mode,'REST');
+ await clickText(h,'Sortear novas folgas');await clickText(h,'Salvar escala •');
+ const draw=h.writes.find(w=>w.args.p_action==='MONTH_SAVE');
+ assert.equal(draw.args.p_payload.days.flatMap(d=>d.people).some(p=>p.person.id.startsWith('intermit-')),false);
+ assert.equal(h.state.intermittent.assignments[0].mode,'REST');
  h.destroy();
 });
