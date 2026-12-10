@@ -1,7 +1,7 @@
 import {describe,it,expect} from 'vitest';
 import {escalaFixture} from './escala-fixture';
 import {generateMonth,validatePlan} from '../src/escala/engine';
-import {assignIndividualDay} from '../src/escala/day-assignment';
+import {assignFixedTeamDay,assignIndividualDay} from '../src/escala/day-assignment';
 
 function fixture(){const state=escalaFixture();state.individual_enabled=true;state.teams=state.teams.slice(0,2).map(t=>({...t,fixed_group:true}));state.memberships=state.memberships.slice(0,6).map(m=>({...m,origin:'MANUAL' as const,draw_month:null}));state.staff=state.staff.filter(p=>!['team-8-person-2','team-9-person-2','team-10-person-2'].includes(p.id));return {state,plan:generateMonth(state,'2027-02-01','direct').plan};}
 describe('remanejamento direto de uma pessoa no rascunho',()=>{
@@ -20,9 +20,23 @@ describe('remanejamento direto de uma pessoa no rascunho',()=>{
   const {state,plan}=fixture(),person=plan.days[0].people!.find(p=>!p.fixed_team_id&&p.mode==='ROUTE')!;person.mode='RESERVE';const next=assignIndividualDay(state,plan,{person:person.person.id,from:'2027-02-01',to:'2027-02-01',mode:'REST'});expect(next.days[0].people!.find(p=>p.person.id===person.person.id)?.mode).toBe('REST');
   const destination=plan.days.slice(7).find(d=>d.people!.some(p=>p.person.id===person.person.id&&p.mode==='REST'))!;const available=assignIndividualDay(state,plan,{person:person.person.id,from:'2027-02-01',to:destination.date,mode:'ROUTE'});expect(available.days.find(d=>d.date===destination.date)!.people!.find(p=>p.person.id===person.person.id)?.mode).toBe('RESERVE');expect(available.days[0]).toEqual(plan.days[0]);
  });
- it('mantém as proteções de aprovação, realização, bloqueio, domingo, feriado, indisponibilidade e equipe fixa',()=>{
+ it('mantém as proteções de aprovação, realização, bloqueio, domingo, feriado, indisponibilidade',()=>{
   const {state,plan}=fixture(),person=plan.days[0].people!.find(p=>!p.fixed_team_id&&p.mode==='ROUTE')!,drop={person:person.person.id,from:'2027-02-01',to:'2027-02-01',mode:'REST' as const};
-  expect(()=>assignIndividualDay(state,{...plan,status:'APPROVED'},drop)).toThrow(/protegida/);const fixed=plan.days[0].people!.find(p=>p.fixed_team_id)!;expect(()=>assignIndividualDay(state,plan,{...drop,person:fixed.person.id})).toThrow(/equipe fixa/);expect(()=>assignIndividualDay(state,plan,{...drop,to:'2027-02-07',mode:'ROUTE'})).toThrow(/domingo/);
+  expect(()=>assignIndividualDay(state,{...plan,status:'APPROVED'},drop)).toThrow(/protegida/);expect(()=>assignIndividualDay(state,plan,{...drop,to:'2027-02-07',mode:'ROUTE'})).toThrow(/domingo/);
   for(const flag of ['locked','completed','unavailable','holiday'] as const){const s=structuredClone(state),p=structuredClone(plan);if(flag==='locked')p.days[0].locked=true;if(flag==='completed')p.days[0].people!.find(a=>a.person.id===person.person.id)!.completed=true;if(flag==='unavailable')p.days[0].people!.find(a=>a.person.id===person.person.id)!.mode='UNAVAILABLE';if(flag==='holiday')p.days[0].kind='HOLIDAY';expect(()=>assignIndividualDay(s,p,drop)).toThrow();}
  });
+});
+
+it('ajusta uma equipe fixa completa no sábado operacional, sem apagar o aviso de uma única folga',()=>{
+ const {state,plan}=fixture(),from='2027-02-06',day=plan.days.find(d=>d.date===from)!,team=day.people!.find(p=>p.fixed_team_id)!.fixed_team_id!;
+ const drop={team,person:'',from,to:from,mode:'ROUTE' as const},wanted=day.people!.filter(p=>p.fixed_team_id===team);
+ const next=assignFixedTeamDay(state,plan,drop),changed=next.days.find(d=>d.date===from)!;
+ expect(changed.people!.filter(p=>p.fixed_team_id===team).every(p=>p.mode==='ROUTE'&&p.manual)).toBe(true);
+ expect(changed.people!.filter(p=>p.fixed_team_id!==team)).toEqual(day.people!.filter(p=>p.fixed_team_id!==team));
+ expect(next.days.filter(d=>d.date!==from)).toEqual(plan.days.filter(d=>d.date!==from));
+ expect(validatePlan(state,next).some(i=>i.code==='PERSON_WEEKLY_REST'&&i.message.includes(wanted[0].person.name))).toBe(true);
+ expect(validatePlan(state,next).some(i=>i.code==='FIXED_TEAM_SCHEDULE'&&i.severity==='ERROR')).toBe(true);
+ expect(generateMonth({...state,plan:next},plan.month,'redraw').plan.days.find(d=>d.date===from)!.people!.filter(p=>p.fixed_team_id===team)).toEqual(changed.people!.filter(p=>p.fixed_team_id===team));
+ wanted[0].completed=true;
+ expect(()=>assignFixedTeamDay(state,plan,drop)).toThrow(/protegido/);
 });

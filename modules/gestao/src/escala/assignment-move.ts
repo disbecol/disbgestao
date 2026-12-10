@@ -10,7 +10,6 @@ import {holidayRest} from './rest-status';
 export function restMoveForAssignment(data:EscalaState,plan:MonthPlan,drop:RestDrop):RestDrop{
  const origin=plan.days.find(d=>d.date===drop.from),source=personAt(origin,drop.person);
  if(!origin||!source)throw Error('O colaborador não está nesta escala.');
- if(source.fixed_team_id)throw Error('Esta pessoa pertence a uma equipe fixa, com folgas de sábado e domingo.');
  if(source.mode==='UNAVAILABLE')throw Error('A pessoa está indisponível nesta data.');
  if(!drop.to){
   if(source.mode==='REST')return drop;

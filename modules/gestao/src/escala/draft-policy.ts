@@ -5,9 +5,9 @@ import {refreshPlanMembers} from './composition.ts';
 import {INDIVIDUAL_ALGORITHM,RestCapacityError} from './individual-engine.ts';
 import {deliveryPeople,fixedTeam} from './person-policy.ts';
 
-export function prepareEscalaDraft(state:EscalaState,plan:MonthPlan|null){
+export function prepareEscalaDraft(state:EscalaState,plan:MonthPlan|null,preserveManualPrefix=false){
  if(!plan||plan.status!=='DRAFT')return {plan,updated:false};
- plan=withSavedDrawPrefix(plan,state.plan);
+ if(!preserveManualPrefix)plan=withSavedDrawPrefix(plan,state.plan);
  const from=drawStart(plan.month),previous=new Map(plan.days.filter(d=>d.date<from).map(d=>[d.date,d]));
  const next=refreshPlanMembers(state,plan),refreshed={...next,days:next.days.map(day=>previous.get(day.date)??day)};
  const algorithm=state.individual_enabled?INDIVIDUAL_ALGORITHM:ALGORITHM;

@@ -30,7 +30,7 @@ test('o resumo abre direto com nomes sem cargos, motoristas primeiro e ajudantes
 });
 
 test('o resumo diário mostra os sete dias na virada do mês e navega para a próxima semana inteira sem gravar',async()=>{
- const state=individualState();state.plan=generateMonth(state,'2026-11-01','month-boundary').plan;const h=harness({state});await h.enter('escala-calendar');await clickText(h,'Resumo por dia');await h.change('[aria-label="Semana exibida"]','2026-11-30');await showRoles(h);const cards=[...h.document.querySelectorAll('.escala-daily-card')];assert.deepEqual(cards.map(c=>c.dataset.date),['2026-11-30','2026-12-01','2026-12-02','2026-12-03','2026-12-04','2026-12-05','2026-12-06']);assert.equal(cards[1].querySelectorAll('li').length,27);assert.match(cards[1].textContent,/Prévia · não salva/);for(const c of cards){assert.ok(c.querySelector('details summary'));assert.equal(c.querySelectorAll('.escala-role-details').length,2);assert.equal(c.querySelectorAll('input[type="checkbox"]').length,0);}
+ const state=individualState();state.plan=generateMonth(state,'2026-11-01','month-boundary').plan;const h=harness({state});await h.enter('escala-calendar');await clickText(h,'Resumo por dia');await h.change('[aria-label="Semana exibida"]','2026-11-30');await showRoles(h);const cards=[...h.document.querySelectorAll('.escala-daily-card')];assert.deepEqual(cards.map(c=>c.dataset.date),['2026-11-30','2026-12-01','2026-12-02','2026-12-03','2026-12-04','2026-12-05','2026-12-06']);assert.equal(cards[1].querySelectorAll('li').length,27);assert.match(cards[1].textContent,/Prévia · não salva/);for(const c of cards){assert.ok(c.querySelector('details summary'));assert.equal(c.querySelectorAll('.escala-role-details:not(.escala-fixed-drag)').length,2);assert.equal(c.querySelectorAll('input[type="checkbox"]').length,0);}
  await clickText(h,'Próxima semana ›');assert.equal(h.get('input[type="month"]').value,'2026-12');assert.equal(h.get('[aria-label="Semana exibida"]').value,'2026-12-07');assert.deepEqual([...h.document.querySelectorAll('.escala-daily-card')].map(c=>c.dataset.date),['2026-12-07','2026-12-08','2026-12-09','2026-12-10','2026-12-11','2026-12-12','2026-12-13']);assert.equal(h.writes.length,0);h.destroy();
 });
 test('a contagem mensal tem somente os dias e o total, incluindo feriados no respectivo dia',async()=>{
@@ -76,7 +76,7 @@ test('rascunho recuperado da versão anterior permite sortear novas folgas sem g
  const state=escalaFixture();state.memberships.slice(0,6).forEach(m=>{m.origin='MANUAL';m.draw_month=null;});state.plan={...generateMonth(state,'2026-11-01','previous').plan,id:'saved-month',revision:3,algorithm_version:'escala-balanced-1'};
  const local=structuredClone(state.plan);local.days[4].manual=true;local.days[4].notes='Ajuste manual a preservar';
  const h=harness({state,memory:new Map([['disb_escala_draft_v1_admin|Matriz Caicó_2026-11-01',JSON.stringify(local)]])});await h.enter('escala-calendar');
- assert.match(h.get('.escala-statusbar').textContent,/alterações neste aparelho/);
+ assert.match(h.get('.escala-statusbar').textContent,/alterações não salvas/);
  const redraw=[...h.document.querySelectorAll('button')].find(b=>b.textContent==='Sortear novas folgas');assert.equal(redraw.disabled,false);await clickText(h,'Sortear novas folgas');
  assert.equal(h.document.querySelector('.escala-error')?.textContent||'','');const next=JSON.parse([...h.memory.values()][0]);assert.equal(next.algorithm_version,ALGORITHM);assert.equal(next.days[4].notes,'Ajuste manual a preservar');
  for(const day of next.days)for(const team of state.teams.slice(0,2)){const weekend=[0,6].includes(new Date(day.date+'T12:00:00Z').getUTCDay());assert.equal(day.duties.find(d=>d.team_id===team.id).mode,weekend?'REST':'ROUTE');}
@@ -156,7 +156,7 @@ test('os contadores por função mostram o QLP disponível do dia, descontam fol
  const h=harness({state});await h.enter('escala-calendar');await h.change('[aria-label="Semana exibida"]','2026-11-02');assert.equal(h.document.querySelectorAll('.escala-role-details[open]').length,0);
  const check=(date,expected)=>{const card=h.get('[data-date="'+date+'"]'),counts=expected||['Motorista','Ajudante'].map(role=>state.plan.days.find(d=>d.date===date).people.filter(p=>p.person.job===role&&['ROUTE','RESERVE'].includes(p.mode)).length);assert.deepEqual([...card.querySelectorAll('.escala-role-count')].map(e=>Number(e.textContent)),counts);};
  for(const date of ['2026-11-02','2026-11-03','2026-11-04','2026-11-07','2026-11-08'])check(date);await showRoles(h);
- for(const group of h.document.querySelectorAll('.escala-role-details'))assert.equal(Number(group.querySelector('.escala-role-count').textContent),group.querySelectorAll('.available li').length);
+ for(const group of h.document.querySelectorAll('.escala-role-details:not(.escala-fixed-drag)'))assert.equal(Number(group.querySelector('.escala-role-count').textContent),group.querySelectorAll('.available li').length);
  const name=h.get('[data-date="2026-11-04"] [data-role="DRIVER"] .available li strong').textContent;await h.input('.escala-availability-head input[type="search"]',name);check('2026-11-04',[1,0]);await h.input('.escala-availability-head input[type="search"]','');await clickText(h,'Mês');for(const date of ['2026-11-02','2026-11-03','2026-11-04','2026-11-07','2026-11-08'])check(date);assert.equal(h.writes.length,0);h.destroy();
 });
 
@@ -201,7 +201,7 @@ test('a prévia usa o rascunho em tela mesmo se o aparelho não puder guardá-lo
  const memory=new Map();memory.set=()=>{throw Error('Storage unavailable');};const h=harness({state:individualState(),memory});await h.enter('escala-calendar');await clickText(h,'Sortear folgas');assert.equal(h.memory.size,0);await clickText(h,'Ver resumo e relatórios');assert.ok(h.document.querySelector('.escala-dialog .escala-balance-view'));assert.equal(h.get('.escala-dialog .escala-share-pdf button').disabled,false);assert.equal(h.writes.length,0);h.destroy();
 });
 
-test('sorteio inviável por feriado mantém o rascunho e pede ajustes por data em vez de exceder metas',async()=>{const state=individualState();state.plan=generateMonth(state,'2026-11-01','before-holiday').plan;state.holidays.push({id:'closed-friday',date:'2026-11-20',name:'Feriado',kind:'NATIONAL',enabled:true,operates:false,previous_saturday:true,confirmed:true,revision:1});const before=structuredClone(state.plan),h=harness({state});await h.enter('escala-calendar');await clickText(h,'Sortear novas folgas');assert.match(h.get('.escala-error').textContent,/Ajustes para datas específicas/);assert.match(h.get('.escala-error').textContent,/16\/11\/2026/);assert.equal(h.memory.size,0);assert.equal(h.writes.length,0);assert.deepEqual(h.state.plan,before);const save=[...h.document.querySelectorAll('.escala-app button')].find(b=>b.textContent.trim()==='Salvar escala');assert.ok(save.disabled);assert.ok(h.document.querySelector('.escala-daily-view'));h.destroy();});
+test('sorteio inviável por feriado mantém o rascunho e pede ajustes por data em vez de exceder metas',async()=>{const state=individualState();state.plan=generateMonth(state,'2026-11-01','before-holiday').plan;state.holidays.push({id:'closed-friday',date:'2026-11-20',name:'Feriado',kind:'NATIONAL',enabled:true,operates:false,previous_saturday:true,confirmed:true,revision:1});const before=structuredClone(state.plan),h=harness({state});await h.enter('escala-calendar');await clickText(h,'Sortear novas folgas');assert.match(h.get('.escala-dialog').textContent,/Ajustes para datas específicas/);assert.match(h.get('.escala-dialog').textContent,/16\/11\/2026/);assert.equal(h.memory.size,0);assert.equal(h.writes.length,0);assert.deepEqual(h.state.plan,before);const save=[...h.document.querySelectorAll('.escala-app button')].find(b=>b.textContent.trim()==='Salvar escala');assert.ok(save.disabled);assert.ok(h.document.querySelector('.escala-daily-view'));h.destroy();});
 
 test('a proposta de Natal não grava na prévia; aplicar salva exceções, não a escala',async()=>{
  const state=individualState();
@@ -269,4 +269,37 @@ test('Relatórios e resumo antes de salvar oferecem apenas semanas do sorteio de
   await clickText(h,'Fechar janela');await h.enter('escala-reports');await assertReport();
   assert.equal(h.writes.length,0);
  }finally{h.destroy();}
+});
+
+test('arrastar a equipe fixa inteira salva suas situações somente na data e mantém a revisão visível',async()=>{
+ const state=individualState();state.plan=generateMonth(state,'2026-11-01','fixed-board').plan;
+ const h=harness({state});await h.enter('escala-calendar');await h.change('[aria-label="Semana exibida"]','2026-11-23');await showRoles(h);
+ const sat='[data-date="2026-11-28"]',source=h.get(sat+' .escala-fixed-drag button'),target=h.get(sat+' [data-rest-drop-role="TEAM"][data-rest-drop-mode="ROUTE"]');
+ dragRest(h,source,target);await h.settle();assert.equal(h.writes.length,1);
+ const month=h.writes[0].args.p_payload,date='2026-11-28',edited=month.days.find(d=>d.date===date);
+ assert.equal(month.manual,true);assert.equal(edited.people.filter(p=>p.fixed_team_id&&p.manual&&p.mode==='ROUTE').length,3);
+ assert.equal(month.days.filter(d=>d.date!==date).flatMap(d=>d.people).filter(p=>p.manual).length,0);
+ assert.match(h.get('.escala-individual-actions').textContent,/Rascunho salvo · revisão 1/);
+ assert.match(h.get('.escala-review').textContent,/apenas 1 folga/);
+ h.destroy();
+});
+test('Filial pode gerar e salvar o sorteio de Natal com pendências sem alterar limites',async()=>{
+ const state=individualState(),drivers=state.staff.filter(p=>p.job==='Motorista'),helpers=state.staff.filter(p=>p.job==='Ajudante');
+ state.teams=[];state.memberships=[];state.staff=[...drivers,{...drivers[0],id:'motorista-extra'},...helpers.slice(0,14)];
+ state.plan={...generateMonth(state,'2026-12-01','existing-december').plan,id:'saved-month',revision:16};
+ const savedPrefix=structuredClone(state.plan.days.slice(0,13));
+ state.rules.daily_staffing={mode:'REST',weekdays:Object.fromEntries([1,2,3,4,5].map(d=>[String(d),{drivers:2,helpers:4}])),dates:{},closed_saturdays:['2027-01-02']};
+ state.holidays=[...officialHolidays(2026),...officialHolidays(2027)].map((h,i)=>({...h,id:'h'+i,revision:1}));
+ const h=harness({state,unit:'Filial Pau dos Ferros'});
+ await h.enter('escala-calendar');await clickText(h,'Próximo mês');await clickText(h,'Sortear folgas a partir de 14/12');
+ await clickText(h,'Manter limites e gerar rascunho');
+ assert.equal(h.get('.escala-review').hasAttribute('open'),true);
+ assert.match(h.get('.escala-individual-actions').textContent,/alterações não salvas/);
+ assert.equal(h.writes.length,0);
+ await clickText(h,'Salvar escala •');
+ assert.deepEqual(h.writes.map(w=>w.args.p_action),['MONTH_SAVE']);
+ assert.deepEqual(h.state.rules.daily_staffing,state.rules.daily_staffing);
+ assert.deepEqual(h.state.plan.days.slice(0,13),savedPrefix);
+ assert.match(h.get('.escala-individual-actions').textContent,/Rascunho salvo · revisão 17/);
+ h.destroy();
 });
