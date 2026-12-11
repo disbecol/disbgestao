@@ -1,3 +1,4 @@
+import {fixedHolidayRest} from './fixed-holidays.ts';
 import type {EscalaState,MonthPlan} from './model';
 import type {RestDrop} from './use-rest-board';
 import {weekday} from './engine';
@@ -13,6 +14,7 @@ export function assignIndividualDay(data:EscalaState,plan:MonthPlan,drop:RestDro
  const origin=plan.days.find(d=>d.date===drop.from),destination=plan.days.find(d=>d.date===drop.to),source=personAt(origin,drop.person),current=personAt(destination,drop.person);
  if(!origin||!destination||!source||!current)throw Error('Escolha um dia deste mês com a escala da pessoa.');
  for(const [day,assignment]of [[origin,source],[destination,current]] as const){
+  if(assignment.fixed_team_id&&fixedHolidayRest(data,day.date))throw Error('Equipes fixas da Matriz ficam de folga nos feriados.');
   if(day.locked||assignment.completed)throw Error('Este dia ou a situação realizada está protegido.');
   if(weekday(day.date)===0||holidayRest(data,day,'REST'))throw Error('O descanso de domingo e feriado está protegido.');
   if(operationalClosed(data.rules,day.date))throw Error('Este sábado está sem operação. Revise o fechamento nas configurações antes de escalar alguém.');

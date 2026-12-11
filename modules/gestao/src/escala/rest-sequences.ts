@@ -1,3 +1,4 @@
+import {fixedHolidayRest} from './fixed-holidays.ts';
 import type {EscalaState,Issue,PersonDuty,PlanDay} from './model';
 import {monthDates,plusDays,weekday} from './engine.ts';
 import {fixedTeam,personAt,personAvailable} from './person-policy.ts';
@@ -7,7 +8,7 @@ import {vacationAt} from './vacation-policy.ts';
 export function mandatoryRest(state:EscalaState,date:string,id:string,row?:PersonDuty){
  return weekday(date)===0||operationalClosed(state.rules,date)||
   state.holidays.some(h=>h.date===date&&h.enabled&&h.kind!=='OPTIONAL'&&!h.operates)||
-  weekday(date)===6&&!!(row?.fixed_team_id||fixedTeam(state,id,date));
+  (weekday(date)===6||fixedHolidayRest(state,date))&&!!(row?.fixed_team_id||fixedTeam(state,id,date));
 }
 
 // Unknown adjacent days contribute only registered closures, Sundays and fixed

@@ -142,3 +142,18 @@ test('transferidores reutilizam o cadastro e salvam folgas separadas sem mudar d
  await as(branch);await assert.rejects(()=>manual(),/FORBIDDEN/);await assert.rejects(()=>write('REST',2),/FORBIDDEN/);await as();
  const config={mode:'REST',weekdays:{'1':{drivers:2}},dates:{},closed_saturdays:['2027-01-09']};assert.equal((await owner("select escala_private.rest_goal($1::jsonb,'2027-01-04','DRIVER') value",[JSON.stringify(config)]))[0].value,0);
 });
+
+test('Matriz: servidor aceita folga de fixos no feriado com operação e bloqueia trabalho até em ajuste manual; intermitente pode corrigir sábado fechado',async()=>{
+ const unit='Matriz Caicó';await db.exec('reset role');await db.exec(read('supabase/migrations/20261211131827_matriz_fixed_teams_holiday_rest.sql'));await as();
+ for(let i=0;i<6;i++)await directory(unit,profile(unit,{name:'Fixo feriado '+i,job:i<2?'Motorista de distribuição':'Ajudante de distribuição'}));
+ let s=await state(unit,'2027-02-01');const drivers=s.staff.filter(p=>p.name.startsWith('Fixo feriado')&&p.job.startsWith('Motorista')),helpers=s.staff.filter(p=>p.name.startsWith('Fixo feriado')&&p.job.startsWith('Ajudante'));
+ for(let i=0;i<2;i++)for(const person of [drivers[i],helpers[i*2],helpers[i*2+1]])await command(unit,'MEMBERSHIP_SAVE',{team_id:s.teams[i].id,staff_id:person.id,starts_on:'2027-01-01'});
+ await owner("insert into escala_holidays(unit,date,name,kind,enabled,operates,confirmed,previous_saturday) values($1,'2027-02-10','Feriado operando','MUNICIPAL',true,true,true,true)",[unit]);
+ s=await state(unit,'2027-02-01');await command(unit,'RULES_SAVE',{collective_reference:'Regime fictício',reviewed_on:'2026-12-11'},s.rules.id,s.rules.revision);s=await state(unit,'2027-02-01');
+ const plan=generateMonth(s,'2027-02-01','fixed-holiday-db').plan,saved=await command(unit,'MONTH_SAVE',plan,null,0);assert.equal(saved.days.find(d=>d.date==='2027-02-10').people.filter(p=>p.fixed_team_id&&p.mode==='REST').length,6);
+ const bad=structuredClone(saved),row=bad.days.find(d=>d.date==='2027-02-10').people[0];row.mode='ROUTE';row.manual=true;bad.manual=true;bad.reason='Ajuste manual fictício';await assert.rejects(()=>command(unit,'MONTH_SAVE',bad,saved.id,saved.revision),/ESCALA_FIXED_HOLIDAY_REST/);
+ const closed={mode:'REST',weekdays:{},dates:{},closed_saturdays:['2027-01-09']};s=await state(unit,'2027-01-01');await command(unit,'RULES_SAVE',{daily_staffing:closed},s.rules.id,s.rules.revision);
+ await owner("insert into escala_private.delivery_intermittents(unit,name,role,starts_on) values($1,'Intermitente fictício','DRIVER','2026-12-14')",[unit]);const p=(await rpc('escala_intermitente_state',[unit,'2027-01-01'],['','::date'])).people.find(p=>p.name==='Intermitente fictício');
+ await owner("insert into escala_days(unit,month_id,date,kind,required,people) select unit,id,'2027-01-09','SATURDAY',0,'[]' from escala_months where unit=$1 and month='2027-01-01'",[unit]);await owner("insert into escala_private.delivery_intermittent_days(unit,person_id,date,mode,updated_by) values($1,$2,'2027-01-09','ROUTE',$3)",[unit,p.id,admin]);
+ const args=[unit,'2027-01-09',p.id,'REST',1],casts=['','::date','::uuid','',''];assert.equal((await rpc('escala_intermitente_save',args,casts)).mode,'REST');args[3]='ROUTE';args[4]=2;await assert.rejects(()=>rpc('escala_intermitente_save',args,casts),/ESCALA_INTERMIT_CLOSED/);
+});

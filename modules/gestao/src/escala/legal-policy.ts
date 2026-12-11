@@ -1,14 +1,15 @@
+import {fixedHolidayRest} from './fixed-holidays.ts';
 import type {EscalaState,Issue,PersonDuty,Rules} from './model';
 
 // EC 141/2026, arts. 6–7; CLT, arts. 58–59, 66–67 and 71.
 // The ceilings do not increase a shorter contractual working week.
 export function legalWeeklyMinutes(date:string){return date>='2027-12-16'?2400:date>='2026-12-16'?2520:2640;}
-export function weeklyRest(state:Pick<EscalaState,'holidays'>,date:string,duty:PersonDuty|undefined){
+export function weeklyRest(state:Pick<EscalaState,'holidays'>&Partial<Pick<EscalaState,'rules'>>,date:string,duty:PersonDuty|undefined){
  if(duty?.mode!=='REST')return false;
  const dow=new Date(date+'T12:00:00Z').getUTCDay();
  if(dow===0||duty.fixed_team_id&&dow===6)return true;
  const holiday=state.holidays.some(h=>h.date===date&&h.enabled&&h.kind!=='OPTIONAL'&&!h.operates);
- if(!holiday)return true;
+ if(!holiday&&!(duty.fixed_team_id&&fixedHolidayRest(state,date)))return true;
  // A closed weekday holiday cannot consume the rotating weekly rest slot.
  if(dow>=1&&dow<=5)return false;
  // Keep the old calendar interpretation without rewriting historical rows.

@@ -1,3 +1,4 @@
+import {fixedHolidayRest} from './fixed-holidays.ts';
 import type {Duty,EscalaState,PlanDay,PersonDuty} from './model';
 import {vacationAt,vacationLabel} from './vacation-policy.ts';
 
@@ -14,5 +15,10 @@ export function availabilityKind(state:Pick<EscalaState,'holidays'>,day:Pick<Pla
 }
 export const availabilityMark=(kind:AvailabilityKind)=>kind==='available'?'E':kind==='rest'?'F':kind==='holiday-rest'?'FER':'I';
 
-export function personAvailabilityKind(state:Pick<EscalaState,'holidays'|'staff'>,day:Pick<PlanDay,'date'|'kind'>,row:PersonDuty):AvailabilityKind{if(state.staff.some(p=>p.id===row.person.id&&p.status==='INACTIVE')&&!row.completed)return 'unavailable';return vacationAt(state.staff.find(p=>p.id===row.person.id),day.date)&&row.mode!=='ROUTE'&&row.mode!=='RESERVE'?'unavailable':availabilityKind(state,day,row.mode);}
+export function personAvailabilityKind(state:Pick<EscalaState,'holidays'|'staff'>&Partial<Pick<EscalaState,'rules'>>,day:Pick<PlanDay,'date'|'kind'>,row:PersonDuty):AvailabilityKind{
+ const person=state.staff.find(p=>p.id===row.person.id);
+ if(person?.status==='INACTIVE'&&!row.completed||vacationAt(person,day.date)&&row.mode!=='ROUTE'&&row.mode!=='RESERVE')return 'unavailable';
+ if(row.mode==='REST'&&row.fixed_team_id&&fixedHolidayRest(state,day.date))return 'holiday-rest';
+ return availabilityKind(state,day,row.mode);
+}
 export function personAvailabilityLabel(state:Pick<EscalaState,'holidays'|'staff'>,day:Pick<PlanDay,'date'|'kind'>,row:PersonDuty){const period=vacationAt(state.staff.find(p=>p.id===row.person.id),day.date);return period?vacationLabel(period):availabilityLabels[personAvailabilityKind(state,day,row)];}

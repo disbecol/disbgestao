@@ -1,3 +1,4 @@
+import {fixedHolidayRest} from './fixed-holidays.ts';
 import {defaultRules,modeNames,type Duty,type EscalaState,type Holiday,type Issue,type MonthPlan,type PersonSnapshot,type PlanDay,type Rules,type Team} from './model.ts';
 import {manualCrew} from './crew-policy.ts';
 import {restLedger} from './fairness.ts';
@@ -38,7 +39,7 @@ function attachTrucks(_state:EscalaState,day:PlanDay,_keepExisting=false){for(co
 export function preservedMode(state:EscalaState,team:Team,date:string):Duty['mode']{
  if(weekday(date)===0||weekday(date)===6)return 'REST';
  if(!available(state,team,date))return 'UNAVAILABLE';
- if(state.holidays.some(h=>h.enabled&&h.kind!=='OPTIONAL'&&h.date===date&&!h.operates))return 'REST';
+ if(fixedHolidayRest(state,date)||state.holidays.some(h=>h.enabled&&h.kind!=='OPTIONAL'&&h.date===date&&!h.operates))return 'REST';
  return 'ROUTE';
 }
 export function generateMonth(state:EscalaState,month:string,seed:string,from=month):{plan:MonthPlan;issues:Issue[]}{

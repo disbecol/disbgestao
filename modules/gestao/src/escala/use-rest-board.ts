@@ -1,3 +1,4 @@
+import {fixedHolidayRest} from './fixed-holidays.ts';
 import {useRef,useState,type DragEvent,type PointerEvent,type MouseEvent} from 'react';
 import type {EscalaState,IntermittentMode,MonthPlan,PersonDuty} from './model';
 import {weekday} from './engine';
@@ -12,7 +13,7 @@ export function useRestBoard(data:EscalaState,plan:MonthPlan,editable:boolean,on
  const drag=useRef<{person:string;from:string;name:string;role:string;team?:string;intermittent?:boolean}|null>(null),pointer=useRef<{x:number;y:number;active:boolean}|null>(null),suppress=useRef(0),[target,setTarget]=useState(''),[zone,setZone]=useState(''),[floating,setFloating]=useState<{name:string;x:number;y:number}|null>(null);
  function reset(){drag.current=null;pointer.current=null;setTarget('');setZone('');setFloating(null);}
  function isEditableDay(date:string){const day=plan.days.find(d=>d.date===date);return editable&&plan.planning_mode==='INDIVIDUAL'&&plan.status==='DRAFT'&&!!day&&!day.locked&&weekday(date)!==0&&!holidayRest(data,day,'REST')&&!operationalClosed(data.rules,date);}
- function canDrag(date:string,p:PersonDuty){return isEditableDay(date)&&(p.intermittent||data.staff.some(person=>person.id===p.person.id&&personAvailable(data,person,date))&&['REST','ROUTE','RESERVE'].includes(p.mode))&&!p.completed;}
+ function canDrag(date:string,p:PersonDuty){return isEditableDay(date)&&!(p.fixed_team_id&&fixedHolidayRest(data,date))&&(p.intermittent||data.staff.some(person=>person.id===p.person.id&&personAvailable(data,person,date))&&['REST','ROUTE','RESERVE'].includes(p.mode))&&!p.completed;}
  function destination(element:Element|null){const area=element?.closest<HTMLElement>('[data-rest-drop-mode]');if(!area)return null;const {restDropDate:date,restDropMode:mode,restDropRole:role}=area.dataset,source=drag.current;if(!source||!date||!isEditableDay(date)||role!==source.role||(mode!=='REST'&&mode!=='ROUTE'&&(mode!=='UNASSIGNED'||!source.intermittent)))return null;const drop={person:source.person,team:source.team,intermittent:source.intermittent,from:source.from,to:date,mode} as const;
   if(source.intermittent){const row=intermittentRows(data,date).find(r=>r.person.id===source.person);if(!row||!canDrag(date,row)||(row.mode==='UNAVAILABLE'?'UNASSIGNED':row.mode)===mode)return null;}
   else if(source.team){try{assignFixedTeamDay(data,plan,drop);}catch{return null;}}

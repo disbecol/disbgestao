@@ -1,3 +1,4 @@
+import {fixedHolidayRest} from './fixed-holidays.ts';
 import {vacationAt,vacationLabel} from './vacation-policy.ts';
 import {drawStart} from './draw-window.ts';
 import type {EscalaState,MonthPlan,PersonDuty} from './model.ts';
@@ -32,7 +33,7 @@ export function deliveryPdfData(state:EscalaState,plan:MonthPlan,unit:string,sta
   // Neighboring dates can complete a week but must not reclassify this month's roster.
   if(currentMonth||!inMonth.has(id))people.set(id,deliveryPdfPerson(row));if(currentMonth)inMonth.add(id);
   const vacation=vacationAt(state.staff.find(p=>p.id===id),day.date);
-  entries[id]=vacation&&!row.completed?{mode:'UNAVAILABLE',label:vacationLabel(vacation),vacation:true}:overlay.has(id)&&row.mode==='UNAVAILABLE'&&!row.manual?{mode:'UNASSIGNED',label:'-'}:row.mode==='REST'?rest(holiday,weekday(day.date)===0):row.mode==='UNAVAILABLE'?{mode:'UNAVAILABLE',label:'Indisponível'}:{mode:'AVAILABLE',label:'Escalado',detail:row.mode==='RESERVE'?'Apoio':undefined};}return {date:day.date,entries};});
+  entries[id]=vacation&&!row.completed?{mode:'UNAVAILABLE',label:vacationLabel(vacation),vacation:true}:overlay.has(id)&&row.mode==='UNAVAILABLE'&&!row.manual?{mode:'UNASSIGNED',label:'-'}:row.mode==='REST'?rest(holiday||!!row.fixed_team_id&&fixedHolidayRest({...state,rules:{...state.rules,unit}},day.date),weekday(day.date)===0):row.mode==='UNAVAILABLE'?{mode:'UNAVAILABLE',label:'Indisponível'}:{mode:'AVAILABLE',label:'Escalado',detail:row.mode==='RESERVE'?'Apoio':undefined};}return {date:day.date,entries};});
  // The selected month owns the report roster. A replacement identifier from
  // January must not create a second December row for the same employee.
  const reportPeople=[...people.values()].filter(person=>inMonth.has(person.id));

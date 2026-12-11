@@ -1,5 +1,5 @@
 // Áreas dinâmicas e resultados privados por colaborador.
-const CACHE='disb-gestao-v1.8.1-escala-transferidores-20261211';
+const CACHE='disb-gestao-v1.8.1-escala-feriados-sabados-20261211';
 const IMAGE_CACHE=`${CACHE}-images`;
 const IMAGE_CACHE_LIMIT=200;
 const RETURNS_WORKSPACE_ASSET='src/devolucoes/returns-workspace.css?v=1.8.2-rlp-period';
@@ -52,7 +52,7 @@ STATIC.push('src/shared/screen-design.js?v=1.8.1-queixas','src/shared/screen-des
 STATIC.push('src/estoque/fefo-reports.js?v=1.8.1-fefo-reports');
 // BEGIN GENERATED FRONTEND ASSETS
 STATIC.push(...[
-  "src/gestao-app/forms-react.js?v=1.8.1-123fb481903d"
+  "src/gestao-app/forms-react.js?v=1.8.1-5d22c232972b"
 ]);
 // END GENERATED FRONTEND ASSETS
 const STATIC_URLS=new Set(STATIC.map(path=>new URL(path,self.registration.scope).href));
