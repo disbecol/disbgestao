@@ -32,7 +32,7 @@ test('dezembro traz feriado de janeiro, sábado fechado e domingo, sem alterar o
  const plan=generateMonth(state,'2026-12-01','boundary-closure').plan;plan.status='APPROVED';const before=structuredClone({state,plan});
  const data=deliveryPdfData(state,plan,'Matriz Caicó'),model=monthlyScheduleModel(data);
  assert.deepEqual(data.previewDates,['2027-01-01','2027-01-02','2027-01-03']);assert.equal(model.dates.length,35);
- for(const row of model.rows){assert.deepEqual(row.cells.slice(-3).map(c=>c.code),['Fer','F','Dom']);assert.equal(row.rest,plan.days.filter(d=>d.people.some(p=>p.person.id===row.person.id&&p.mode==='REST')).length);}
+ for(const row of model.rows){assert.deepEqual(row.cells.slice(-3).map(c=>c.code),['Fer','F','DOM']);assert.equal(row.rest,plan.days.filter(d=>d.people.some(p=>p.person.id===row.person.id&&p.mode==='REST')).length);}
  assert.deepEqual({state,plan},before);assert.equal(data.status,'APPROVED');
 });
 test('as situações salvas e os remanejamentos do próximo mês prevalecem sobre qualquer prévia',()=>{
