@@ -14,7 +14,8 @@ export function staffingGoal(rules:Pick<Rules,'daily_staffing'>,date:string,role
  return Number.isInteger(value)&&Number(value)>=0?Number(value):null;
 }
 export function restGoal(rules:Pick<Rules,'daily_staffing'>,date:string,role:'DRIVER'|'HELPER'):number|null{
- if(rules.daily_staffing?.mode!=='REST'||weekday(date)<1||weekday(date)>5||closedWeekSaturday(rules,date))return null;
+ if(rules.daily_staffing?.mode!=='REST'||weekday(date)<1||weekday(date)>5)return null;
+ if(closedWeekSaturday(rules,date))return 0;
  const key=role==='DRIVER'?'drivers':'helpers',config=rules.daily_staffing,value=config.dates?.[date]?.[key]??config.weekdays?.[String(weekday(date))]?.[key];
  return Number.isInteger(value)&&Number(value)>=0?Number(value):null;
 }

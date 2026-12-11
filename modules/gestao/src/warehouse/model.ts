@@ -1,8 +1,9 @@
 import type {Holiday} from '../escala/model';
+import type {ScheduleVacation} from '../escala/vacation-policy.ts';
 export type WarehouseRole='CHECKER'|'FORKLIFT'|'HELPER';
 export const warehouseRoles:WarehouseRole[]=['CHECKER','FORKLIFT','HELPER'];
 export const roleLabels:Record<WarehouseRole,string>={CHECKER:'Conferentes',FORKLIFT:'Empilhadores',HELPER:'Ajudantes de armazém'};
-export type WarehousePerson={id:string;name:string;job:string;role:WarehouseRole;active:boolean;status:string;vacation_start:string|null;vacation_end:string|null;unavailable?:{starts_on:string;ends_on:string;reason?:string}[]};
+export type WarehousePerson={id:string;name:string;job:string;role:WarehouseRole;active:boolean;status:string;vacation_start:string|null;vacation_end:string|null;vacations?:ScheduleVacation[];unavailable?:{starts_on:string;ends_on:string;reason?:string}[]};
 export type Shift={id:string;name:string;segments:{start:string;end:string}[];break_minutes:number;break_start?:string};
 export type CycleCell={mode:'WORK'|'REST';shift_id:string|null;notes?:string};
 export type PersonCycle={base_shift:string;weeks:CycleCell[][];weekend_fixed?:boolean};

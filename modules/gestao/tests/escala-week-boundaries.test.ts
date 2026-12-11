@@ -29,10 +29,10 @@ describe('domingos e duas folgas na virada dos meses',()=>{
   expect(may.days[0].duties.find(d=>d.team_id===workedTeam.id)?.mode).toBe('ROUTE');
   expect(may.days[1].duties.every(d=>d.mode==='REST')).toBe(true);
  });
- it('atualiza rascunho antigo e domingo manual sem apagar notas, bloqueios ou trabalho já realizado',()=>{
+ it('abrir rascunho antigo não recalcula dias, notas, bloqueios ou trabalho já realizado',()=>{
   const state=fixture(),old=generateMonth(state,'2026-11-01','old').plan;old.algorithm_version='old';old.days[7].manual=true;old.days[7].notes='Ajuste preservado';old.days[7].duties[3].mode='ROUTE';old.days[14].locked=true;old.days[14].duties[3].mode='ROUTE';old.days[21].duties[3].completed=true;old.days[21].duties[3].mode='ROUTE';const before=structuredClone(old),prepared=prepareEscalaDraft(state,old);
-  expect(prepared.updated).toBe(true);expect(prepared.plan?.algorithm_version).toBe(ALGORITHM);expect(prepared.plan?.days[7].duties[3].mode).toBe('REST');expect(prepared.plan?.days[7].notes).toBe('Ajuste preservado');expect(prepared.plan?.days[14]).toEqual(old.days[14]);expect(prepared.plan?.days[21].duties[3]).toEqual(old.days[21].duties[3]);expect(old).toEqual(before);expect(validatePlan(state,prepared.plan!).some(i=>i.code==='SUNDAY'&&i.date==='2026-11-15')).toBe(true);
-  old.status='APPROVED';expect(prepareEscalaDraft(state,old)).toEqual({plan:old,updated:false});
+  expect(prepared.updated).toBe(false);expect(prepared.plan).toEqual(before);expect(prepared.plan?.algorithm_version).toBe('old');expect(prepared.plan?.days[7].duties[3].mode).toBe('ROUTE');expect(prepared.plan?.days[7].notes).toBe('Ajuste preservado');expect(prepared.plan?.days[14]).toEqual(old.days[14]);expect(prepared.plan?.days[21].duties[3]).toEqual(old.days[21].duties[3]);expect(old).toEqual(before);expect(validatePlan(state,prepared.plan!).some(i=>i.code==='SUNDAY'&&i.date==='2026-11-15')).toBe(true);
+  old.status='APPROVED';expect(prepareEscalaDraft(state,old).plan).toBe(old);
  });
  it('aponta uma semana completa com uma só folga e não confunde semana parcial com violação',()=>{
   const state=fixture(),plan=generateMonth(state,'2027-02-01','week').plan;

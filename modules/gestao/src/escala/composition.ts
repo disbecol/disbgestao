@@ -1,6 +1,7 @@
 import type {EscalaState,MonthPlan,Staff,Team} from './model';
 import {monthDates,teamMembers} from './engine.ts';
 import {manualCrew,overlapsMonth} from './crew-policy.ts';
+import {vacationBetween} from './vacation-policy.ts';
 export {manualCrew,overlapsMonth} from './crew-policy.ts';
 
 export type CrewAssignment={team_id:string;members:string[]};
@@ -9,8 +10,15 @@ const normalized=(value:string)=>value.normalize('NFD').replace(/[\u0300-\u036f]
 export const crewRole=(job:string)=>/^motorista(?:[ _(-]|$)/i.test(job)?'DRIVER':/^ajudante(?:[ _(-]|$)/i.test(job)?'HELPER':null;
 export function randomCrewTeams(state:EscalaState,month:string){return state.teams.filter(t=>t.active&&t.draw_enabled&&!t.deleted_at&&!manualCrew(state,t.id,month));}
 export function refreshPlanMembers(state:EscalaState,plan:MonthPlan):MonthPlan{
- if(plan.status!=='DRAFT')return plan;
+ if(plan.status!=='DRAFT'||plan.planning_mode==='INDIVIDUAL')return plan;
  return {...plan,days:plan.days.map(day=>({...day,duties:day.duties.map(duty=>day.locked||duty.completed?duty:{...duty,members:teamMembers(state,duty.team_id,day.date)})}))};
+}
+// A composition update only refreshes crew snapshots. It must never draw or
+// replace rest days, even when the current rest constraints are infeasible.
+export function planAfterComposition(state:EscalaState,local:MonthPlan|null=null):MonthPlan|null{
+ const saved=state.plan;if(saved&&saved.status!=='DRAFT')return saved;
+ const source=local||saved;if(!source)return null;
+ return refreshPlanMembers(state,{...source,id:saved?.id||source.id,revision:saved?.revision??source.revision});
 }
 export function moveCrewHelper(state:EscalaState,assignments:CrewAssignment[],helperId:string,targetTeam:string,swapId?:string):CrewAssignment[]{
  const source=assignments.find(a=>a.members.includes(helperId)),target=assignments.find(a=>a.team_id===targetTeam);
@@ -32,8 +40,8 @@ function shuffle<T>(values:T[],seed:string):T[]{let x=2166136261;for(const c of 
 export function drawCrew(state:EscalaState,month:string,seed:string,helpersPerTeam=0,area='Entrega'):CrewPreview{
  const last=monthDates(month).at(-1)!,targets=randomCrewTeams(state,month),targetIds=new Set(targets.map(t=>t.id)),fixed=state.teams.filter(t=>t.active&&!t.deleted_at&&manualCrew(state,t.id,month));
  const reserved=new Set(state.memberships.filter(m=>overlapsMonth(m,month)&&!(m.origin==='AUTO'&&m.draw_month===month&&targetIds.has(m.team_id))).map(m=>m.staff_id));
- const free=state.staff.filter(p=>!p.deleted_at&&!['INACTIVE','LEAVE'].includes(p.status)&&(!area||normalized(p.area||'')===normalized(area))&&!reserved.has(p.id)
- &&!(p.status==='VACATION'&&(!p.vacation_start||p.vacation_start<=last&&(!p.vacation_end||p.vacation_end>=month)))
+ const free=state.staff.filter(p=>!p.deleted_at&&!['INACTIVE','LEAVE'].includes(p.status)&&(!area||normalized(p.area||'')===normalized(area))&&!/transferidor|intermitente/i.test(p.job)&&!reserved.has(p.id)
+ &&!vacationBetween(p,month,last)
  &&!state.unavailable.some(u=>!u.cancelled_at&&u.staff_id===p.id&&u.starts_on<=last&&u.ends_on>=month)).sort((a,b)=>a.id.localeCompare(b.id));
  const drivers=shuffle(free.filter(p=>crewRole(p.job)==='DRIVER'),seed+'|drivers'),helpers=shuffle(free.filter(p=>crewRole(p.job)==='HELPER'),seed+'|helpers');
  const automatic=helpersPerTeam===0,minimumHelpers=automatic?1:helpersPerTeam;

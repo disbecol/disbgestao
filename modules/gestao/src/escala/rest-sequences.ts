@@ -2,6 +2,7 @@ import type {EscalaState,Issue,PersonDuty,PlanDay} from './model';
 import {monthDates,plusDays,weekday} from './engine.ts';
 import {fixedTeam,personAt,personAvailable} from './person-policy.ts';
 import {operationalClosed} from './staffing-policy.ts';
+import {vacationAt} from './vacation-policy.ts';
 
 export function mandatoryRest(state:EscalaState,date:string,id:string,row?:PersonDuty){
  return weekday(date)===0||operationalClosed(state.rules,date)||
@@ -39,7 +40,7 @@ export function restSequenceIssues(state:EscalaState,month:string,known:Map<stri
    run=[];
   };
   for(let date=plusDays(month,-2);date<=plusDays(last,2);date=plusDays(date,1)){
-   const mode=personAt(known.get(date),id)?.mode??baselineMode(state,date,id);
+   const mode=vacationAt(state.staff.find(p=>p.id===id),date)?'UNAVAILABLE':personAt(known.get(date),id)?.mode??baselineMode(state,date,id);
    if(mode==='REST')run.push(date);else finish();
   }
   finish();

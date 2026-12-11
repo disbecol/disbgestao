@@ -22,7 +22,7 @@ describe('sábado sem operação usa as folgas normais e mantém o cadastro de f
   const state=escalaFixture();state.rules.daily_staffing={mode:'REST',weekdays:{'1':{drivers:2,helpers:4}},dates:{'2026-12-29':{drivers:3}},closed_saturdays:['2027-01-02']};
   expect(operationalClosed(state.rules,'2027-01-02')).toBe(true);expect(operationalClosed(state.rules,'2026-12-26')).toBe(false);
   expect(closedWeekSaturday(state.rules,'2026-12-28')).toBe(true);expect(closedWeekSaturday(state.rules,'2027-01-03')).toBe(true);expect(closedWeekSaturday(state.rules,'2027-01-04')).toBe(false);
-  expect(restGoal(state.rules,'2026-12-28','DRIVER')).toBeNull();expect(restGoal(state.rules,'2026-12-29','DRIVER')).toBeNull();expect(restGoal(state.rules,'2027-01-04','HELPER')).toBe(4);
+  expect(restGoal(state.rules,'2026-12-28','DRIVER')).toBe(0);expect(restGoal(state.rules,'2026-12-29','DRIVER')).toBe(0);expect(restGoal(state.rules,'2027-01-04','HELPER')).toBe(4);
   expect(staffingGoal(state.rules,'2027-01-02','DRIVER')).toBe(0);expect(closedStaffingDay(state,'2027-01-02')).toBe(true);expect(closedStaffingDay(state,'2026-12-26')).toBe(false);
   state.rules.daily_staffing.mode='AVAILABLE';expect(staffingGoal(state.rules,'2026-12-28','DRIVER')).toBeNull();expect(staffingGoal(state.rules,'2027-01-04','DRIVER')).toBe(2);
  });

@@ -5,6 +5,7 @@ import {holidayRest} from './rest-status.ts';
 import {generateIndividualMonth,validateIndividualPlan} from './individual-engine.ts';
 import {legalWeeklyMinutes,legalRuleIssues} from './legal-policy.ts';
 import {dailyPeople} from './person-policy.ts';
+import {vacationAt} from './vacation-policy.ts';
 export const ALGORITHM='escala-weekly-5-person-rest';
 const DAY=86400000;
 export const dateKey=(d:Date)=>d.toISOString().slice(0,10);
@@ -17,7 +18,7 @@ export function teamMembers(state:EscalaState,teamId:string,date:string):PersonS
 export function available(state:EscalaState,team:Team,date:string):boolean{
  if(!team.active||team.deleted_at||!team.draw_enabled&&!manualCrew(state,team.id,date.slice(0,7)+'-01'))return false;
  if(state.unavailable.some(u=>!u.cancelled_at&&(u.team_id===team.id||teamMembers(state,team.id,date).some(p=>p.id===u.staff_id))&&within(date,u.starts_on,u.ends_on)))return false;
- return teamMembers(state,team.id,date).every(member=>{const p=state.staff.find(p=>p.id===member.id)!;return !p.deleted_at&&p.status!=='INACTIVE'&&p.status!=='LEAVE'&&!(p.status==='VACATION'&&(!p.vacation_start||within(date,p.vacation_start,p.vacation_end)));});
+ return teamMembers(state,team.id,date).every(member=>{const p=state.staff.find(p=>p.id===member.id)!;return !p.deleted_at&&p.status!=='INACTIVE'&&p.status!=='LEAVE'&&!vacationAt(p,date);});
 }
 export function easter(year:number):string{const a=year%19,b=Math.floor(year/100),c=year%100,d=Math.floor(b/4),e=b%4,f=Math.floor((b+8)/25),g=Math.floor((b-f+1)/3),h=(19*a+b-d-g+15)%30,i=Math.floor(c/4),k=c%4,l=(32+2*e+2*i-h-k)%7,m=Math.floor((a+11*h+22*l)/451),n=h+l-7*m+114;return `${year}-${String(Math.floor(n/31)).padStart(2,'0')}-${String(n%31+1).padStart(2,'0')}`;}
 export function officialHolidays(year:number):Omit<Holiday,'id'|'revision'>[]{
@@ -52,7 +53,7 @@ export function generateMonth(state:EscalaState,month:string,seed:string,from=mo
    if(!stored)throw Error('Carregue a escala já registrada até 13/12 antes de sortear a partir de 14/12.');
    remember(structuredClone(stored));continue;
   }
-  if(protectedDay){const copy=structuredClone(protectedDay);let changed=false;if(!copy.locked)for(const duty of copy.duties){if(duty.completed)continue;if(weekday(date)===0&&rules.sunday_rest&&work(duty)){duty.mode='REST';changed=true;}if(fixed.has(duty.team_id)){const team=teams.find(t=>t.id===duty.team_id);if(team){const mode=preservedMode(state,team,date);if(mode!==duty.mode){duty.mode=mode;changed=true;}}}}if(changed)attachTrucks(state,copy,true);remember(copy);continue;}
+  if(protectedDay){const copy=structuredClone(protectedDay);let changed=false;if(!copy.locked)for(const duty of copy.duties){if(duty.completed||duty.members.some(member=>vacationAt(state.staff.find(p=>p.id===member.id),date)))continue;if(weekday(date)===0&&rules.sunday_rest&&work(duty)){duty.mode='REST';changed=true;}if(fixed.has(duty.team_id)){const team=teams.find(t=>t.id===duty.team_id);if(team){const mode=preservedMode(state,team,date);if(mode!==duty.mode){duty.mode=mode;changed=true;}}}}if(changed)attachTrucks(state,copy,true);remember(copy);continue;}
   const dow=weekday(date),holiday=state.holidays.find(h=>h.enabled&&h.kind!=='OPTIONAL'&&h.date===date),sunday=dow===0&&rules.sunday_rest;
   const day:PlanDay={date,kind:holiday?'HOLIDAY':dow===0?'SUNDAY':dow===6?'SATURDAY':'NORMAL',required:sunday||holiday&&!holiday.operates?0:dow===6?0:rules.weekday_routes,notes:'',confirmed:!holiday?.operates&&!specialSaturday(state,date).length,locked:false,manual:false,duties:[]};
   const completed=new Map((stored?.duties||[]).filter(a=>a.completed).map(a=>[a.team_id,a])),completedRoutes=[...completed.values()].filter(a=>a.mode==='ROUTE').length;
@@ -99,7 +100,7 @@ export function validatePlan(state:EscalaState,plan:MonthPlan):Issue[]{
   for(const duty of day.duties){const team=state.teams.find(t=>t.id===duty.team_id);if(!team){add('TEAM','Equipe não encontrada.',day.date,duty.team_id);continue;}
    if(manualCrew(state,team.id,plan.month)&&!day.locked&&!duty.completed&&duty.mode!==preservedMode(state,team,day.date))add('FIXED_TEAM_SCHEDULE','Equipe preservada: trabalho de segunda a sexta e folga aos sábados e domingos.',day.date,team.id);
    if(!work(duty))continue;
-   if(!available(state,team,day.date))add('UNAVAILABLE','Equipe ou integrante indisponível nesta data.',day.date,team.id);
+   if(!available(state,team,day.date))add('UNAVAILABLE','Equipe ou integrante indisponível nesta data.',day.date,team.id);for(const member of duty.members){const p=state.staff.find(p=>p.id===member.id);if(vacationAt(p,day.date))add('VACATION_WORK',member.name+': férias nesta data. Revise a escala ou o período cadastrado.',day.date,team.id);}
    const members=teamMembers(state,team.id,day.date);if(!members.some(p=>/MOTORISTA/i.test(p.job)))add('DRIVER','Equipe sem motorista cadastrado.',day.date,team.id);
    if(!members.length)add('EMPTY_TEAM','Equipe sem integrantes.',day.date,team.id);
    for(const member of members){if(staffUsed.has(member.id))add('DUPLICATE_STAFF','Funcionário escalado em duas equipes no mesmo horário.',day.date,team.id);staffUsed.add(member.id);}
@@ -116,7 +117,7 @@ export function validatePlan(state:EscalaState,plan:MonthPlan):Issue[]{
  for(const person of state.staff){let consecutive=0,previous='';const weeks=new Map<string,{days:number;minutes:number;last:string}>();for(const day of timeline){if(previous&&plusDays(previous,1)!==day.date)consecutive=0;previous=day.date;const duty=day.duties.find(d=>work(d)&&d.members.some(p=>p.id===person.id));consecutive=duty?consecutive+1:0;if(consecutive>rules.max_consecutive&&day.date>=plan.month&&day.date<=plan.days.at(-1)!.date)add('PERSON_CONSECUTIVE',person.name+': dias consecutivos acima do limite.',day.date);if(duty){const key=monday(day.date),entry=weeks.get(key)||{days:0,minutes:0,last:day.date};entry.days++;entry.minutes+=day.date<plan.month?duty.work_minutes??rules.work_minutes:rules.work_minutes;entry.last=day.date;weeks.set(key,entry);}}for(const [week,value]of weeks)if(value.last>=plan.month&&week<=plan.days.at(-1)!.date&&plusDays(week,6)>=plan.month&&(value.days>rules.max_week_days||value.minutes>rules.weekly_minutes+rules.overtime_minutes*value.days))add('PERSON_WEEKLY',person.name+': dias ou horas da semana acima do limite.',value.last);
   if(rules.regime.toUpperCase()==='5X2')for(let start=monday(plan.month);start<=plan.days.at(-1)!.date;start=plusDays(start,7)){
    const duties=Array.from({length:7},(_,i)=>known.get(plusDays(start,i))?.duties.find(d=>d.members.some(p=>p.id===person.id)));
-   if(duties.every(d=>d&&d.mode!=='UNAVAILABLE')&&duties.filter(d=>d?.mode==='REST').length<2)add('PERSON_WEEKLY_REST',person.name+': a semana de '+start.split('-').reverse().join('/')+' precisa de pelo menos duas folgas, incluindo o domingo.',plusDays(start,6));
+   if(!Array.from({length:7},(_,i)=>plusDays(start,i)).some(date=>vacationAt(person,date))&&duties.every(d=>d&&d.mode!=='UNAVAILABLE')&&duties.filter(d=>d?.mode==='REST').length<2)add('PERSON_WEEKLY_REST',person.name+': a semana de '+start.split('-').reverse().join('/')+' precisa de pelo menos duas folgas, incluindo o domingo.',plusDays(start,6));
   }
  }
  return errors;

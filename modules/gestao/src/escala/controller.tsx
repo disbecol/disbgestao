@@ -21,7 +21,7 @@ import {IndividualMove} from './individual-move';
 import {withIntermittentReportRows} from './intermittent';
 import {assignFixedTeamDay,assignIndividualDay} from './day-assignment';
 import {dailyPeople} from './person-policy';
-import {manualCrew,randomCrewTeams,refreshPlanMembers,type CrewAssignment} from './composition';
+import {manualCrew,randomCrewTeams,refreshPlanMembers,planAfterComposition,type CrewAssignment} from './composition';
 import {readEscalaDraft} from './drafts';
 import {prepareEscalaDraft} from './draft-policy';
 import {createEscalaService,escalaError,type EscalaAdapter} from './service';
@@ -61,7 +61,7 @@ function App({adapter,view,selectedMonth,setSelectedMonth,onDirty,initialWeek,re
  function dropIndividualRest(drop:RestDrop){
   if(!data||!plan||!canEdit||busy)return;
   if(drop.intermittent){const mode=drop.mode;if(!mode)return;const previous=data.intermittent?.assignments.find(a=>a.date===drop.to&&a.person_id===drop.person);
-   void run(async()=>{const saved=await service.saveIntermittent(drop.to,drop.person,mode,previous?.revision||0);if(!safe())return;setData(old=>old?.intermittent?{...old,intermittent:{...old.intermittent,assignments:[...old.intermittent.assignments.filter(a=>a.date!==saved.date||a.person_id!==saved.person_id),saved]}}:old);setNotice('Programação do intermitente salva. A escala do sorteio não foi alterada.');});return;
+   void run(async()=>{const saved=await service.saveIntermittent(drop.to,drop.person,mode,previous?.revision||0);if(!safe())return;setData(old=>old?.intermittent?{...old,intermittent:{...old.intermittent,assignments:[...old.intermittent.assignments.filter(a=>a.date!==saved.date||a.person_id!==saved.person_id),saved]}}:old);setNotice('Programação manual salva. A escala do sorteio não foi alterada.');});return;
   }
   try{const next=drop.team?assignFixedTeamDay(data,plan,drop):assignIndividualDay(data,plan,drop),name=drop.team?(data.teams.find(t=>t.id===drop.team)?.name||'Equipe fixa'):(data.staff.find(p=>p.id===drop.person)?.name||'Colaborador'),problems=validatePlan(data,next),reason='Remanejamento por arraste: '+name+', '+date(drop.to)+', '+(drop.mode==='REST'?'folga':'disponível')+'.';
    pendingManual.current={month:selectedMonth,reason};setPlan(next);setDirty(true);onDirty(true);setReviewOpen(problems.length>0);setShowAllIssues(true);setNotice('Remanejamento aplicado ao rascunho.'+(problems.length?' Revise as pendências abaixo.':''));
@@ -92,7 +92,7 @@ function App({adapter,view,selectedMonth,setSelectedMonth,onDirty,initialWeek,re
   const input={...data,plan:drawPlan},seed=crypto.randomUUID();
   try{
    const result=generateMonth(input,selectedMonth,seed,from);
-   showDraw(result.plan,data.individual_enabled?(from!==selectedMonth?'Folgas recalculadas a partir de 14/12. Os dias anteriores foram mantidos. ':'Folgas recalculadas. ')+'Equipes fixas, dias bloqueados e registros realizados foram preservados; os remanejamentos manuais também foram mantidos. Confira o resumo antes de salvar.':'Sorteio gerado para revisão. As folgas bloqueadas e as alterações manuais foram preservadas. Salve para compartilhar.');
+   showDraw(result.plan,data.individual_enabled?(from!==selectedMonth?'Folgas recalculadas a partir de 14/12. Os dias anteriores foram mantidos. ':'Folgas recalculadas. ')+'Equipes fixas, dias bloqueados e registros realizados foram preservados; os remanejamentos manuais nos dias de operação foram mantidos. Nas semanas com sábado sem operação, o fechamento foi aplicado também aos ajustes manuais. Confira o resumo antes de salvar.':'Sorteio gerado para revisão. As folgas bloqueadas e as alterações manuais foram preservadas. Salve para compartilhar.');
   }catch(e){
    if(!(e instanceof RestCapacityError))throw e;
    const proposal=previewRestAdjustment(input,selectedMonth,seed,from);
@@ -116,10 +116,10 @@ function App({adapter,view,selectedMonth,setSelectedMonth,onDirty,initialWeek,re
   if(!data?.composition_token)return;const generateAfter=crewDialog?.generateAfter,localDraft=dirty?plan:null;
   await service.saveComposition(selectedMonth,data.composition_token,seed,assignments,helpers,area);const fresh=await service.load(selectedMonth);if(!safe())return;
   setData(fresh);setAudit(fresh.audit);setCrewDialog(null);
-  const preserved=localDraft?refreshPlanMembers(fresh,{...localDraft,id:fresh.plan?.id||localDraft.id,revision:fresh.plan?.revision??localDraft.revision}):fresh.plan;
+  const preserved=planAfterComposition(fresh,localDraft);
   if(generateAfter){const result=generateMonth({...fresh,plan:preserved?withSavedDrawPrefix(preserved,fresh.plan):preserved},selectedMonth,seed+'|folgas',drawStart(selectedMonth));showDraw(result.plan,'Equipes sorteadas e salvas. Confira as folgas em rascunho e use Salvar escala para compartilhar o calendário.');}
   else if(localDraft){setPlan(preserved);setDirty(true);onDirty(true);setNotice('Equipes sorteadas e salvas. Suas alterações de folgas foram mantidas no rascunho; use Salvar escala no Calendário para compartilhá-las.');}
-  else{localStorage.removeItem(key);setPlan(fresh.plan);setDirty(false);onDirty(false);setNotice('Composições sorteadas e salvas para o mês. As equipes definidas manualmente foram preservadas.');}
+  else{localStorage.removeItem(key);setPlan(preserved);setDirty(false);onDirty(false);setNotice('Composições sorteadas e salvas para o mês. As equipes definidas manualmente foram preservadas.');}
  }
  function clearCurrentDraft(){if(!data||!plan||!canEdit||busy||plan.status!=='DRAFT')return;if(!confirm('Limpar a distribuição e os ajustes manuais do rascunho deste mês? Equipes fixas, dias bloqueados e registros realizados serão mantidos. A escala salva e o histórico não serão apagados; um novo sorteio só será enviado ao servidor quando você salvar.'))return;pendingManual.current=null;const result=clearDraftPlan(data,plan);setPlan(result.plan);setCleared(true);setDirty(true);onDirty(true);setGenerated(false);setDay(null);setMove(null);setIndividualMove(false);setError('');setNotice('Rascunho do mês limpo neste aparelho. '+result.protectedDays+' dia(s) bloqueado(s) e os registros de equipes fixas/realizados foram preservados. Use Sortear folgas para recomeçar.');}
  const issues=data&&plan&&!cleared&&plan.status==='DRAFT'?validatePlan(data,plan):[];

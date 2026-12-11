@@ -1,5 +1,5 @@
 import type {Staff} from '../escala/model';
-import {activeStaff,belongs,daysBetween,deliveryRole,months,normalized,overlap,required,shift,type Vacation,type VacationState} from './model';
+import {activeStaff,belongs,daysBetween,deliveryRole,months,normalized,overlap,required,shift,vacationRestIssues,type Vacation,type VacationState} from './model';
 
 export const warehouseRoles=['CHECKER','FORKLIFT','WAREHOUSE_HELPER'] as const;
 export type WarehouseRole=typeof warehouseRoles[number];
@@ -41,7 +41,8 @@ export function warehouseMonth(state:VacationState,year:number,month:number){
  return {need,roles};
 }
 export type PlanResult={periods:Vacation[];pending:{person:Staff;reason:string}[];preserved:Staff[];signature:string};
-export function planSignature(state:VacationState){return JSON.stringify({staff:state.staff.map(p=>[p.id,p.revision,p.status,p.job,p.area,p.vacation_start,p.vacation_end]),vacations:state.vacations,unavailable:state.unavailable,holidays:state.holidays,forecast:state.forecast,warehouse:state.warehouse,context:state.warehouse_context});}
+function restSignature(state:VacationState){let hash=2166136261;for(const day of state.rest_context||[])for(const char of [day.staff_id,day.date,day.mode,day.source].join('|'))hash=Math.imul(hash^char.charCodeAt(0),16777619);return (state.rest_context?.length||0)+':'+(hash>>>0).toString(16);}
+export function planSignature(state:VacationState){return JSON.stringify({staff:state.staff.map(p=>[p.id,p.revision,p.status,p.job,p.area,p.admission_date,p.vacation_start,p.vacation_end]),vacations:state.vacations,unavailable:state.unavailable,holidays:state.holidays,forecast:state.forecast,warehouse:state.warehouse,context:state.warehouse_context,rests:restSignature(state)});}
 export function generateVacations(state:VacationState,year:number,area:'Todas'|'Entrega'|'Armazém',duration:number,today:string):PlanResult{
  const result:PlanResult={periods:[],pending:[],preserved:[],signature:planSignature(state)},first=`${year}-01-01`,last=`${year}-12-31`,earliest=shift(today,30)>first?shift(today,30):first;
  const people=state.staff.filter(p=>activeStaff(p)&&(area==='Todas'?belongs(p,'Entrega')||belongs(p,'Armazém'):belongs(p,area))).sort((a,b)=>a.name.localeCompare(b.name,'pt-BR'));
@@ -58,8 +59,8 @@ export function generateVacations(state:VacationState,year:number,area:'Todas'|'
   if(wh&&!state.warehouse){item.reason='Salve as premissas do Armazém antes de gerar.';continue;}
   if(wh&&warehouseShift(state,p)==='UNASSIGNED'){item.reason='Defina o turno principal na Escala do Armazém.';continue;}
   for(let start=earliest;shift(start,duration-1)<=last;start=shift(start,1)){
-   const dow=new Date(start+'T12:00:00Z').getUTCDay();if(dow<1||dow>3||wh&&role==='CHECKER'&&warehouseShift(state,p)==='CHECK_AM'&&dow===1)continue;
-   if([0,1,2].some(n=>state.holidays.some(h=>h.enabled&&h.kind!=='OPTIONAL'&&h.date===shift(start,n))))continue;
+   if(vacationRestIssues(state,{staff_id:p.id,starts_on:start},{requireKnown:false}).length)continue;
+   if(!state.rest_context&&wh&&role==='CHECKER'&&warehouseShift(state,p)==='CHECK_AM'&&new Date(start+'T12:00:00Z').getUTCDay()===1)continue;
    const end=shift(start,duration-1);let score=0,valid=true;
    for(let d=start;d<=end;d=shift(d,1)){
     if(absentOn(state,p,d)){valid=false;break;}

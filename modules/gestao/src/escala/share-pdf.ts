@@ -1,3 +1,4 @@
+import {vacationAt,vacationLabel} from './vacation-policy.ts';
 import {drawStart} from './draw-window.ts';
 import type {EscalaState,MonthPlan,PersonDuty} from './model.ts';
 import type {WarehouseState,WarehousePlan} from '../warehouse/model.ts';
@@ -10,14 +11,15 @@ import {roleLabels,warehouseRoles} from '../warehouse/model.ts';
 import {renderMonthlySchedulePdf,monthlyScheduleDates,deliveryGroupTotalLabel,hasIntermittentGroup,scheduleGroupTotal} from './monthly-pdf.ts';
 import {comparisonPreview} from './comparison-model.ts';
 import {generateWarehouse} from '../warehouse/engine.ts';
-export type ScheduleCell={mode:'AVAILABLE'|'REST'|'CLOSED'|'HOLIDAY'|'UNAVAILABLE'|'UNASSIGNED';label:string;detail?:string};
+export type ScheduleCell={mode:'AVAILABLE'|'REST'|'CLOSED'|'HOLIDAY'|'UNAVAILABLE'|'UNASSIGNED';label:string;detail?:string;vacation?:boolean};
 export type SchedulePdf={area:'Entrega'|'Armazém';unit:string;month:string;status:string;revision:number;subtitle:string;startsOn?:string;previewDates?:string[];people:{id:string;name:string;group:string;order:number}[];days:{date:string;entries:Record<string,ScheduleCell>}[]};
 const date=(value:string)=>value.slice(8)+'/'+value.slice(5,7),hour=(minutes:number)=>String(Math.floor(minutes/60)%24).padStart(2,'0')+':'+String(minutes%60).padStart(2,'0');
 function rest(holiday:boolean,sunday:boolean):ScheduleCell{return {mode:holiday?'HOLIDAY':sunday?'CLOSED':'REST',label:holiday?'Feriado':sunday?'Domingo':'Folga'};}
 function deliveryPdfPerson(row:PersonDuty):SchedulePdf['people'][number]{
  const {person}=row,driver=/motorista/i.test(person.job),helper=/ajudante/i.test(person.job);
  const intermittent=/\bintermitentes?\b/i.test(person.job)||('intermittent' in row&&row.intermittent===true)||('intermittent' in person&&person.intermittent===true);
- return {id:person.id,name:person.name,group:driver?(intermittent?'Motoristas intermitentes':'Motoristas'):helper?(intermittent?'Ajudantes intermitentes':'Ajudantes'):'Colaboradores',order:driver?(intermittent?1:0):helper?(intermittent?3:2):4};
+ const transfer=row.transfer||/transferidor/i.test(person.job);
+ return {id:person.id,name:person.name,group:transfer?'Motoristas transferidores':driver?(intermittent?'Motoristas intermitentes':'Motoristas'):helper?(intermittent?'Ajudantes intermitentes':'Ajudantes'):'Colaboradores',order:transfer?2:driver?(intermittent?1:0):helper?(intermittent?4:3):5};
 }
 export function deliveryPdfData(state:EscalaState,plan:MonthPlan,unit:string,startsOn?:string):SchedulePdf{
  const visible=monthlyScheduleDates(plan.month).filter(date=>!startsOn||date>=startsOn),end=visible.at(-1)!,start=startsOn??weekStart(plan.month),known=new Map([...(state.rotation_history||[]),...state.history,...(state.adjacent_days||[]),...plan.days].map(d=>[d.date,d])),previewDates:string[]=[];
@@ -29,8 +31,16 @@ export function deliveryPdfData(state:EscalaState,plan:MonthPlan,unit:string,sta
  for(const row of [...dailyPeople(day).filter(row=>!overlay.has(row.person.id)),...overlay.values()]){const id=row.person.id;
   // Neighboring dates can complete a week but must not reclassify this month's roster.
   if(currentMonth||!inMonth.has(id))people.set(id,deliveryPdfPerson(row));if(currentMonth)inMonth.add(id);
-  entries[id]=overlay.has(id)&&row.mode==='UNAVAILABLE'&&!row.manual?{mode:'UNASSIGNED',label:'-'}:row.mode==='REST'?rest(holiday,weekday(day.date)===0):row.mode==='UNAVAILABLE'?{mode:'UNAVAILABLE',label:'Indisponível'}:{mode:'AVAILABLE',label:'Escalado',detail:row.mode==='RESERVE'?'Apoio':undefined};}return {date:day.date,entries};});
- return {area:'Entrega',unit,month:plan.month,status:plan.status,revision:plan.revision,subtitle:'Jornada '+hour(rules.start_minute)+'-'+hour(rules.start_minute+rules.work_minutes+rules.break_minutes)+' | Intervalo '+(rules.break_minutes/60).toLocaleString('pt-BR')+'h',people:[...people.values()],days,startsOn,previewDates};
+  const vacation=vacationAt(state.staff.find(p=>p.id===id),day.date);
+  entries[id]=vacation&&!row.completed?{mode:'UNAVAILABLE',label:vacationLabel(vacation),vacation:true}:overlay.has(id)&&row.mode==='UNAVAILABLE'&&!row.manual?{mode:'UNASSIGNED',label:'-'}:row.mode==='REST'?rest(holiday,weekday(day.date)===0):row.mode==='UNAVAILABLE'?{mode:'UNAVAILABLE',label:'Indisponível'}:{mode:'AVAILABLE',label:'Escalado',detail:row.mode==='RESERVE'?'Apoio':undefined};}return {date:day.date,entries};});
+ // The selected month owns the report roster. A replacement identifier from
+ // January must not create a second December row for the same employee.
+ const reportPeople=[...people.values()].filter(person=>inMonth.has(person.id));
+ for(const day of days)for(const person of reportPeople)if(!day.entries[person.id]){
+  const period=vacationAt(state.staff.find(p=>p.id===person.id),day.date);
+  if(period)day.entries[person.id]={mode:'UNAVAILABLE',label:vacationLabel(period),vacation:true};
+ }
+ return {area:'Entrega',unit,month:plan.month,status:plan.status,revision:plan.revision,subtitle:'Jornada '+hour(rules.start_minute)+'-'+hour(rules.start_minute+rules.work_minutes+rules.break_minutes)+' | Intervalo '+(rules.break_minutes/60).toLocaleString('pt-BR')+'h',people:reportPeople,days,startsOn,previewDates};
 }
 export function deliveryReportPdfData(state:EscalaState,plan:MonthPlan,unit:string):SchedulePdf{
  const from=drawStart(plan.month);
@@ -42,7 +52,7 @@ export function warehousePdfData(state:WarehouseState,plan:WarehousePlan,unit:st
  if(missing.length)try{const next=generateWarehouse({...state,plan:null,history:[...state.history,plan]},missing[0].slice(0,7)+'-01',plan.seed+'|pdf|'+missing[0]);for(const day of next.days)if(day.date<=end&&!known.has(day.date)){known.set(day.date,day);previewDates.push(day.date);}}catch{/* Keep unassigned cells if the next cycle cannot yet be generated. */}
  const source=[...known.values()].filter(d=>d.date>=start&&d.date<=end).sort((a,b)=>a.date.localeCompare(b.date));
  const people=new Map<string,SchedulePdf['people'][number]>(),config=plan.config_snapshot;
- const days=source.map(day=>{const entries:Record<string,ScheduleCell>={},holiday=state.holidays.some(h=>h.date===day.date&&h.enabled&&h.kind!=='OPTIONAL'&&!h.operates);for(const row of day.people){people.set(row.person.id,{id:row.person.id,name:row.person.name,group:roleLabels[row.person.role],order:warehouseRoles.indexOf(row.person.role)});let cell:ScheduleCell;if(row.mode==='WORK')cell={mode:'AVAILABLE',label:'Escalado'};else cell=row.mode==='REST'?rest(holiday,weekday(day.date)===0):row.mode==='UNAVAILABLE'?{mode:'UNAVAILABLE',label:'Indisponível'}:{mode:'UNASSIGNED',label:'Antes do início'};entries[row.person.id]=cell;}return {date:day.date,entries};});
+ const days=source.map(day=>{const entries:Record<string,ScheduleCell>={},holiday=state.holidays.some(h=>h.date===day.date&&h.enabled&&h.kind!=='OPTIONAL'&&!h.operates);for(const row of day.people){people.set(row.person.id,{id:row.person.id,name:row.person.name,group:roleLabels[row.person.role],order:warehouseRoles.indexOf(row.person.role)});const vacation=vacationAt(state.staff.find(p=>p.id===row.person.id),day.date);let cell:ScheduleCell;if(vacation&&row.mode!=='WORK'&&row.mode!=='UNASSIGNED')cell={mode:'UNAVAILABLE',label:vacationLabel(vacation),vacation:true};else if(row.mode==='WORK')cell={mode:'AVAILABLE',label:'Escalado'};else cell=row.mode==='REST'?rest(holiday,weekday(day.date)===0):row.mode==='UNAVAILABLE'?{mode:'UNAVAILABLE',label:'Indisponível'}:{mode:'UNASSIGNED',label:'Antes do início'};entries[row.person.id]=cell;}return {date:day.date,entries};});
  return {area:'Armazém',unit,month:plan.month,status:plan.status,revision:plan.revision,subtitle:config.anchor_date?'Início do revezamento: '+config.anchor_date.split('-').reverse().join('/')+' | Escalados e folgas por colaborador':'Escalados e folgas por colaborador',people:[...people.values()],days,previewDates};
 }
 export const scheduleWeeks=(data:SchedulePdf)=>monthWeeks(data.month).filter(start=>(!data.startsOn||start>=data.startsOn)&&weekDates(start).some(date=>data.days.some(d=>d.date===date&&Object.values(d.entries).some(c=>c.mode!=='UNASSIGNED'))));
