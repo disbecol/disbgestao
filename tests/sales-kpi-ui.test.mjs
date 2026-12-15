@@ -1,0 +1,65 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import vm from 'node:vm';
+import {parseHTML} from 'linkedom';
+const source=await readFile(new URL('../src/vendas/sales-kpi.js',import.meta.url),'utf8');
+function kit(){
+ const {document}=parseHTML('<section id="view-sales-kpi-own"><div data-sk-root></div></section><section id="view-sales-kpi-manage"><div data-sk-root></div></section>');
+ const ctx={document};vm.runInNewContext(source,ctx);return {S:ctx.DISB_SALES_KPI,document};
+}
+const metric={id:'x',name:'Volume',direction:'HIGHER',format:'PERCENT'};
+const row={metric_id:'x',period:'2027-01-01',actual:80,target:90,revision:1};
+test('gap usa a direção e percentual é expresso em pontos percentuais',()=>{
+ const {S}=kit();
+ assert.equal(S.gap(metric,row),10);assert.match(S.card(metric,[row],'2027-01'),/10 p\.p\./);
+ assert.equal(S.gap({...metric,direction:'LOWER'},row),0);
+ assert.equal(S.gap({...metric,direction:'LOWER'},{actual:8,target:5}),3);
+ assert.equal(S.gap(metric,null),null);assert.equal(S.change(row,null),null);
+ assert.equal(S.gap(metric,{target:4,actual:0}),4);
+ assert.equal(S.gap(metric,{target:80.11,actual:80.01}),0.1);
+});
+test('histórico não conecta meses sem dado, escapa nome, diferencia zero de ausência',()=>{
+ const {S}=kit();
+ const card=S.card({...metric,name:'<script>x</script>'},[{...row,actual:0},{...row,period:'2026-11-01'}],'2027-01');
+ assert.match(card,/&lt;script&gt;/);assert.doesNotMatch(card,/<script>/);
+ assert.match(card,/<strong>0%<\/strong>/);assert.match(card,/Sem comparação/);
+ assert.doesNotMatch(card,/<line/);assert.match(S.card(metric,[row],'2027-02'),/Sem lançamento/);
+ assert.equal(S.monthOffset('2027-01',-1),'2026-12');
+});
+test('entrada brasileira sem ambiguidade e com precisão por formato',()=>{
+ const {S}=kit();assert.equal(S.cleanNumber(' 95,50 ',2),'95.50');assert.equal(S.cleanNumber('0',2),'0');
+ for(const value of ['', '1.000,05','1e4','0,001','Infinity'])assert.throws(()=>S.cleanNumber(value,2));
+});
+test('mudança de escopo limpa a tela e ignora resposta atrasada da conta anterior',async()=>{
+ const {S,document}=kit();const calls=[];const session={unit:'Matriz',user:{id:'a'},client:{rpc:(name,p)=>new Promise(resolve=>calls.push({name,p,resolve}))}};
+ const app=S.create({context:()=>session,hasPermission:()=>true});
+ const old=app.enter('sales-kpi-own');session.unit='Filial';session.user={id:'b'};const current=app.enter('sales-kpi-own');
+ calls[1].resolve({data:{linked:true,accounts:[],metrics:[{...metric,name:'Cliente da filial'}],results:[]}});
+ await current;calls[0].resolve({data:{linked:true,accounts:[],metrics:[{...metric,name:'Resultado da matriz'}],results:[]}});
+ await old;const root=document.querySelector('[data-sk-root]');
+ assert.match(root.textContent,/Filial/);assert.doesNotMatch(root.textContent,/Resultado da matriz/);
+ assert.equal(calls[1].p.p_profile,null);assert.equal(calls[1].p.p_manage,false);
+ app.stop();assert.equal(root.textContent,'');
+});
+test('ativação e navegação no módulo Vendas, cache apenas para assets',async()=>{
+ const [index,app,sw]=await Promise.all(['index.html','app.js','sw.js'].map(p=>readFile(new URL('../'+p,import.meta.url),'utf8')));
+ const {document}=parseHTML(index);
+ assert.match(document.querySelector('[data-area=vendas]').getAttribute('data-permission-any'),/SALES_KPI_OWN,SALES_KPI_MANAGE/);
+ for(const [view,perm] of [['own','OWN'],['manage','MANAGE']]){
+   assert.equal(document.querySelector('[data-area=vendas] [data-view=sales-kpi-'+view+']').dataset.permission,'SALES_KPI_'+perm);
+   assert.equal(document.getElementById('view-sales-kpi-'+view).dataset.permission,'SALES_KPI_'+perm);
+ }
+ assert.ok(index.indexOf('src/vendas/sales-kpi.js?v=1')<index.indexOf('app.js?v=1.8.1-sales-kpi-daily'));
+ assert.match(app,/salesKpiModule\?\.enter\(name\)/);
+ assert.match(sw,/sales-kpi\.js\?v=3/);assert.match(sw,/e\.request\.method!=='GET'/);
+ assert.doesNotMatch(source,/localStorage|indexedDB|sessionStorage/);
+});
+
+test('cartão diário usa dia exato, separa falta de lançamento e mostra evolução em sete dias',()=>{
+ const {S}=kit(); const inputs=[{...row,period:'2027-01-01',actual:10},{...row,period:'2027-01-03',actual:32}];
+ const actual=S.card(metric,inputs,'2027-01-03','DAY');
+ assert.match(actual,/<strong>32%<\/strong>/);assert.match(actual,/Evolução em 7 dias/);
+ assert.match(actual,/Sem comparação com o dia anterior/);assert.doesNotMatch(actual,/<line/);
+ assert.match(S.card(metric,inputs,'2027-01-02','DAY'),/Sem lançamento/);
+});

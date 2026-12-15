@@ -1,0 +1,158 @@
+import test,{before,after} from 'node:test';
+import assert from 'node:assert/strict';
+import {readFile,readdir} from 'node:fs/promises';
+import {randomUUID} from 'node:crypto';
+import {PGlite} from '@electric-sql/pglite';
+const db=new PGlite(), A='Matriz Caicó', B='Filial Pau dos Ferros', P='2027-01-01';
+const a=randomUUID(), b=randomUUID(), c=randomUUID(), admin=randomUUID(), manager=randomUUID(), nonSales=randomUUID();
+const q=async(s,p=[])=>(await db.query(s,p)).rows;
+async function identity(id,role='authenticated'){
+ await db.exec('reset role');
+ await q("select set_config('request.jwt.claim.sub',$1,false)",[id||'']);
+ await db.exec('set role '+role);
+}
+const state=async(unit=A,profile=null,manage=false,period=P,frequency='MONTH')=>(await q('select public.sales_kpi_state($1,$2,$3,$4,$5) as data',[unit,period,profile,manage,frequency]))[0].data;
+const command=(op,data,unit=A)=>q('select public.sales_kpi_command($1,$2,$3)',[unit,op,JSON.stringify(data)]);
+const link=(id,unit=A)=>command('LINK',{profile_id:id},unit);
+const metric=(name='Volume', format='NUMBER',direction='HIGHER',unit=A)=>command('CREATE_METRIC',{name,format,direction},unit);
+let v,w,z;
+const save=(person,definition,value,extra={},unit=A)=>command('SAVE_RESULT',{profile_id:person,metric_id:definition,period:P,target:'100',actual:value,revision:0,...extra},unit);
+before(async()=>{
+ await db.exec(`create role anon; create role authenticated; create schema auth;
+ create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;
+ grant usage on schema auth to authenticated,anon;
+ create table profiles(id uuid primary key,name text,username text,role text,active boolean default true);
+ create table units(name text primary key,active boolean default true);
+ create table user_units(user_id uuid,unit_name text);
+ create table permissions(code text primary key,module text,name text,description text,sort_order int,active boolean);
+ create table role_permissions(role text,permission_code text,primary key(role,permission_code));
+ create table user_permissions(user_id uuid,permission_code text,allowed boolean,primary key(user_id,permission_code));`);
+ for(const [file,fn] of [['18_v1_4_0_permissoes_avarias_vendas.sql','has_permission'],['26_v1_6_0_unidades_por_usuario.sql','user_has_unit']]){
+  const s=await readFile(new URL('../supabase/'+file,import.meta.url),'utf8');await db.exec(s.match(new RegExp('create or replace function public\\.'+fn+'\\([\\s\\S]*?\\$\\$;'))[0]);
+ }
+ await q('insert into units values($1,true),($2,true)',[A,B]);
+ for(const [id,name,role,units] of [[a,'RN A','VENDEDOR',[A,B]],[b,'RN B','VENDEDOR',[A]],[c,'RN C','VENDEDOR',[B]],[admin,'Admin','ADMIN',[A,B]],[manager,'Gestor','GERENTE_VENDAS',[A]],[nonSales,'Avulso','CONTROLADOR_ENTREGA',[A]]]){
+   await q('insert into profiles(id,name,username,role) values($1,$2,$2,$3)',[id,name,role]);
+   for(const unit of units)await q('insert into user_units values($1,$2)',[id,unit]);
+ }
+ const files=new URL('../supabase/migrations/',import.meta.url), migration=(await readdir(files)).find(x=>x.endsWith('_sales_indicator_panel.sql'));
+ await db.exec(await readFile(new URL(migration,files),'utf8'));
+ const bulk=(await readdir(files)).find(x=>x.endsWith('_sales_indicator_bulk.sql'));
+ await db.exec(await readFile(new URL(bulk,files),'utf8'));
+ await q("insert into user_permissions values($1,'SALES_KPI_MANAGE',true)",[manager]);
+ await identity(admin);
+ await link(a);await link(b);await link(a,B);
+ await metric();await metric('Devolução','PERCENT','LOWER');await metric('Volume','NUMBER','HIGHER',B);
+ [w,v]=(await state(A,null,true)).metrics.map(m=>m.id);
+ z=(await state(B,null,true)).metrics[0].id;
+ await save(a,v,'81');await save(b,v,'93');await save(a,w,'4.25',{target:'3.50'});
+ await save(a,z,'70',{},B);
+ await save(a,v,'80',{period:'2026-12-01'});await save(a,v,'50',{period:'2026-07-01'});
+});
+after(()=>db.close());
+test('RN vê apenas seus dados e nenhuma conta, mesmo enviando outro perfil',async()=>{
+ await identity(a);
+ const own=await state(A,b);
+ assert.deepEqual(own.accounts,[]);
+ assert.equal(own.linked,true);
+ assert.deepEqual(own.results.filter(r=>r.metric_id===v).map(r=>r.actual),[80,81]);
+ assert.equal((await state(B)).results[0].actual,70);
+ await assert.rejects(()=>state(A,b,true),/FORBIDDEN/);
+});
+test('RN não lança dados; perfil sem vínculo, pessoa inativa e falta de permissão ficam separados',async()=>{
+ await identity(b);
+ assert.deepEqual((await state(A)).results.map(r=>r.actual),[93]);
+ await assert.rejects(()=>state(B),/FORBIDDEN/);
+ await assert.rejects(()=>save(b,v,'90'),/FORBIDDEN/);
+ await assert.rejects(()=>q('select * from sales_kpi_private.results'),/permission denied/);
+ await identity(c);
+ assert.deepEqual(await state(B),{linked:false,accounts:[],metrics:[],results:[]});
+ await identity(nonSales);await assert.rejects(()=>state(),/FORBIDDEN/);
+ await identity(null,'anon');await assert.rejects(()=>state(),/permission denied/);
+});
+test('gestor habilitado gerencia só a sua unidade e não vincula login indisponível',async()=>{
+ await identity(manager);
+ const s=await state(A,a,true);
+ assert.deepEqual(new Set(s.accounts.map(x=>x.id)),new Set([a,b,admin]));
+ await assert.rejects(()=>state(B,a,true),/FORBIDDEN/);
+ await assert.rejects(()=>link(c),/KPI_PROFILE_UNAVAILABLE/);
+ await assert.rejects(()=>link(nonSales),/KPI_PROFILE_UNAVAILABLE/);
+ await assert.rejects(()=>save(a,z,'66'),/KPI_INVALID_METRIC/);
+ await assert.rejects(()=>metric('volume'),/duplicate key/);
+});
+test('correção tem revisão, trilha e validação; conflito não sobrescreve o original',async()=>{
+ await identity(manager);
+ await assert.rejects(()=>save(a,v,'85',{period:'2027-01-02'}),/KPI_INVALID/);
+ await assert.rejects(()=>save(a,v,'NaN',{revision:1}),/KPI_INVALID/);
+ await assert.rejects(()=>save(a,w,'4.255',{revision:1}),/KPI_INVALID/);
+ await assert.rejects(()=>save(a,v,'85'),/KPI_REVISION_CONFLICT/);
+ await save(a,v,'85',{revision:1});
+ await assert.rejects(()=>save(a,v,'92',{revision:1}),/KPI_REVISION_CONFLICT/);
+ await save(a,v,'85',{revision:2}); // Correção idêntica não duplica a trilha.
+ const updated=(await state(A,a,true)).results.find(r=>r.metric_id===v&&r.period===P);
+ assert.equal(updated.actual,85);assert.equal(updated.revision,2);
+ await db.exec('reset role');
+ const log=await q("select actor,change from sales_kpi_private.result_history where unit=$1 and profile_id=$2 and metric_id=$3 and period=$4 order by id",[A,a,v,P]);
+ assert.equal(log.length,2);assert.equal(log[1].actor,manager);assert.equal(log[1].change.before.actual,81);assert.equal(log[1].change.after.actual,85);
+});
+const bulkCall=async(rows,apply=false,unit=A,frequency='MONTH')=>(await q('select public.sales_kpi_import_actuals($1,$2,$3,$4) as data',[unit,JSON.stringify(rows),apply,frequency]))[0].data;
+const importRow=(person,id,value,period=P,revision)=>({profile_id:person,metric_id:id,period,actual:value,revision});
+test('lote: prévia não grava, confirmação mantém a meta e cria realizado com zero sem meta',async()=>{
+ await identity(manager);
+ const requests=[importRow(a,w,'3.5'),importRow(b,w,'0')];
+ const preview=await bulkCall(requests);
+ assert.deepEqual([preview.new,preview.changed,preview.unchanged],[1,1,0]);
+ const existing=preview.rows.find(r=>r.profile_id===a);
+ assert.equal(existing.target,3.5);assert.equal(existing.before,4.25);
+ assert.equal((await state(A,a,true)).results.find(r=>r.metric_id===w).actual,4.25);
+ const apply=requests.map(entry=>({...entry,revision:preview.rows.find(r=>r.profile_id===entry.profile_id).revision}));
+ assert.equal((await bulkCall(apply,true)).changed,1);
+ await identity(b);
+ const own=(await state()).results.find(r=>r.metric_id===w);
+ assert.equal(own.actual,0);assert.equal(own.target,null);
+ await assert.rejects(()=>bulkCall(requests),/FORBIDDEN/);
+ await identity(manager);
+ assert.equal((await state(A,a,true)).results.find(r=>r.metric_id===w).target,3.5);
+ assert.equal((await bulkCall(requests)).unchanged,2);
+ await db.exec('reset role');
+ assert.equal((await q('select actor from sales_kpi_private.result_history where unit=$1 and profile_id=$2 and metric_id=$3',[A,b,w]))[0].actor,manager);
+});
+test('lote: duplicatas, outra unidade, perfil não vinculado, mudanças concorrentes e acesso anônimo',async()=>{
+ await identity(manager);
+ const row=importRow(a,v,'67','2027-02-01',0);
+ await assert.rejects(()=>bulkCall([row,row],true),/KPI_INVALID_BATCH_DUPLICATE/);
+ await assert.rejects(()=>bulkCall([row],true,B),/FORBIDDEN/);
+ await assert.rejects(()=>bulkCall([importRow(c,v,'0')]),/KPI_PROFILE_UNAVAILABLE/);
+ await assert.rejects(()=>bulkCall([importRow(a,z,'0')]),/KPI_INVALID_METRIC/);
+ await assert.rejects(()=>bulkCall([importRow(a,w,'3.333')]),/KPI_INVALID_METRIC/);
+ const ordered=[a,b].sort();
+ const request=[importRow(ordered[0],v,20,'2027-03-01',0),importRow(ordered[1],v,21,'2027-03-01',0)];
+ await bulkCall([request[1]],true); // Second row changed after preview.
+ await assert.rejects(()=>bulkCall(request,true),/KPI_REVISION_CONFLICT/);
+ assert.equal((await state(A,ordered[0],true,'2027-03-01')).results.some(r=>r.period==='2027-03-01'),false);
+ await identity(null,'anon');
+ await assert.rejects(()=>bulkCall([row]),/permission denied/);
+});
+test('diário: lançamento e lote preservam mensal no dia 1, leem sete dias e não revelam outro RN',async()=>{
+ await identity(manager);
+ await save(a,v,'11',{frequency:'DAY',period:P,target:'10'});
+ const requests=[importRow(a,v,'12','2027-01-02'),importRow(a,v,'13','2027-01-03'),importRow(b,v,'99','2027-01-03')];
+ const preview=await bulkCall(requests,false,A,'DAY');
+ assert.equal(preview.new,3);
+ await bulkCall(requests.map(r=>({...r,revision:0})),true,A,'DAY');
+ await assert.rejects(()=>bulkCall(requests,false,A,'MONTH'),/KPI_INVALID_BATCH_VALUE/);
+ await identity(a);
+ assert.deepEqual((await state(A,b,false,'2027-01-03','DAY')).results.map(r=>r.actual),[11,12,13]);
+ assert.deepEqual((await state(A,null,false,'2027-01-09','DAY')).results.map(r=>r.actual),[13]);
+ assert.equal((await state(A,null,false,P)).results.find(r=>r.period===P&&r.metric_id===v).actual,85);
+ assert.equal((await state(B,null,false,'2027-01-03','DAY')).results.length,0);
+ await assert.rejects(()=>bulkCall(requests,false,A,'DAY'),/FORBIDDEN/);
+});
+test('revogação e inativação impedem novas leituras',async()=>{
+ await db.exec('reset role');await q("insert into user_permissions values($1,'SALES_KPI_OWN',false)",[a]);
+ await q('update profiles set active=false where id=$1',[b]);
+ await identity(a);await assert.rejects(()=>state(),/FORBIDDEN/);
+ await identity(b);await assert.rejects(()=>state(),/FORBIDDEN/);
+ await identity(manager);const s=await state(A,a,true);
+ assert.equal(s.results.length,0);assert.equal(s.accounts.some(p=>p.id===a||p.id===b),false);
+});

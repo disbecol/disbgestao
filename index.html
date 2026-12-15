@@ -51,6 +51,7 @@
 
   <link rel="stylesheet" href="src/escala/vacations.css?v=1.8.1-rest-admission-20261211">
   <link rel="stylesheet" href="src/avarias/damage-list.css?v=1.8.1-cards-v5">
+  <link rel="stylesheet" href="src/vendas/sales-kpi.css?v=3">
 </head>
 <body>
   <section id="loginScreen" class="login-screen">
@@ -192,9 +193,16 @@
         </div>
       </div>
 
-      <div class="nav-area" data-area="vendas" data-permission-any="SALES_DAMAGE_CREATE,SALES_DAMAGE_VIEW_OWN,SALES_DAMAGE_VIEW_ALL,SALES_DAMAGE_REVIEW,SALES_DAMAGE_OVERRIDE,SALES_DAMAGE_POST,SALES_STOCK_VALIDITY_VIEW,SALES_STOCK_VALIDITY_IMPORT,SALES_PRICING_VIEW,RATING_VIEW,RATING_EDIT">
+      <div class="nav-area" data-area="vendas" data-permission-any="SALES_DAMAGE_CREATE,SALES_DAMAGE_VIEW_OWN,SALES_DAMAGE_VIEW_ALL,SALES_DAMAGE_REVIEW,SALES_DAMAGE_OVERRIDE,SALES_DAMAGE_POST,SALES_STOCK_VALIDITY_VIEW,SALES_STOCK_VALIDITY_IMPORT,SALES_PRICING_VIEW,RATING_VIEW,RATING_EDIT,SALES_KPI_OWN,SALES_KPI_MANAGE">
         <button type="button" class="nav-area-toggle" aria-expanded="false"><span class="area-icon">$</span><span class="area-name">Vendas</span><span class="area-chevron">⌄</span></button>
         <div class="nav-area-items">
+          <div class="nav-module" data-module="sales-kpi" data-permission-any="SALES_KPI_OWN,SALES_KPI_MANAGE">
+            <button type="button" class="nav-module-toggle" aria-expanded="false"><span class="module-icon" aria-hidden="true">▥</span><span class="module-name">Painel de Indicadores</span><span class="module-chevron">⌄</span></button>
+            <div class="nav-module-items">
+              <button class="nav-item" data-view="sales-kpi-own" data-permission="SALES_KPI_OWN"><span aria-hidden="true">◫</span>Meus indicadores</button>
+              <button class="nav-item" data-view="sales-kpi-manage" data-permission="SALES_KPI_MANAGE"><span aria-hidden="true">＋</span>Gerenciar indicadores</button>
+            </div>
+          </div>
           <div class="nav-module role-sales-damage" data-module="avarias-vendas" data-permission-any="SALES_DAMAGE_CREATE,SALES_DAMAGE_VIEW_OWN,SALES_DAMAGE_VIEW_ALL,SALES_DAMAGE_REVIEW,SALES_DAMAGE_OVERRIDE,SALES_DAMAGE_POST">
             <button type="button" class="nav-module-toggle" aria-expanded="false"><span class="module-icon">!</span><span class="module-name">Avarias de Vendas</span><span class="module-chevron">⌄</span></button>
             <div class="nav-module-items">
@@ -763,6 +771,15 @@
       <section id="view-sales-avaria-gestao" class="view role-sales-damage" data-permission-any="SALES_DAMAGE_VIEW_ALL,SALES_DAMAGE_REVIEW,SALES_DAMAGE_OVERRIDE,SALES_DAMAGE_POST">
         <div class="page-head"><div><div class="breadcrumb">Gerência de Vendas / Avarias</div><h1>Gestão de solicitações</h1><p>Fluxo: decisão do Gerente de Vendas, decisão final, lançamento no sistema e confirmação de entrega.</p></div><span class="page-chip sales manager">GERÊNCIA</span></div>
         <div class="card"><div class="grid grid-4"><div class="field span-2"><label>Pesquisar</label><input id="salesDamageManageSearch" placeholder="Solicitação, vendedor, PDV, produto, motivo..."></div><div class="field"><label>Status</label><select id="salesDamageManageStatus"><option value="">Todos</option><option value="PENDENTE">Pendente</option><option value="EM_ANALISE">Em análise</option><option value="PARCIAL">Parcial</option><option value="APROVADO">Aprovado</option><option value="REPROVADO">Reprovado</option><option value="LANCADO">Lançado no Sistema</option><option value="ENTREGUE">Entregue</option></select></div><div class="actions end"><button id="btnSalesDamageCsv" type="button" class="btn secondary">Baixar CSV</button><button id="btnSalesDamageRefresh" type="button" class="btn secondary">Atualizar</button></div></div><div class="table-wrap"><table><thead><tr><th>Solicitação</th><th>Vendedor</th><th>PDV</th><th>Produtos</th><th>Status</th><th>Ação</th></tr></thead><tbody id="tbodySalesDamageManage"></tbody></table></div></div>
+      </section>
+
+      <section id="view-sales-kpi-own" class="view" data-permission="SALES_KPI_OWN">
+        <div class="page-head"><div><div class="breadcrumb">Vendas / Painel de Indicadores</div><h1>Meus indicadores</h1><p>Acompanhe seu resultado, sua meta e o que falta para chegar lá.</p></div><span class="page-chip sales">VENDAS</span></div>
+        <div class="sk-panel" data-sk-root></div>
+      </section>
+      <section id="view-sales-kpi-manage" class="view" data-permission="SALES_KPI_MANAGE">
+        <div class="page-head"><div><div class="breadcrumb">Vendas / Painel de Indicadores</div><h1>Gerenciar indicadores</h1><p>Vincule os RNs e registre as metas e os resultados de cada mês.</p></div><span class="page-chip sales manager">GESTÃO</span></div>
+        <div class="sk-panel" data-sk-root></div>
       </section>
 
       <section id="view-sales-stock-validity" class="view" data-permission="SALES_STOCK_VALIDITY_VIEW">
@@ -1859,6 +1876,8 @@
 <script src="src/estoque/fefo-reports.js?v=1.8.1-fefo-reports"></script>
 <script src="src/puxada/pull-cycle-delete.js?v=1.7.110-pull-cycle-delete"></script>
 <script src="src/estoque/materials-workspace.js?v=1.8.1-materials-workspace"></script>
-<script src="app.js?v=1.8.1-pull-reliability-20261208"></script>
+<script src="src/vendas/sales-kpi-import.js?v=2"></script>
+<script src="src/vendas/sales-kpi.js?v=3"></script>
+<script src="app.js?v=1.8.1-sales-kpi-daily"></script>
 </body>
 </html>

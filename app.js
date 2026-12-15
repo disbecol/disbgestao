@@ -212,6 +212,8 @@ const viewMeta = {
   'sales-avaria-cadastro':['Avarias de Vendas','Nova solicitação com foto por produto'],
   'sales-avaria-minhas':['Minhas avarias de vendas','Acompanhe suas solicitações'],
   'sales-avaria-gestao':['Gestão de avarias de vendas','Aprovação, reprovação e auditoria'],
+  'sales-kpi-own':['Meus indicadores','Resultados, metas e evolução'],
+  'sales-kpi-manage':['Gerenciar indicadores','RNs, metas e lançamentos'],
   'sales-stock-validity':['Consulta de validades','Vencimento dos produtos da unidade'],
   'sales-pricing':['Escalonada Digital','Preços TTC e TTV por segmento'],
   'rating-clients':['Rating de Clientes','Avaliações e tratativas dos clientes'],
@@ -489,6 +491,7 @@ async function init(){
 
           resetNriDriverCatalog();
           profile=null;
+          salesKpiModule?.stop();
           authUser=null;
 
           teardownRealtime();
@@ -1135,6 +1138,7 @@ async function logout(){
   staffDirectoryModule?.stop();
   formsModule?.stop();
   returnsModule?.stop();
+  salesKpiModule?.stop();
   ordersModule?.stop();
   deliveryDamageDashboard?.stop();
   fdrModule?.stop();
@@ -1414,6 +1418,7 @@ function openView(name,force=false){
   if(activeView==='vacations-plan'&&activeView!==name&&!vacationsModule?.canChangeUnit())return;
   if(activeView==='staff-directory'&&activeView!==name&&!staffDirectoryModule?.canChangeUnit())return;
   if(activeView.startsWith('returns-')&&activeView!==name&&!returnsModule.canLeave())return;
+  if(activeView!==name&&activeView.startsWith('sales-kpi-')&&!salesKpiModule?.canLeave())return;
   if(activeView.startsWith('orders-')&&activeView!==name&&!ordersModule.canLeave())return;
   if(activeView==='avaria-dashboard'&&activeView!==name)deliveryDamageDashboard?.leave();
   if(activeView.startsWith('fdr-')&&activeView!==name&&!fdrModule.canLeave())return;
@@ -1437,6 +1442,7 @@ function openView(name,force=false){
   if(name==='sales-avaria-cadastro')prepareSalesDamageForm();
   if(name==='sales-avaria-minhas')loadSalesDamageMy();
   if(name==='sales-avaria-gestao')loadSalesDamageManage();
+  if(name.startsWith('sales-kpi-'))void salesKpiModule?.enter(name);else salesKpiModule?.stop();
   if(name==='sales-stock-validity')loadStockValidity(true);
   if(name==='sales-pricing')loadSalesPricing(true);
   if(name==='rating-clients')ratingModule?.enter();
@@ -8613,9 +8619,11 @@ async function changeActiveUnit(next){
   if(vacationsModule&&!vacationsModule.canChangeUnit()){renderActiveUnitSelector();return;}
   if(formsModule&&!formsModule.canChangeUnit()){renderActiveUnitSelector();return;}
   if(returnsModule&&!returnsModule.canChangeUnit()){renderActiveUnitSelector();return;}
+  if(salesKpiModule&&!salesKpiModule.canLeave()){renderActiveUnitSelector();return;}
   if(ordersModule&&!ordersModule.canChangeUnit()){renderActiveUnitSelector();return;}
   if(fdrModule&&!fdrModule.canChangeUnit()){renderActiveUnitSelector();return;}
   returnsModule?.stop();
+  salesKpiModule?.stop();
   ordersModule?.stop();
   deliveryDamageDashboard?.stop();
   fdrModule?.stop();
@@ -13052,6 +13060,12 @@ const deliveryDamageDashboard=window.DISB_DAMAGE_DASHBOARD_UI?.create({
     await showAvariaDetail(id);
   }
 });
+let salesKpiZipPromise=null;
+const salesKpiModule=window.DISB_SALES_KPI?.create({context:()=>({client:sb,user:authUser,unit:activeUnit}),hasPermission:hasPerm,loadZip:async()=>{
+  if(window.fflate)return;
+  if(!salesKpiZipPromise)salesKpiZipPromise=loadPullPdfScript('vendor/fflate.min.js').catch(err=>{salesKpiZipPromise=null;throw err;});
+  await salesKpiZipPromise;
+}});
 const ordersModule=window.DISB_ORDERS_UI?.create({
   context:()=>({client:sb,user:authUser,profile,unit:activeUnit}),hasPermission:hasPerm,toast,openView,
   modal:({title,subtitle,html})=>openModal(title,subtitle,html,[]),
