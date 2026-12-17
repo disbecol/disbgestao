@@ -175,9 +175,15 @@
     function management(){
       const chosen=data.accounts.find(a=>a.id===profile&&a.linked);
       const candidates=data.accounts.filter(a=>!a.linked);
+      const linked=data.accounts.filter(a=>a.linked);
       return '<div class="sk-admin"><details class="sk-setup" '+(!data.accounts.some(a=>a.linked)?'open':'')+'><summary>Vincular um RN</summary>'+
         '<p>Use um login ativo da unidade com a permissão “Meus indicadores”. Se ainda não existir, crie o login em Admin → Usuários.</p>'+
         (candidates.length?'<form data-sk-form="LINK"><label>Login do RN<select name="profile_id" required>'+option('','Selecione o login','')+candidates.map(a=>option(a.id,a.name+' ('+a.username+')')).join('')+'</select></label><button class="btn primary">Vincular RN</button></form>':'<p>Nenhum login novo disponível na unidade.</p>')+'</details>'+
+        (linked.length?'<details class="sk-setup"><summary>Desvincular um RN</summary>'+
+          '<p>Remove o acesso ao SPO somente nesta unidade. O login, as metas e o histórico ficam preservados.</p>'+
+          '<form data-sk-form="UNLINK"><label>RN vinculado<select name="profile_id" required>'+option('','Selecione o RN','')+
+          linked.map(a=>option(a.id,a.name+' ('+a.username+')',profile)).join('')+'</select></label>'+
+          '<button class="btn secondary" type="submit">Desvincular RN</button></form></details>':'')+
         '<details class="sk-setup" '+(!data.metrics.length?'open':'')+'><summary>Cadastrar indicador</summary><form data-sk-form="CREATE_METRIC">'+
         '<label>Nome<input name="name" maxlength="100" required placeholder="Ex.: Volume vendido"></label>'+
         '<label>Formato<select name="format"><option value="NUMBER">Número</option><option value="PERCENT">Percentual</option><option value="BRL">Reais (R$)</option></select></label>'+
@@ -317,7 +323,11 @@
       const action=form.dataset.skForm;
       const payload=Object.fromEntries(new FormData(form));
       try{
-        if(action==='SAVE_RESULT'){
+        if(action==='UNLINK'){
+          const person=data.accounts.find(a=>a.linked&&a.id===payload.profile_id);
+          if(!person)throw Error('KPI_PROFILE_UNAVAILABLE');
+          if(!confirm('Desvincular '+person.name+' ('+person.username+') do SPO em '+context().unit+'? As metas e os resultados ficam preservados.'))return;
+        }else if(action==='SAVE_RESULT'){
           const row=data.results.find(r=>r.metric_id===metric&&r.period===period());
           const def=data.metrics.find(m=>m.id===metric);
           const places=def?.format==='NUMBER'?4:2;
@@ -331,7 +341,8 @@
         if(error)throw error;
         if(op!==seq||id!==identity())return;
         if(action==='LINK')profile=payload.profile_id;
-        notice={LINK:'RN vinculado nesta unidade.',CREATE_METRIC:'Indicador cadastrado.',SAVE_RESULT:'Resultado salvo.'}[action];
+        if(action==='UNLINK'&&profile===payload.profile_id)profile='';
+        notice={LINK:'RN vinculado nesta unidade.',UNLINK:'RN desvinculado nesta unidade. O histórico foi preservado.',CREATE_METRIC:'Indicador cadastrado.',SAVE_RESULT:'Resultado salvo.'}[action];
         await load();
       }catch(e){if(op===seq&&id===identity())message(statusText(e),'error');}
       finally{if(busy===op&&id===identity()){busy=null;setDisabled(false);}}

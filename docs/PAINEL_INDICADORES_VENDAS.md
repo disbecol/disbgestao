@@ -31,3 +31,7 @@ Somente quem tem permissão para gerenciar indicadores na unidade ativa pode bai
 Na gestão e em Meus indicadores, **Mensal** usa a competência e exibe até seis meses; **Diário** usa a data exata e exibe os últimos sete dias até a data escolhida. Os resultados e metas são independentes. O painel não soma dias para criar o mês automaticamente, porque indicadores como percentuais exigem critérios próprios.
 
 Selecione **Diário** antes de lançar ou importar resultados de um dia. Informe a Data completa no Excel ou CSV (por exemplo, 15/12/2026). É permitida uma linha por RN e dia, inclusive vários dias do mesmo mês. O modelo gerado indica a frequência na própria planilha para evitar importar um arquivo diário no modo mensal ou vice-versa. Arquivos mensais anteriores continuam aceitos no modo Mensal.
+
+### Desvincular um RN
+
+Em **Vendas → SPO → Gerenciar indicadores**, escolha a unidade e abra **Desvincular um RN**. Confira o login e confirme. O login e os resultados diários e mensais ficam preservados; o RN perde acesso ao SPO apenas nessa unidade. Se for vinculado novamente, volta a ter acesso ao histórico.

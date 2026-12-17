@@ -41,6 +41,8 @@ before(async()=>{
  await db.exec(await readFile(new URL(bulk,files),'utf8'));
  const navigation=(await readdir(files)).find(x=>x.endsWith('_sales_kpi_spo_catalog.sql'));
  await db.exec(await readFile(new URL(navigation,files),'utf8'));
+ const unlink=(await readdir(files)).find(x=>x.endsWith('_sales_kpi_unlink_rn.sql'));
+ await db.exec(await readFile(new URL(unlink,files),'utf8'));
  await q("insert into user_permissions values($1,'SALES_KPI_MANAGE',true)",[manager]);
  await identity(admin);
  await link(a);await link(b);await link(a,B);
@@ -163,6 +165,26 @@ test('catálogo do SPO aparece sem lançamento e é estável por frequência e u
  assert.deepEqual((await state(B,null,false,'2027-01-17','DAY')).metrics.map(m=>m.name),['Volume']);
  await identity(c);
  assert.deepEqual((await state(B,null,false,'2027-01-17','DAY')).metrics,[]);
+});
+
+test('desvincular só remove acesso nesta unidade; revincular recupera histórico e revisões',async()=>{
+ await identity(b); await assert.rejects(()=>command('UNLINK',{profile_id:a}),/FORBIDDEN/);
+ await identity(manager); await assert.rejects(()=>command('UNLINK',{profile_id:a},B),/FORBIDDEN/);
+ const beforeMonth=await state(A,a,true);
+ const beforeDay=await state(A,a,true,'2027-01-03','DAY');
+ assert.ok(beforeMonth.results.length>0&&beforeDay.results.length>0);
+ await command('UNLINK',{profile_id:a});
+ assert.equal((await state(A,a,true)).accounts.find(p=>p.id===a).linked,false);
+ await assert.rejects(()=>save(a,v,'99'),/KPI_PROFILE_UNAVAILABLE/);
+ const rows=[{profile_id:a,metric_id:v,period:P,actual:99,revision:0}];
+ for(const apply of [false,true])
+   await assert.rejects(()=>q('select public.sales_kpi_import_actuals($1,$2,$3)',[A,JSON.stringify(rows),apply]),/KPI_PROFILE_UNAVAILABLE/);
+ await identity(a);
+ assert.deepEqual(await state(),{linked:false,accounts:[],metrics:[],results:[]});
+ assert.equal((await state(B)).results[0].actual,70);
+ await identity(manager); await link(a);
+ assert.deepEqual(await state(A,a,true),beforeMonth);
+ assert.deepEqual(await state(A,a,true,'2027-01-03','DAY'),beforeDay);
 });
 
 test('revogação e inativação impedem novas leituras',async()=>{

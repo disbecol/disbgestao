@@ -4,9 +4,9 @@ import {readFile} from 'node:fs/promises';
 import vm from 'node:vm';
 import {parseHTML} from 'linkedom';
 const source=await readFile(new URL('../src/vendas/sales-kpi.js',import.meta.url),'utf8');
-function kit(){
+function kit(extra={}){
  const {document}=parseHTML('<aside><button data-view="sales-kpi-own">Visão geral</button><div data-sk-nav></div></aside><section id="view-sales-kpi-own"><h1 data-sk-title>Visão geral</h1><p data-sk-subtitle></p><div data-sk-root></div></section><section id="view-sales-kpi-manage"><div data-sk-root></div></section>');
- const ctx={document};vm.runInNewContext(source,ctx);return {S:ctx.DISB_SALES_KPI,document};
+ const ctx={document,...extra};vm.runInNewContext(source,ctx);return {S:ctx.DISB_SALES_KPI,document};
 }
 const metric={id:'x',name:'Volume',direction:'HIGHER',format:'PERCENT'};
 const row={metric_id:'x',period:'2027-01-01',actual:80,target:90,revision:1};
@@ -51,10 +51,10 @@ test('ativação e navegação no módulo Vendas, cache apenas para assets',asyn
    assert.equal(document.getElementById('view-sales-kpi-'+view).dataset.permission,'SALES_KPI_'+perm);
  }
  assert.match(document.querySelector('[data-module=sales-kpi] .module-name').textContent,/^SPO$/);
- assert.ok(index.includes('src/vendas/sales-kpi.js?v=4')&&index.indexOf('src/vendas/sales-kpi.js?v=4')<index.indexOf('app.js?v=1.8.1-sales-spo'));
+ assert.ok(index.includes('src/vendas/sales-kpi.js?v=5')&&index.indexOf('src/vendas/sales-kpi.js?v=5')<index.indexOf('app.js?v=1.8.1-sales-spo-unlink'));
  assert.match(app,/openViewBeforeMaterialsV171\(name,force,spoIndicator\)/);
  assert.match(app,/salesKpiModule\?\.enter\(name,spoIndicator\)/);
- assert.match(sw,/sales-kpi\.js\?v=4/);assert.match(sw,/e\.request\.method!=='GET'/);
+ assert.match(sw,/sales-kpi\.js\?v=5/);assert.match(sw,/e\.request\.method!=='GET'/);
  assert.doesNotMatch(source,/localStorage|indexedDB|sessionStorage/);
 });
 
@@ -93,4 +93,34 @@ test('SPO mantém menu por indicador, restringe o detalhe e separa períodos',as
  assert.equal(document.querySelector('[aria-current=page]').dataset.view,'sales-kpi-own');
  app.stop();
  assert.equal(document.querySelectorAll('[data-sk-link]').length,0);
+});
+
+test('gestor cancela ou confirma a desvinculação do login selecionado',async()=>{
+ let accept=false,dialog='',linked=true;
+ const writes=[],person={id:'rn-1',name:'RN Piloto',username:'piloto'};
+ const {S,document}=kit({
+   FormData:class{*[Symbol.iterator](){yield ['profile_id',person.id];}},
+   confirm:text=>{dialog=text;return accept;}
+ });
+ const session={unit:'Matriz',user:{id:'gestor'},client:{rpc:async(name,args)=>{
+   if(name==='sales_kpi_command'){writes.push(args);linked=false;return {};}
+   return {data:{linked:false,accounts:[{...person,linked}],metrics:[metric],results:[]}};
+ }}};
+ const app=S.create({context:()=>session,hasPermission:p=>p==='SALES_KPI_MANAGE'});
+ await app.enter('sales-kpi-manage');
+ const root=document.querySelector('#view-sales-kpi-manage [data-sk-root]');
+ const form=root.querySelector('[data-sk-form=UNLINK]');
+ form.reportValidity=()=>true;
+ const event={target:form,preventDefault(){}};
+ await root.onsubmit(event);
+ assert.match(dialog,/RN Piloto \(piloto\).*Matriz/);
+ assert.equal(writes.length,0);
+ accept=true;await root.onsubmit(event);
+ assert.equal(writes.length,1);
+ assert.equal(writes[0].p_action,'UNLINK');
+ assert.equal(writes[0].p_unit,'Matriz');
+ assert.equal(writes[0].p_data.profile_id,person.id);
+ assert.equal(root.querySelector('[data-sk-form=UNLINK]'),null);
+ assert.match(root.querySelector('[data-sk-form=LINK]').textContent,/piloto/);
+ assert.match(root.textContent,/histórico foi preservado/);
 });
