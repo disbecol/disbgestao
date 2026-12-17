@@ -15,8 +15,8 @@
     if(!new RegExp('^-?\\d+(?:[.,]\\d{1,'+places+'})?$').test(s)||Math.abs(Number(s.replace(',','.')))>=1e12)throw Error('KPI_NUMBER');
     return s.replace(',','.');
   };
-  const gap=(metric,row)=>!row||row.target==null?null:Math.max(0,Math.round((metric.direction==='LOWER'?Number(row.actual)-Number(row.target):Number(row.target)-Number(row.actual))*10000)/10000);
-  const change=(row,prior)=>row&&prior?Math.round((Number(row.actual)-Number(prior.actual))*10000)/10000:null;
+  const gap=(metric,row)=>row?.actual==null||row.target==null?null:Math.max(0,Math.round((metric.direction==='LOWER'?Number(row.actual)-Number(row.target):Number(row.target)-Number(row.actual))*10000)/10000);
+  const change=(row,prior)=>row?.actual!=null&&prior?.actual!=null?Math.round((Number(row.actual)-Number(prior.actual))*10000)/10000:null;
   const format=(value,type,difference=false)=>{
     if(value==null)return '—';
     if(type==='BRL')return new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'}).format(value);
@@ -56,7 +56,7 @@
   const rowFor=(rows,metric,selected,daily)=>rows.find(r=>r.metric_id===metric.id&&(daily?r.period:r.period.slice(0,7))===selected);
   const metricStatus=(metric,row)=>{
     const amount=gap(metric,row);
-    return !row?['missing','Sem lançamento']:amount==null?['missing','Sem meta cadastrada']:amount>0?['gap','Fora da meta']:['ok','Meta atingida'];
+    return row?.actual==null?['missing','Sem lançamento']:amount==null?['missing','Sem meta cadastrada']:amount>0?['gap','Fora da meta']:['ok','Meta atingida'];
   };
   const badge=(signal)=>'<span class="sk-pill sk-'+signal[0]+'">'+signal[1]+'</span>';
   function overview(metrics,rows,selected,daily){
@@ -69,6 +69,22 @@
         '<li><button type="button" data-sk-open="'+esc(m.id)+'"><span class="sk-index-label">'+chartIcon+'<strong>'+esc(m.name)+'</strong></span>'+
         '<span class="sk-index-value">'+esc(format(r?.actual,m.format))+'</span>'+badge(status)+arrowIcon+'</button></li>').join('')+'</ul></section>';
   }
+  function dailyRows(results,defaults,day){
+    const byDay=new Map(results.map(r=>[r.metric_id+'|'+r.period,r]));
+    const byMonth=new Map();
+    for(const t of defaults||[])if(t.target!=null){
+      if(!byMonth.has(t.month))byMonth.set(t.month,[]);
+      byMonth.get(t.month).push(t);
+    }
+    for(let offset=-6;offset<=0;offset++){
+      const period=dayOffset(day,offset);
+      for(const t of byMonth.get(period.slice(0,7)+'-01')||[]){
+        const key=t.metric_id+'|'+period,r=byDay.get(key);
+        if(r?.target==null)byDay.set(key,{...r,metric_id:t.metric_id,period,target:t.target,defaultTarget:true});
+      }
+    }
+    return [...byDay.values()];
+  }
   function card(metric,all,month,frequency='MONTH',focused=false){
     const daily=frequency==='DAY';
     const rows=all.filter(r=>r.metric_id===metric.id);
@@ -77,9 +93,9 @@
     const amount=gap(metric,row),delta=change(row,prior);
     const signal=metricStatus(metric,row);
     const previous=daily?'dia anterior':'mês anterior';
-    const deltaLabel=(daily?month===dayNow():month===monthNow())&&row?(daily?'Dia em andamento.':'Mês em andamento.')+' Comparação após o fechamento.':delta==null?'Sem comparação com o '+previous:(delta>0?'+':'')+format(delta,metric.format,true)+' vs. '+previous;
+    const deltaLabel=(daily?month===dayNow():month===monthNow())&&row?.actual!=null?(daily?'Dia em andamento.':'Mês em andamento.')+' Comparação após o fechamento.':delta==null?'Sem comparação com o '+previous:(delta>0?'+':'')+format(delta,metric.format,true)+' vs. '+previous;
     const updated=row?.updated_at?new Date(row.updated_at).toLocaleDateString('pt-BR',{timeZone:'America/Fortaleza'}):null;
-    const pct=row?.target!=null&&Number(row.target)>0&&Number(row.actual)>=0&&metric.direction==='HIGHER'?Number(row.actual)/Number(row.target)*100:null;
+    const pct=row?.actual!=null&&row?.target!=null&&Number(row.target)>0&&Number(row.actual)>=0&&metric.direction==='HIGHER'?Number(row.actual)/Number(row.target)*100:null;
     const bar=focused&&pct!=null?'<div class="sk-progress"><div><span>Percentual da meta</span><strong>'+esc(format(pct,'PERCENT'))+'</strong></div>'+
       '<div class="sk-meter" aria-hidden="true"><i class="sk-segment-'+signal[0]+'" style="width:'+Math.min(100,pct)+'%"></i></div></div>':'';
     return '<article class="sk-metric'+(focused?' sk-detail':'')+'"><header><h2>'+(focused?'Desempenho no período':esc(metric.name))+'</h2>'+badge(signal)+'</header>'+
@@ -94,6 +110,8 @@
     const period=()=>daily()?day:month+'-01';
     const selected=()=>daily()?day:month;
     const label=()=>daily()?'diário':'mensal';
+    const dailyMonth=()=>day.slice(0,7)+'-01';
+    const goalFor=id=>data?.daily_targets?.find(t=>t.metric_id===id&&t.month===dailyMonth());
     const manage=()=>view==='sales-kpi-manage';
     const identity=()=>{const c=context();return (c.user?.id||'')+'|'+c.unit+'|'+view;};
     const message=(s,type='status')=>{const box=root?.querySelector('[data-sk-status]');if(box){box.textContent=s;box.dataset.kind=type;}};
@@ -163,11 +181,20 @@
       }
     }
     function resultFields(){
+      const goalForm=root?.querySelector('[data-sk-form=SET_DAILY_TARGET]');
+      const fallback=goalFor(metric);
+      if(goalForm){
+        goalForm.querySelector('[name=metric_id]').value=metric;
+        goalForm.querySelector('[name=target]').value=fallback?.target??'';
+        goalForm.querySelector('[data-sk-clear-daily-target]').hidden=fallback?.target==null;
+      }
       const form=root?.querySelector('[data-sk-form=SAVE_RESULT]');if(!form)return;
+      form.querySelector('[name=metric_id]').value=metric;
       const row=data.results.find(r=>r.metric_id===metric&&r.period===period());
       const def=data.metrics.find(m=>m.id===metric);
       const set=(key,v)=>{const field=form.querySelector('[name='+key+']');if(field)field.value=v??'';};
       set('target',row?.target);set('actual',row?.actual);
+      form.querySelector('[name=target]').placeholder=daily()&&fallback?.target!=null?'Padrão: '+format(fallback.target,def?.format):'';
       form.querySelector('[data-sk-result-help]').textContent=def?.format==='PERCENT'?'Digite 85,5 para 85,5%.':def?.format==='BRL'?'Digite o valor em reais, sem o símbolo R$.':'Digite o valor numérico.';
       form.querySelector('[type=submit]').textContent=row?'Salvar correção':'Salvar lançamento';
     }
@@ -190,9 +217,17 @@
         '<label>Como atingir a meta<select name="direction"><option value="HIGHER">Quanto maior, melhor</option><option value="LOWER">Quanto menor, melhor</option></select></label>'+
         '<button class="btn primary">Cadastrar indicador</button></form></details></div>'+
         (data.metrics.length&&data.accounts.some(a=>a.linked)?bulkSection():'')+
+        (chosen&&data.metrics.length&&daily()?'<details class="sk-setup" open><summary>Meta diária padrão do mês</summary>'+
+          '<p>Vale para todos os dias de '+esc(monthLabel(day.slice(0,7)))+' para '+esc(chosen.name)+
+          '. Metas específicas de um dia têm prioridade. A meta mensal e os resultados não mudam.</p>'+
+          '<form data-sk-form="SET_DAILY_TARGET"><label>Indicador<select name="metric_id">'+
+          data.metrics.map(m=>option(m.id,m.name,metric)).join('')+'</select></label>'+
+          '<label>Meta por dia<input name="target" maxlength="24" inputmode="decimal" required></label>'+
+          '<button class="btn primary" type="submit">Salvar para todo o mês</button>'+
+          '<button class="btn secondary" type="submit" formnovalidate data-sk-clear-daily-target hidden>Remover meta padrão</button></form></details>':'')+
         (chosen&&data.metrics.length?'<section class="sk-setup"><h2>Lançar resultado de '+esc(chosen.name)+' ('+label()+')</h2><form data-sk-form="SAVE_RESULT">'+
           '<label>Indicador<select name="metric_id">'+data.metrics.map(m=>option(m.id,m.name,metric)).join('')+'</select></label>'+
-          '<label>Meta (opcional)<input name="target" maxlength="24" inputmode="decimal"></label><label>Realizado<input name="actual" required maxlength="24" inputmode="decimal"></label>'+
+          '<label>'+(daily()?'Meta específica do dia (opcional)':'Meta (opcional)')+'<input name="target" maxlength="24" inputmode="decimal"></label><label>Realizado<input name="actual" required maxlength="24" inputmode="decimal"></label>'+
           '<p data-sk-result-help></p><button class="btn primary" type="submit">Salvar lançamento</button></form></section>':'');
     }
     function bulkSection(){
@@ -274,7 +309,7 @@
     }
     function render(){
       if(!root)return;
-      const rows=data?.results||[];
+      const rows=data?(daily()?dailyRows(data.results,data.daily_targets,day):data.results):[];
       const definitions=data?.metrics||(menuKey===scopeKey()&&menuType==='OWN'&&!manage()?catalog:[]);
       if(data&&!data.metrics.some(m=>m.id===metric))metric=data.metrics[0]?.id||'';
       if(data&&focused&&!definitions.some(m=>m.id===focused))focused='';
@@ -319,7 +354,8 @@
       const form=event.target.closest('[data-sk-form]');
       if(!form)return;
       event.preventDefault();
-      if(busy||!manage()||!data||!guard()||!form.reportValidity())return;
+      const clearGoal=event.submitter?.hasAttribute('data-sk-clear-daily-target');
+      if(busy||!manage()||!data||!guard()||(!clearGoal&&!form.reportValidity()))return;
       const action=form.dataset.skForm;
       const payload=Object.fromEntries(new FormData(form));
       try{
@@ -327,6 +363,14 @@
           const person=data.accounts.find(a=>a.linked&&a.id===payload.profile_id);
           if(!person)throw Error('KPI_PROFILE_UNAVAILABLE');
           if(!confirm('Desvincular '+person.name+' ('+person.username+') do SPO em '+context().unit+'? As metas e os resultados ficam preservados.'))return;
+        }else if(action==='SET_DAILY_TARGET'){
+          const def=data.metrics.find(m=>m.id===payload.metric_id);
+          const person=data.accounts.find(a=>a.id===profile&&a.linked);
+          if(!daily()||!def||!person)throw Error('KPI_INVALID');
+          const previous=goalFor(def.id);
+          if(clearGoal&&(!previous||previous.target==null||!confirm('Remover a meta diária padrão de '+def.name+' para '+person.name+' em '+monthLabel(day.slice(0,7))+'?')))return;
+          Object.assign(payload,{profile_id:profile,period:dailyMonth(),revision:previous?.revision??0,
+            target:clearGoal?null:cleanNumber(payload.target,def.format==='NUMBER'?4:2)});
         }else if(action==='SAVE_RESULT'){
           const row=data.results.find(r=>r.metric_id===metric&&r.period===period());
           const def=data.metrics.find(m=>m.id===metric);
@@ -342,7 +386,7 @@
         if(op!==seq||id!==identity())return;
         if(action==='LINK')profile=payload.profile_id;
         if(action==='UNLINK'&&profile===payload.profile_id)profile='';
-        notice={LINK:'RN vinculado nesta unidade.',UNLINK:'RN desvinculado nesta unidade. O histórico foi preservado.',CREATE_METRIC:'Indicador cadastrado.',SAVE_RESULT:'Resultado salvo.'}[action];
+        notice={SET_DAILY_TARGET:clearGoal?'Meta diária padrão removida.':'Meta diária padrão salva para todo o mês.',LINK:'RN vinculado nesta unidade.',UNLINK:'RN desvinculado nesta unidade. O histórico foi preservado.',CREATE_METRIC:'Indicador cadastrado.',SAVE_RESULT:'Resultado salvo.'}[action];
         await load();
       }catch(e){if(op===seq&&id===identity())message(statusText(e),'error');}
       finally{if(busy===op&&id===identity()){busy=null;setDisabled(false);}}
@@ -390,5 +434,5 @@
     }
     return {enter,stop,loadMenu,syncPermissions,selectIndicator,canLeave:()=>!busy};
   }
-  globalThis.DISB_SALES_KPI={OWN,MANAGE,create,gap,change,cleanNumber,monthOffset,card};
+  globalThis.DISB_SALES_KPI={OWN,MANAGE,create,gap,change,cleanNumber,monthOffset,card,dailyRows};
 })();

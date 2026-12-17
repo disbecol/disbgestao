@@ -35,3 +35,7 @@ Selecione **Diário** antes de lançar ou importar resultados de um dia. Informe
 ### Desvincular um RN
 
 Em **Vendas → SPO → Gerenciar indicadores**, escolha a unidade e abra **Desvincular um RN**. Confira o login e confirme. O login e os resultados diários e mensais ficam preservados; o RN perde acesso ao SPO apenas nessa unidade. Se for vinculado novamente, volta a ter acesso ao histórico.
+
+### Meta diária padrão do mês
+
+Em **Gerenciar indicadores → Diário**, escolha uma data do mês e o RN. Abra **Meta diária padrão do mês**, selecione o indicador e use **Salvar para todo o mês**. A meta vale para cada dia do mês, inclusive dias ainda sem resultado. Uma meta específica já lançada para um dia tem prioridade. Para voltar ao padrão em um dia, deixe a meta específica em branco ao salvar seu resultado. Para retirar o padrão do mês, use **Remover meta padrão**. O valor realizado e a meta da visão Mensal não mudam.

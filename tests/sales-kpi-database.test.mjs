@@ -43,6 +43,8 @@ before(async()=>{
  await db.exec(await readFile(new URL(navigation,files),'utf8'));
  const unlink=(await readdir(files)).find(x=>x.endsWith('_sales_kpi_unlink_rn.sql'));
  await db.exec(await readFile(new URL(unlink,files),'utf8'));
+ const dailyGoal=(await readdir(files)).find(x=>x.endsWith('_sales_kpi_daily_target.sql'));
+ await db.exec(await readFile(new URL(dailyGoal,files),'utf8'));
  await q("insert into user_permissions values($1,'SALES_KPI_MANAGE',true)",[manager]);
  await identity(admin);
  await link(a);await link(b);await link(a,B);
@@ -70,7 +72,7 @@ test('RN não lança dados; perfil sem vínculo, pessoa inativa e falta de permi
  await assert.rejects(()=>save(b,v,'90'),/FORBIDDEN/);
  await assert.rejects(()=>q('select * from sales_kpi_private.results'),/permission denied/);
  await identity(c);
- assert.deepEqual(await state(B),{linked:false,accounts:[],metrics:[],results:[]});
+ assert.deepEqual(await state(B),{linked:false,accounts:[],metrics:[],results:[],daily_targets:[]});
  await identity(nonSales);await assert.rejects(()=>state(),/FORBIDDEN/);
  await identity(null,'anon');await assert.rejects(()=>state(),/permission denied/);
 });
@@ -180,11 +182,47 @@ test('desvincular só remove acesso nesta unidade; revincular recupera históric
  for(const apply of [false,true])
    await assert.rejects(()=>q('select public.sales_kpi_import_actuals($1,$2,$3)',[A,JSON.stringify(rows),apply]),/KPI_PROFILE_UNAVAILABLE/);
  await identity(a);
- assert.deepEqual(await state(),{linked:false,accounts:[],metrics:[],results:[]});
+ assert.deepEqual(await state(),{linked:false,accounts:[],metrics:[],results:[],daily_targets:[]});
  assert.equal((await state(B)).results[0].actual,70);
  await identity(manager); await link(a);
  assert.deepEqual(await state(A,a,true),beforeMonth);
  assert.deepEqual(await state(A,a,true,'2027-01-03','DAY'),beforeDay);
+});
+
+test('meta padrão por mês é independente do realizado, da meta mensal e do outro RN',async()=>{
+ const payload={profile_id:a,metric_id:v,period:'2027-01-01',target:'77',revision:0};
+ const fixed=(o={},unit=A)=>command('SET_DAILY_TARGET',{...payload,...o},unit);
+ await identity(b); await assert.rejects(()=>fixed(),/FORBIDDEN/);
+ await identity(manager); await assert.rejects(()=>fixed({},B),/FORBIDDEN/);
+ await assert.rejects(()=>fixed({period:'2027-01-02'}),/KPI_INVALID/);
+ const beforeMonth=await state(A,a,true);
+ const beforeDay=await state(A,a,true,'2027-01-03','DAY');
+ await fixed();
+ await assert.rejects(()=>fixed({target:'78'}),/KPI_REVISION_CONFLICT/);
+ assert.deepEqual(await state(A,a,true),beforeMonth);
+ const current=await state(A,a,true,'2027-01-03','DAY');
+ assert.deepEqual(current.results,beforeDay.results);
+ assert.deepEqual(current.daily_targets,[{metric_id:v,month:'2027-01-01',target:77,revision:1}]);
+ // No result row is created: the goal also appears at the end of the month.
+ const last=await state(A,a,true,'2027-01-31','DAY');
+ assert.deepEqual(last.results,[]);
+ assert.equal(last.daily_targets[0].target,77);
+ const batch=[{profile_id:a,metric_id:v,period:'2027-01-31',actual:0}];
+ const preview=(await q('select public.sales_kpi_import_actuals($1,$2,false,$3) as value',[A,JSON.stringify(batch),'DAY']))[0].value;
+ assert.equal(preview.rows[0].target,77);
+ await q('select public.sales_kpi_import_actuals($1,$2,true,$3)',[A,JSON.stringify([{...batch[0],revision:0}]),'DAY']);
+ const result=await state(A,a,true,'2027-01-31','DAY');
+ assert.equal(result.results[0].target,null);
+ assert.equal(result.results[0].actual,0);
+ await identity(b);assert.deepEqual((await state(A,a,false,'2027-01-31','DAY')).daily_targets,[]);
+ await identity(a);assert.deepEqual((await state(B,null,false,'2027-01-31','DAY')).daily_targets,[]);
+ assert.deepEqual((await state(A,b,false,'2027-01-31','DAY')).daily_targets,result.daily_targets);
+ await assert.rejects(()=>q('select * from sales_kpi_private.daily_targets'),/permission denied/);
+ await identity(manager);
+ await fixed({target:null,revision:1});
+ assert.equal((await state(A,a,true,'2027-01-31','DAY')).daily_targets[0].revision,2);
+ await identity(a);
+ assert.deepEqual((await state(A,null,false,'2027-01-31','DAY')).daily_targets,[]);
 });
 
 test('revogação e inativação impedem novas leituras',async()=>{

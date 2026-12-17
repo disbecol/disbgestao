@@ -51,10 +51,10 @@ test('ativação e navegação no módulo Vendas, cache apenas para assets',asyn
    assert.equal(document.getElementById('view-sales-kpi-'+view).dataset.permission,'SALES_KPI_'+perm);
  }
  assert.match(document.querySelector('[data-module=sales-kpi] .module-name').textContent,/^SPO$/);
- assert.ok(index.includes('src/vendas/sales-kpi.js?v=5')&&index.indexOf('src/vendas/sales-kpi.js?v=5')<index.indexOf('app.js?v=1.8.1-sales-spo-unlink'));
+ assert.ok(index.includes('src/vendas/sales-kpi.js?v=6')&&index.indexOf('src/vendas/sales-kpi.js?v=6')<index.indexOf('app.js?v=1.8.1-sales-spo-daily-goal'));
  assert.match(app,/openViewBeforeMaterialsV171\(name,force,spoIndicator\)/);
  assert.match(app,/salesKpiModule\?\.enter\(name,spoIndicator\)/);
- assert.match(sw,/sales-kpi\.js\?v=5/);assert.match(sw,/e\.request\.method!=='GET'/);
+ assert.match(sw,/sales-kpi\.js\?v=6/);assert.match(sw,/e\.request\.method!=='GET'/);
  assert.doesNotMatch(source,/localStorage|indexedDB|sessionStorage/);
 });
 
@@ -123,4 +123,55 @@ test('gestor cancela ou confirma a desvinculação do login selecionado',async()
  assert.equal(root.querySelector('[data-sk-form=UNLINK]'),null);
  assert.match(root.querySelector('[data-sk-form=LINK]').textContent,/piloto/);
  assert.match(root.textContent,/histórico foi preservado/);
+});
+
+test('meta diária padrão atravessa os dias, preserva exceção e não vira realizado zero',()=>{
+ const {S}=kit();
+ const base=[{metric_id:'x',month:'2027-01-01',target:50},{metric_id:'x',month:'2027-02-01',target:60}];
+ const actual=[{...row,period:'2027-02-01',actual:0,target:null},{...row,period:'2027-02-03',actual:80,target:75}];
+ const rows=S.dailyRows(actual,base,'2027-02-03');
+ const jan=rows.find(r=>r.period==='2027-01-31');
+ assert.equal(jan.target,50);
+ assert.equal(S.gap(metric,jan),null);
+ assert.match(S.card(metric,rows,'2027-01-31','DAY',true),/Sem lançamento/);
+ assert.doesNotMatch(S.card(metric,rows,'2027-01-31','DAY',true),/Fora da meta|Percentual da meta/);
+ assert.match(S.card(metric,rows,'2027-02-01','DAY',true),/Fora da meta/);
+ assert.equal(rows.find(r=>r.period==='2027-02-03').target,75);
+ assert.equal(actual[0].target,null);
+});
+
+test('gestor salva uma única meta diária no mês da data selecionada',async()=>{
+ const writes=[];
+ const {S,document}=kit({
+   FormData:class{*[Symbol.iterator](){yield ['metric_id',metric.id];yield ['target','42,5'];}}
+ });
+ const session={unit:'Filial',user:{id:'gestor'},client:{rpc:async(name,args)=>{
+   if(name==='sales_kpi_command'){writes.push(args);return {};}
+   return {data:{linked:!!args.p_profile,accounts:[{id:'rn-1',name:'RN Piloto',username:'piloto',linked:true}],metrics:[metric],results:[],daily_targets:[]}};
+ }}};
+ const app=S.create({context:()=>session,hasPermission:p=>p==='SALES_KPI_MANAGE'});
+ await app.enter('sales-kpi-manage');
+ const root=document.querySelector('#view-sales-kpi-manage [data-sk-root]');
+ assert.equal(root.querySelector('[data-sk-form=SET_DAILY_TARGET]'),null);
+ root.onclick({target:root.querySelector('[data-sk-frequency=DAY]')});
+ await new Promise(resolve=>setImmediate(resolve));
+ const date=root.querySelector('[data-sk-day]');
+ date.value='2027-02-12';root.onchange({target:date});
+ await new Promise(resolve=>setImmediate(resolve));
+ const person=root.querySelector('[data-sk-person]');
+ person.querySelector('option[value=rn-1]').selected=true;
+ root.onchange({target:person});
+ await new Promise(resolve=>setImmediate(resolve));
+ const form=root.querySelector('[data-sk-form=SET_DAILY_TARGET]');
+ assert.match(form.textContent,/Salvar para todo o mês/);
+ form.reportValidity=()=>true;
+ await root.onsubmit({target:form,preventDefault(){}});
+ assert.equal(writes.length,1);
+ const [{p_unit,p_action,p_data}]=writes;
+ assert.equal(p_unit,'Filial');
+ assert.equal(p_action,'SET_DAILY_TARGET');
+ assert.equal(p_data.period,'2027-02-01');
+ assert.equal(p_data.profile_id,'rn-1');
+ assert.equal(p_data.target,'42.5');
+ assert.ok(!Object.hasOwn(p_data,'actual'));
 });
