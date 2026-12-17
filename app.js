@@ -212,7 +212,7 @@ const viewMeta = {
   'sales-avaria-cadastro':['Avarias de Vendas','Nova solicitação com foto por produto'],
   'sales-avaria-minhas':['Minhas avarias de vendas','Acompanhe suas solicitações'],
   'sales-avaria-gestao':['Gestão de avarias de vendas','Aprovação, reprovação e auditoria'],
-  'sales-kpi-own':['Meus indicadores','Resultados, metas e evolução'],
+  'sales-kpi-own':['SPO','Resultados, metas e evolução'],
   'sales-kpi-manage':['Gerenciar indicadores','RNs, metas e lançamentos'],
   'sales-stock-validity':['Consulta de validades','Vencimento dos produtos da unidade'],
   'sales-pricing':['Escalonada Digital','Preços TTC e TTV por segmento'],
@@ -1259,6 +1259,7 @@ function applyRole(){
   document.querySelectorAll('.admin-only:not([data-permission]):not([data-permission-any])').forEach(x=>x.classList.toggle('hidden',!isAdmin()));
   document.querySelectorAll('[data-view="modulos-config"],#view-modulos-config').forEach(x=>x.classList.toggle('hidden',!isAdmin()));
   document.querySelectorAll('[data-view="home"]').forEach(x=>x.classList.toggle('hidden',isPullDriver()||profile?.role==='CARRETA_PUXADA'));
+  salesKpiModule?.syncPermissions();
   if(activeView&&$(`view-${activeView}`)?.classList.contains('hidden'))openView(isPullDriver()||profile?.role==='CARRETA_PUXADA'?'puxada-viagem':'home',true);
 }
 function setNavAreaOpen(area,open){
@@ -1282,6 +1283,7 @@ function toggleNavModule(module){
   const shouldOpen=!module.classList.contains('open');
   document.querySelectorAll('.nav-module').forEach(m=>setNavModuleOpen(m,shouldOpen&&m===module));
   saveNavNavigation();
+  if(shouldOpen&&module.dataset.module==='sales-kpi')void salesKpiModule?.loadMenu();
 }
 function setNavModuleOpen(module,open){
   if(!module)return;
@@ -1408,7 +1410,7 @@ function onHomeShortcutClick(event){
   else homeShortcutIds=homeShortcutIds.filter(id=>id!==view);
   homeShortcutsPending=true;renderHome();void syncHomeShortcuts();
 }
-function openView(name,force=false){
+function openView(name,force=false,spoIndicator=''){
   if(name==='returns-recurrence')name='returns-penalties';
   if(name==='returns-priorities')name='returns-priority-sheet';
   if(window.DISB_RETURNS?.FOLLOWUP_VIEWS?.includes(name)){returnsModule?.activateDashboardTab(name);name='returns-followup';}
@@ -1423,11 +1425,16 @@ function openView(name,force=false){
   if(activeView==='avaria-dashboard'&&activeView!==name)deliveryDamageDashboard?.leave();
   if(activeView.startsWith('fdr-')&&activeView!==name&&!fdrModule.canLeave())return;
   if(activeView.startsWith('fdr-')&&activeView!==name)fdrModule?.stop();
-  if(!force&&activeView===name){toggleSidebar(false);return;}
+  if(!force&&activeView===name){
+    if(name==='sales-kpi-own')salesKpiModule?.selectIndicator(spoIndicator,{focus:true});
+    if(name==='sales-kpi-manage'&&spoIndicator)salesKpiModule?.selectIndicator(spoIndicator,{focus:true});
+    toggleSidebar(false);return;
+  }
   if(!name.startsWith('puxada-app-'))window.DISB_PULL_INTEGRATION?.suspend();
   activeView=name; document.querySelectorAll('.view').forEach(x=>x.classList.remove('active')); v.classList.add('active');
   document.querySelectorAll('.nav-item').forEach(x=>x.classList.toggle('active',x.dataset.view===name));
   openModuleForView(name);
+  if(name.startsWith('sales-kpi-'))setNavModuleOpen(document.querySelector('[data-module=sales-kpi]'),true);
   const meta=viewMeta[name]||['Disb Gestão','']; $('topbarTitulo').textContent=meta[0];$('topbarSubtitulo').textContent=meta[1]; toggleSidebar(false);
   if(name==='home')renderHome();
   if(name==='modulos-config')renderModuleSettings();
@@ -1442,7 +1449,7 @@ function openView(name,force=false){
   if(name==='sales-avaria-cadastro')prepareSalesDamageForm();
   if(name==='sales-avaria-minhas')loadSalesDamageMy();
   if(name==='sales-avaria-gestao')loadSalesDamageManage();
-  if(name.startsWith('sales-kpi-'))void salesKpiModule?.enter(name);else salesKpiModule?.stop();
+  if(name.startsWith('sales-kpi-'))void salesKpiModule?.enter(name,spoIndicator);else salesKpiModule?.stop(true);
   if(name==='sales-stock-validity')loadStockValidity(true);
   if(name==='sales-pricing')loadSalesPricing(true);
   if(name==='rating-clients')ratingModule?.enter();
@@ -8648,6 +8655,7 @@ async function changeActiveUnit(next){
   if(hasAnyPerm('SALES_DAMAGE_VIEW_ALL,SALES_DAMAGE_REVIEW,SALES_DAMAGE_OVERRIDE,SALES_DAMAGE_POST'))await loadSalesDamageManage(true);
   if(canPull())await initPullModule();
   if(activeView)openView(activeView,true);
+  if(!activeView.startsWith('sales-kpi-')&&document.querySelector('[data-module=sales-kpi].open'))void salesKpiModule?.loadMenu();
   toast(`Unidade atual: ${activeUnit}`,'success');
 }
 
@@ -11324,8 +11332,8 @@ function bindMaterialsV171(){
 }
 
 const openViewBeforeMaterialsV171=openView;
-openView=function(name,force=false){
-  const result=openViewBeforeMaterialsV171(name,force);
+openView=function(name,force=false,spoIndicator=''){
+  const result=openViewBeforeMaterialsV171(name,force,spoIndicator);
   const view=$(`view-${name}`);
   if(view?.classList.contains('active')&&String(name).startsWith('materiais-'))materialOnViewV171(name).catch(e=>toast(materialHumanErrorV171(e),'error'));
   return result;
@@ -13061,7 +13069,7 @@ const deliveryDamageDashboard=window.DISB_DAMAGE_DASHBOARD_UI?.create({
   }
 });
 let salesKpiZipPromise=null;
-const salesKpiModule=window.DISB_SALES_KPI?.create({context:()=>({client:sb,user:authUser,unit:activeUnit}),hasPermission:hasPerm,loadZip:async()=>{
+const salesKpiModule=window.DISB_SALES_KPI?.create({context:()=>({client:sb,user:authUser,unit:activeUnit}),hasPermission:hasPerm,openIndicator:(view,id)=>{if(salesKpiModule.canLeave())openView(view,false,id);},loadZip:async()=>{
   if(window.fflate)return;
   if(!salesKpiZipPromise)salesKpiZipPromise=loadPullPdfScript('vendor/fflate.min.js').catch(err=>{salesKpiZipPromise=null;throw err;});
   await salesKpiZipPromise;

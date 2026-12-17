@@ -5,7 +5,7 @@ import vm from 'node:vm';
 import {parseHTML} from 'linkedom';
 const source=await readFile(new URL('../src/vendas/sales-kpi.js',import.meta.url),'utf8');
 function kit(){
- const {document}=parseHTML('<section id="view-sales-kpi-own"><div data-sk-root></div></section><section id="view-sales-kpi-manage"><div data-sk-root></div></section>');
+ const {document}=parseHTML('<aside><button data-view="sales-kpi-own">Visão geral</button><div data-sk-nav></div></aside><section id="view-sales-kpi-own"><h1 data-sk-title>Visão geral</h1><p data-sk-subtitle></p><div data-sk-root></div></section><section id="view-sales-kpi-manage"><div data-sk-root></div></section>');
  const ctx={document};vm.runInNewContext(source,ctx);return {S:ctx.DISB_SALES_KPI,document};
 }
 const metric={id:'x',name:'Volume',direction:'HIGHER',format:'PERCENT'};
@@ -50,9 +50,11 @@ test('ativação e navegação no módulo Vendas, cache apenas para assets',asyn
    assert.equal(document.querySelector('[data-area=vendas] [data-view=sales-kpi-'+view+']').dataset.permission,'SALES_KPI_'+perm);
    assert.equal(document.getElementById('view-sales-kpi-'+view).dataset.permission,'SALES_KPI_'+perm);
  }
- assert.ok(index.indexOf('src/vendas/sales-kpi.js?v=1')<index.indexOf('app.js?v=1.8.1-sales-kpi-daily'));
- assert.match(app,/salesKpiModule\?\.enter\(name\)/);
- assert.match(sw,/sales-kpi\.js\?v=3/);assert.match(sw,/e\.request\.method!=='GET'/);
+ assert.match(document.querySelector('[data-module=sales-kpi] .module-name').textContent,/^SPO$/);
+ assert.ok(index.includes('src/vendas/sales-kpi.js?v=4')&&index.indexOf('src/vendas/sales-kpi.js?v=4')<index.indexOf('app.js?v=1.8.1-sales-spo'));
+ assert.match(app,/openViewBeforeMaterialsV171\(name,force,spoIndicator\)/);
+ assert.match(app,/salesKpiModule\?\.enter\(name,spoIndicator\)/);
+ assert.match(sw,/sales-kpi\.js\?v=4/);assert.match(sw,/e\.request\.method!=='GET'/);
  assert.doesNotMatch(source,/localStorage|indexedDB|sessionStorage/);
 });
 
@@ -62,4 +64,33 @@ test('cartão diário usa dia exato, separa falta de lançamento e mostra evolu�
  assert.match(actual,/<strong>32%<\/strong>/);assert.match(actual,/Evolução em 7 dias/);
  assert.match(actual,/Sem comparação com o dia anterior/);assert.doesNotMatch(actual,/<line/);
  assert.match(S.card(metric,inputs,'2027-01-02','DAY'),/Sem lançamento/);
+});
+
+test('SPO mantém menu por indicador, restringe o detalhe e separa períodos',async()=>{
+ const {S,document}=kit();
+ const metrics=[metric,{...metric,id:'navigator',name:'Navegador <piloto>'}];
+ const p={unit:'Matriz',user:{id:'a'},client:{rpc:async(name,args)=>({data:{linked:true,accounts:[],metrics,results:args.p_frequency==='DAY'?[]:[{...row,period:args.p_period}]}})}};
+ let opened;const app=S.create({context:()=>p,hasPermission:perm=>perm==='SALES_KPI_OWN',openIndicator:(name,id)=>{opened=[name,id];app.selectIndicator(id);}});
+ await app.loadMenu();
+ assert.equal(document.querySelectorAll('[data-sk-link]').length,2);
+ await app.enter('sales-kpi-own');
+ const root=document.querySelector('[data-sk-root]');
+ assert.match(root.textContent,/Situação dos indicadores/);
+ assert.equal(root.querySelectorAll('[data-sk-open]').length,2);
+ document.querySelector('[data-sk-nav]').onclick({target:document.querySelector('[data-sk-link=navigator]')});
+ assert.deepEqual(opened,['sales-kpi-own','navigator']);
+ assert.equal(document.querySelector('[data-sk-title]').textContent,'Navegador <piloto>');
+ assert.equal(document.querySelector('[aria-current=page]').dataset.skLink,'navigator');
+ assert.equal(root.querySelectorAll('article.sk-metric').length,1);
+ assert.match(root.textContent,/Sem lançamento/);
+ assert.doesNotMatch(root.querySelector('article').textContent,/Volume/);
+ root.onclick({target:root.querySelector('[data-sk-frequency=DAY]')});
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.match(root.textContent,/Evolução em 7 dias/);
+ assert.equal(document.querySelectorAll('[data-sk-link]').length,2);
+ assert.equal(document.querySelector('[aria-current=page]').dataset.skLink,'navigator');
+ app.selectIndicator('');
+ assert.equal(document.querySelector('[aria-current=page]').dataset.view,'sales-kpi-own');
+ app.stop();
+ assert.equal(document.querySelectorAll('[data-sk-link]').length,0);
 });

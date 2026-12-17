@@ -1,4 +1,4 @@
-/* Painel de Indicadores: estado volátil, escopo por login/unidade, sem cache local. */
+/* SPO: estado volátil, escopo por login/unidade, sem cache local. */
 (() => {
   'use strict';
   const OWN='SALES_KPI_OWN', MANAGE='SALES_KPI_MANAGE';
@@ -35,7 +35,7 @@
     if(e?.code==='PGRST202'||/sales_kpi_(state|command|import_actuals)/i.test(m))return 'O painel ainda não está disponível no servidor.';
     return 'Não foi possível concluir. Confira a conexão e tente novamente.';
   };
-  function trend(metric,rows,month,frequency='MONTH'){
+  function trend(metric,rows,month,frequency='MONTH',expanded=false){
     const daily=frequency==='DAY';
     const months=Array.from({length:daily?7:6},(_,i)=>daily?dayOffset(month,i-6):monthOffset(month,i-5));
     const byMonth=new Map(rows.map(r=>[daily?r.period:r.period.slice(0,7),r]));
@@ -45,29 +45,51 @@
     const y=v=>min===max?30:53-46*((Number(v)-min)/(max-min)); const x=i=>15+i*(daily?250/6:50);
     const points=(key)=>values.map((r,i)=>r?.[key]!=null?[x(i),y(r[key])]:null);
     const series=(key,cls)=>points(key).map((p,i,a)=>!p?'':(a[i-1]?'<line x1="'+a[i-1][0]+'" y1="'+a[i-1][1]+'" x2="'+p[0]+'" y2="'+p[1]+'"/>':'')+'<circle cx="'+p[0]+'" cy="'+p[1]+'" r="2.7"/>').join('');
-    const plot=populated.length?'<svg class="sk-graph" viewBox="0 0 280 60" aria-hidden="true"><g class="sk-target">'+series('target')+'</g><g class="sk-actual">'+series('actual')+'</g></svg><p class="sk-key"><span>● Realizado</span><span>◌ Meta</span></p>':'';
-    return '<details class="sk-history"><summary>'+ (daily?'Evolução em 7 dias':'Evolução em 6 meses')+'</summary>'+plot+
+    const plot=(expanded?populated.length>1:populated.length>0)?'<div class="sk-trend-chart"><svg class="sk-graph" viewBox="0 0 280 60" aria-hidden="true"><g class="sk-target">'+series('target')+'</g><g class="sk-actual">'+series('actual')+'</g></svg><p class="sk-key"><span>Realizado</span><span>Meta</span></p></div>':'';
+    return '<details class="sk-history"'+(expanded?' open':'')+'><summary>'+ (daily?'Evolução em 7 dias':'Evolução em 6 meses')+'</summary><div class="sk-trend-body'+(plot?' sk-has-plot':'')+'">'+plot+
       '<div class="sk-trend-wrap"><table><thead><tr><th scope="col">'+(daily?'Dia':'Mês')+'</th><th scope="col">Realizado</th><th scope="col">Meta</th></tr></thead><tbody>'+
-      values.map((r,i)=>'<tr><th scope="row">'+esc(daily?dayLabel(months[i]):monthLabel(months[i],true)+'/'+months[i].slice(0,4))+'</th><td>'+esc(format(r?.actual,metric.format))+'</td><td>'+esc(format(r?.target,metric.format))+'</td></tr>').join('')+'</tbody></table></div></details>';
+      values.map((r,i)=>'<tr><th scope="row">'+esc(daily?dayLabel(months[i]):monthLabel(months[i],true)+'/'+months[i].slice(0,4))+'</th><td>'+esc(format(r?.actual,metric.format))+'</td><td>'+esc(format(r?.target,metric.format))+'</td></tr>').join('')+'</tbody></table></div></div></details>';
   }
-  function card(metric,all,month,frequency='MONTH'){
+  const icon=(d)=>'<svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="'+d+'"/></svg>';
+  const chartIcon=icon('M3 17l6-6 4 4 7-8m-5 0h5v5');
+  const arrowIcon=icon('M9 6l6 6-6 6');
+  const rowFor=(rows,metric,selected,daily)=>rows.find(r=>r.metric_id===metric.id&&(daily?r.period:r.period.slice(0,7))===selected);
+  const metricStatus=(metric,row)=>{
+    const amount=gap(metric,row);
+    return !row?['missing','Sem lançamento']:amount==null?['missing','Sem meta cadastrada']:amount>0?['gap','Fora da meta']:['ok','Meta atingida'];
+  };
+  const badge=(signal)=>'<span class="sk-pill sk-'+signal[0]+'">'+signal[1]+'</span>';
+  function overview(metrics,rows,selected,daily){
+    const entries=metrics.map(m=>({m,r:rowFor(rows,m,selected,daily)})).map(v=>({...v,status:metricStatus(v.m,v.r)}));
+    const totals=[['ok','Na meta'],['gap','Fora da meta'],['missing','Sem meta ou resultado']].map(([key,label])=>({key,label,n:entries.filter(e=>e.status[0]===key).length}));
+    return '<section class="sk-overview sk-surface" aria-labelledby="sk-overview-title"><h2 id="sk-overview-title">Situação dos indicadores</h2>'+
+      '<div class="sk-status-strip" aria-hidden="true">'+totals.filter(o=>o.n).map(o=>'<span class="sk-segment-'+o.key+'" style="flex-grow:'+o.n+'"></span>').join('')+'</div>'+
+      '<ul class="sk-overview-legend">'+totals.map(o=>'<li><i class="sk-segment-'+o.key+'" aria-hidden="true"></i><strong>'+o.n+'</strong> '+o.label+'</li>').join('')+'</ul></section>'+
+      '<section class="sk-overview sk-surface" aria-labelledby="sk-indicators-title"><h2 id="sk-indicators-title">Indicadores</h2><ul class="sk-index">'+entries.map(({m,r,status})=>
+        '<li><button type="button" data-sk-open="'+esc(m.id)+'"><span class="sk-index-label">'+chartIcon+'<strong>'+esc(m.name)+'</strong></span>'+
+        '<span class="sk-index-value">'+esc(format(r?.actual,m.format))+'</span>'+badge(status)+arrowIcon+'</button></li>').join('')+'</ul></section>';
+  }
+  function card(metric,all,month,frequency='MONTH',focused=false){
     const daily=frequency==='DAY';
     const rows=all.filter(r=>r.metric_id===metric.id);
     const period=r=>daily?r.period:r.period.slice(0,7);
     const row=rows.find(r=>period(r)===month),prior=rows.find(r=>period(r)===(daily?dayOffset(month,-1):monthOffset(month,-1)));
     const amount=gap(metric,row),delta=change(row,prior);
-    const signal=!row?['missing','Sem lançamento']:amount==null?['missing','Sem meta cadastrada']:amount>0?['gap','Fora da meta']:['ok','Meta atingida'];
+    const signal=metricStatus(metric,row);
     const previous=daily?'dia anterior':'mês anterior';
     const deltaLabel=(daily?month===dayNow():month===monthNow())&&row?(daily?'Dia em andamento.':'Mês em andamento.')+' Comparação após o fechamento.':delta==null?'Sem comparação com o '+previous:(delta>0?'+':'')+format(delta,metric.format,true)+' vs. '+previous;
     const updated=row?.updated_at?new Date(row.updated_at).toLocaleDateString('pt-BR',{timeZone:'America/Fortaleza'}):null;
-    return '<article class="sk-metric"><header><h2>'+esc(metric.name)+'</h2><span class="sk-pill sk-'+signal[0]+'">'+signal[1]+'</span></header>'+
-      '<div class="sk-real"><small>REALIZADO</small><strong>'+esc(format(row?.actual,metric.format))+'</strong></div>'+
-      '<dl><div><dt>Meta</dt><dd>'+esc(format(row?.target,metric.format))+'</dd></div><div><dt>Gap para a meta</dt><dd>'+esc(format(amount,metric.format,true))+'</dd></div></dl>'+
-      '<p class="sk-delta">'+esc(deltaLabel)+'</p>'+trend(metric,rows,month,frequency)+(updated?'<small class="sk-date">Lançamento atualizado em '+esc(updated)+'</small>':'')+'</article>';
+    const pct=row?.target!=null&&Number(row.target)>0&&Number(row.actual)>=0&&metric.direction==='HIGHER'?Number(row.actual)/Number(row.target)*100:null;
+    const bar=focused&&pct!=null?'<div class="sk-progress"><div><span>Percentual da meta</span><strong>'+esc(format(pct,'PERCENT'))+'</strong></div>'+
+      '<div class="sk-meter" aria-hidden="true"><i class="sk-segment-'+signal[0]+'" style="width:'+Math.min(100,pct)+'%"></i></div></div>':'';
+    return '<article class="sk-metric'+(focused?' sk-detail':'')+'"><header><h2>'+(focused?'Desempenho no período':esc(metric.name))+'</h2>'+badge(signal)+'</header>'+
+      '<div class="sk-detail-values"><div class="sk-real"><small>REALIZADO</small><strong>'+esc(format(row?.actual,metric.format))+'</strong></div>'+
+      '<dl><div><dt>Meta</dt><dd>'+esc(format(row?.target,metric.format))+'</dd></div><div><dt>Gap para a meta</dt><dd>'+esc(format(amount,metric.format,true))+'</dd></div></dl></div>'+
+      bar+'<p class="sk-delta">'+esc(deltaLabel)+'</p>'+trend(metric,rows,month,frequency,focused)+(updated?'<small class="sk-date">Lançamento atualizado em '+esc(updated)+'</small>':'')+'</article>';
   }
   const option=(v,label,selected)=>'<option value="'+esc(v)+'" '+(v===selected?'selected':'')+'>'+esc(label)+'</option>';
-  function create({context,hasPermission,loadZip}){
-    let root=null, view='', month='', profile='', metric='', data=null, seq=0, busy=null, notice='', batch=null, frequency='MONTH', day='';
+  function create({context,hasPermission,loadZip,openIndicator}){
+    let root=null, view='', month='', profile='', metric='', data=null, seq=0, busy=null, notice='', batch=null, frequency='MONTH', day='', focused='', catalog=[], menuType='', menuKey='', menuSeq=0, menuPending=false;
     const daily=()=>frequency==='DAY';
     const period=()=>daily()?day:month+'-01';
     const selected=()=>daily()?day:month;
@@ -77,6 +99,69 @@
     const message=(s,type='status')=>{const box=root?.querySelector('[data-sk-status]');if(box){box.textContent=s;box.dataset.kind=type;}};
     const guard=()=>!!context().user?.id&&!!context().unit&&hasPermission(manage()?MANAGE:OWN);
     const setDisabled=state=>root?.querySelectorAll('button,input,select').forEach(control=>{control.disabled=state;});
+    const scopeKey=()=>{const c=context();return (c.user?.id||'')+'|'+c.unit;};
+    const nav=()=>document.querySelector('[data-sk-nav]');
+    const title=()=>document.querySelector('#view-sales-kpi-own [data-sk-title]');
+    const navView=()=>manage()||menuType==='MANAGE'?'sales-kpi-manage':'sales-kpi-own';
+    function drawNav(){
+      const el=nav();if(!el)return;
+      const selectedId=focused;
+      const canRead=menuType&&hasPermission(menuType==='MANAGE'?MANAGE:OWN);
+      const entries=canRead&&menuKey===scopeKey()?catalog:[];
+      const html=entries.map(m=>'<button type="button" class="nav-item sk-nav-item'+(view&&selectedId===m.id?' active':'')+'" data-sk-link="'+esc(m.id)+'"'+
+        (view&&selectedId===m.id?' aria-current="page"':'')+'>'+chartIcon+'<b>'+esc(m.name)+'</b></button>').join('');
+      if(el._skHtml!==html){el.innerHTML=html;el._skHtml=html;}
+      el.onclick=e=>{
+        const id=e.target.closest('[data-sk-link]')?.dataset.skLink;
+        if(id&&entries.some(m=>m.id===id)&&!busy&&openIndicator&&scopeKey()===menuKey&&hasPermission(navView()==='sales-kpi-manage'?MANAGE:OWN))openIndicator(navView(),id);
+      };
+      const general=el.parentElement?.querySelector('[data-view=sales-kpi-own]');
+      if(general){
+        const active=view==='sales-kpi-own'&&!focused;
+        general.classList.toggle('active',active);
+        if(active)general.setAttribute('aria-current','page');else general.removeAttribute('aria-current');
+      }
+    }
+    function clearMenu(){
+      menuSeq++;menuKey='';menuType='';catalog=[];menuPending=false;drawNav();
+    }
+    function syncPermissions(){
+      if(menuType&&!hasPermission(menuType==='MANAGE'?MANAGE:OWN))clearMenu();
+    }
+    function setCatalog(metrics,type){
+      menuSeq++;menuKey=scopeKey();menuType=type;catalog=metrics;menuPending=false;drawNav();
+    }
+    async function loadMenu(){
+      const c=context(),key=scopeKey(),type=hasPermission(MANAGE)?'MANAGE':hasPermission(OWN)?'OWN':'';
+      if(!c.user?.id||!c.unit||!type){clearMenu();return;}
+      if(view){drawNav();return;}
+      if(menuPending&&menuKey===key&&menuType===type)return;
+      if(menuKey!==key||menuType!==type)clearMenu();
+      const op=++menuSeq;menuKey=key;menuType=type;menuPending=true;
+      try{
+        const {data:response,error}=await c.client.rpc('sales_kpi_state',{p_unit:c.unit,p_period:monthNow()+'-01',p_profile:null,p_manage:type==='MANAGE',p_frequency:'MONTH'});
+        if(op!==menuSeq||key!==scopeKey()||!hasPermission(type==='MANAGE'?MANAGE:OWN))return;
+        if(error)throw error;
+        setCatalog(response.metrics,type);
+      }catch(e){
+        if(op===menuSeq&&key===scopeKey()){menuPending=false;if(e?.code==='42501'||/FORBIDDEN/.test(e?.message||''))clearMenu();}
+      }
+    }
+    function selectIndicator(id,{focus=false}={}){
+      if(!root||!guard()||busy)return;
+      const entries=data?.metrics||(menuKey===scopeKey()?catalog:[]);
+      if(id&&!entries.some(m=>m.id===id))return;
+      if(manage()){
+        if(!id)return;
+        metric=id;focused=id;
+        const picker=root.querySelector('[data-sk-form=SAVE_RESULT] select');
+        if(picker){picker.value=id;resultFields();if(focus)picker.focus();}
+        drawNav();
+      }else{
+        focused=id;render();
+        if(focus)title()?.focus({preventScroll:true});
+      }
+    }
     function resultFields(){
       const form=root?.querySelector('[data-sk-form=SAVE_RESULT]');if(!form)return;
       const row=data.results.find(r=>r.metric_id===metric&&r.period===period());
@@ -184,20 +269,31 @@
     function render(){
       if(!root)return;
       const rows=data?.results||[];
+      const definitions=data?.metrics||(menuKey===scopeKey()&&menuType==='OWN'&&!manage()?catalog:[]);
       if(data&&!data.metrics.some(m=>m.id===metric))metric=data.metrics[0]?.id||'';
-      const cards=data?.linked?(manage()?data.metrics.filter(m=>rows.some(r=>r.metric_id===m.id)):data.metrics):[];
-      root.innerHTML='<p class="sk-scope">'+esc(context().unit)+'</p>'+
-        '<div class="sk-segments" aria-label="Visualização">'+
+      if(data&&focused&&!definitions.some(m=>m.id===focused))focused='';
+      const definition=definitions.find(m=>m.id===focused);
+      const ownTitle=!manage()?title():null;
+      if(ownTitle)ownTitle.textContent=definition?.name||'Visão geral';
+      const subtitle=!manage()?document.querySelector('#view-sales-kpi-own [data-sk-subtitle]'):null;
+      if(subtitle)subtitle.textContent=definition?'Acompanhe o realizado, a meta e a evolução.':'Resultados, metas e evolução dos seus indicadores.';
+      const periodName=daily()?dayLabel(day):monthLabel(month);
+      const cards=data?.linked&&manage()?definitions.filter(m=>rows.some(r=>r.metric_id===m.id)):[];
+      const ownResult=data&&(!data.linked?blank('SPO ainda não vinculado','Peça à gestão para vincular o seu login nesta unidade.'):
+        !definitions.length?blank('Nenhum indicador cadastrado','Os indicadores da unidade aparecerão aqui assim que forem cadastrados.'):
+        definition?card(definition,rows,selected(),frequency,true):overview(definitions,rows,selected(),daily()));
+      root.innerHTML='<div class="sk-toolbar'+(manage()?'':' sk-surface')+'"><div class="sk-toolbar-head"><p class="sk-scope">'+esc(context().unit)+'</p>'+
+        (!manage()&&definitions.length?'<label class="sk-mobile-selector">Indicador<select data-sk-picker>'+option('','Visão geral',focused)+definitions.map(m=>option(m.id,m.name,focused)).join('')+'</select></label>':'')+'</div>'+
+        '<div class="sk-toolbar-fields"><div class="sk-segments" role="group" aria-label="Visualização">'+
         '<button type="button" class="btn secondary" data-sk-frequency="MONTH" aria-pressed="'+(!daily())+'">Mensal</button>'+
         '<button type="button" class="btn secondary" data-sk-frequency="DAY" aria-pressed="'+daily()+'">Diário</button></div>'+
         '<div class="sk-filters"><label>'+(daily()?'Data <input data-sk-day type="date" value="'+day+'" min="2020-01-01" max="2100-12-31"':'Competência <input data-sk-month type="month" value="'+month+'" min="2020-01" max="2100-12"')+' required></label>'+
         (manage()&&data?'<label>RN vinculado<select data-sk-person>'+option('','Selecione um RN',profile)+data.accounts.filter(a=>a.linked).map(a=>option(a.id,a.name+' ('+a.username+')',profile)).join('')+'</select></label>':'')+
-        '<button class="btn secondary" type="button" data-sk-refresh>Atualizar</button></div>'+
+        '<button class="btn secondary" type="button" data-sk-refresh>Atualizar</button></div></div></div>'+
         '<p data-sk-status role="status" aria-live="polite"></p>'+
-        (data&&manage()?management():'')+
-        (cards.length?'<div class="sk-section-title"><h2>'+(daily()?'Resultado do dia':'Resultado do mês')+'</h2><span>'+esc(daily()?dayLabel(day):monthLabel(month))+'</span></div><div class="sk-results">'+cards.map(m=>card(m,rows,selected(),frequency)).join('')+'</div>':
-          data?(manage()&&!profile?blank('Selecione um RN','Vincule um login se ele ainda não estiver na lista.'):!data.linked?blank('Painel ainda não vinculado','Peça à gestão para vincular o seu login nesta unidade.'):blank('Sem lançamentos no período','Os resultados aparecem aqui depois que a gestão os registrar.')):'');
-      resultFields();
+        (manage()?((data?management():'')+(cards.length?'<div class="sk-section-title"><h2>'+(daily()?'Resultado do dia':'Resultado do mês')+'</h2><span>'+esc(periodName)+'</span></div><div class="sk-results">'+cards.map(m=>card(m,rows,selected(),frequency)).join('')+'</div>':
+          data?(profile?blank('Sem lançamentos no período','Os resultados aparecem aqui depois que forem registrados.'):blank('Selecione um RN','Vincule um login se ele ainda não estiver na lista.')):'')):(ownResult||''));
+      resultFields();drawNav();
     }
     async function load(){
       const op=++seq,id=identity();data=null;batch=null;render();
@@ -207,8 +303,11 @@
       try{
         const {data:loaded,error}=await context().client.rpc('sales_kpi_state',args);if(error)throw error;
         if(op!==seq||id!==identity()||!guard())return;
-        data=loaded;render();message(notice);notice='';
-      }catch(e){if(op===seq&&id===identity())message(statusText(e),'error');}
+        data=loaded;setCatalog(loaded.metrics,manage()?'MANAGE':'OWN');render();message(notice);notice='';
+      }catch(e){if(op===seq&&id===identity()){
+        if(e?.code==='42501'||/FORBIDDEN/.test(e?.message||'')){clearMenu();focused='';render();}
+        message(statusText(e),'error');
+      }}
     }
     async function submit(event){
       const form=event.target.closest('[data-sk-form]');
@@ -243,6 +342,7 @@
         if(busy)return;
         const mode=e.target.closest('[data-sk-frequency]')?.dataset.skFrequency;
         if(mode&&mode!==frequency){frequency=mode;void load();return;}
+        const item=e.target.closest('[data-sk-open]');if(item){selectIndicator(item.dataset.skOpen,{focus:true});return;}
         if(e.target.closest('[data-sk-refresh]'))void load();
         if(e.target.closest('[data-sk-model]'))void bulk('model');
         if(e.target.closest('[data-sk-check]'))void bulk('check');
@@ -250,6 +350,7 @@
       };
       el.onchange=e=>{
         if(busy)return;
+        if(e.target.matches('[data-sk-picker]')){selectIndicator(e.target.value,{focus:true});return;}
         if(e.target.matches('[data-sk-file]')){batch=null;batchMessage('Confira o arquivo antes de importar.');}
         if(e.target.matches('[data-sk-day]')){
           if(!validDay(e.target.value)){e.target.value=day;message('Informe uma data válida.','error');return;}
@@ -260,20 +361,23 @@
           month=e.target.value;void load();
         }
         if(e.target.matches('[data-sk-person]')){profile=e.target.value;void load();}
-        if(e.target.matches('[name=metric_id]')){metric=e.target.value;resultFields();}
+        if(e.target.matches('[name=metric_id]')){metric=e.target.value;focused=metric;resultFields();drawNav();}
       };
     }
-    function stop(){
-      seq++;busy=null;notice='';data=null;batch=null;profile='';metric='';view='';
+    function stop(keepMenu=false){
+      seq++;busy=null;notice='';data=null;batch=null;profile='';metric='';focused='';view='';
       if(root){root.onsubmit=root.onchange=root.onclick=null;root.replaceChildren();}
       root=null;
+      if(!keepMenu)clearMenu();else drawNav();
+      const ownTitle=title();if(ownTitle)ownTitle.textContent='Visão geral';
     }
-    async function enter(name){
-      stop();view=name;month=monthNow();day=dayNow();frequency='MONTH';
+    async function enter(name,id=''){
+      stop(true);menuSeq++;menuPending=false;view=name;month=monthNow();day=dayNow();frequency='MONTH';
+      focused=id;if(manage())metric=id;
       root=document.getElementById('view-'+name)?.querySelector('[data-sk-root]');
-      if(root){bind(root);await load();}
+      if(root){bind(root);await load();if(id&&!manage()&&view===name&&focused===id)title()?.focus({preventScroll:true});}
     }
-    return {enter,stop,canLeave:()=>!busy};
+    return {enter,stop,loadMenu,syncPermissions,selectIndicator,canLeave:()=>!busy};
   }
   globalThis.DISB_SALES_KPI={OWN,MANAGE,create,gap,change,cleanNumber,monthOffset,card};
 })();

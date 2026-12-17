@@ -39,6 +39,8 @@ before(async()=>{
  await db.exec(await readFile(new URL(migration,files),'utf8'));
  const bulk=(await readdir(files)).find(x=>x.endsWith('_sales_indicator_bulk.sql'));
  await db.exec(await readFile(new URL(bulk,files),'utf8'));
+ const navigation=(await readdir(files)).find(x=>x.endsWith('_sales_kpi_spo_catalog.sql'));
+ await db.exec(await readFile(new URL(navigation,files),'utf8'));
  await q("insert into user_permissions values($1,'SALES_KPI_MANAGE',true)",[manager]);
  await identity(admin);
  await link(a);await link(b);await link(a,B);
@@ -148,6 +150,21 @@ test('diário: lançamento e lote preservam mensal no dia 1, leem sete dias e n�
  assert.equal((await state(B,null,false,'2027-01-03','DAY')).results.length,0);
  await assert.rejects(()=>bulkCall(requests,false,A,'DAY'),/FORBIDDEN/);
 });
+test('catálogo do SPO aparece sem lançamento e é estável por frequência e unidade',async()=>{
+ await identity(manager);await metric('Navegador');
+ await identity(b);
+ const daily=await state(A,a,false,'2027-01-17','DAY'), monthly=await state();
+ assert.deepEqual(daily.metrics,monthly.metrics);
+ assert.deepEqual(daily.metrics.map(m=>m.name),['Devolução','Navegador','Volume']);
+ assert.deepEqual(daily.results,[]);
+ assert.deepEqual(daily.accounts,[]);
+ assert.deepEqual(monthly.results.filter(r=>r.period===P).map(r=>r.actual).sort((x,y)=>x-y),[0,93]);
+ await identity(a);
+ assert.deepEqual((await state(B,null,false,'2027-01-17','DAY')).metrics.map(m=>m.name),['Volume']);
+ await identity(c);
+ assert.deepEqual((await state(B,null,false,'2027-01-17','DAY')).metrics,[]);
+});
+
 test('revogação e inativação impedem novas leituras',async()=>{
  await db.exec('reset role');await q("insert into user_permissions values($1,'SALES_KPI_OWN',false)",[a]);
  await q('update profiles set active=false where id=$1',[b]);

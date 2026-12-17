@@ -51,7 +51,7 @@
 
   <link rel="stylesheet" href="src/escala/vacations.css?v=1.8.1-rest-admission-20261211">
   <link rel="stylesheet" href="src/avarias/damage-list.css?v=1.8.1-cards-v5">
-  <link rel="stylesheet" href="src/vendas/sales-kpi.css?v=3">
+  <link rel="stylesheet" href="src/vendas/sales-kpi.css?v=4">
 </head>
 <body>
   <section id="loginScreen" class="login-screen">
@@ -197,9 +197,10 @@
         <button type="button" class="nav-area-toggle" aria-expanded="false"><span class="area-icon">$</span><span class="area-name">Vendas</span><span class="area-chevron">⌄</span></button>
         <div class="nav-area-items">
           <div class="nav-module" data-module="sales-kpi" data-permission-any="SALES_KPI_OWN,SALES_KPI_MANAGE">
-            <button type="button" class="nav-module-toggle" aria-expanded="false"><span class="module-icon" aria-hidden="true">▥</span><span class="module-name">Painel de Indicadores</span><span class="module-chevron">⌄</span></button>
+            <button type="button" class="nav-module-toggle" aria-expanded="false"><span class="module-icon" aria-hidden="true">▥</span><span class="module-name">SPO</span><span class="module-chevron">⌄</span></button>
             <div class="nav-module-items">
-              <button class="nav-item" data-view="sales-kpi-own" data-permission="SALES_KPI_OWN"><span aria-hidden="true">◫</span>Meus indicadores</button>
+              <button class="nav-item" data-view="sales-kpi-own" data-permission="SALES_KPI_OWN"><span aria-hidden="true">◫</span>Visão geral</button>
+              <div data-sk-nav aria-label="Indicadores do SPO"></div>
               <button class="nav-item" data-view="sales-kpi-manage" data-permission="SALES_KPI_MANAGE"><span aria-hidden="true">＋</span>Gerenciar indicadores</button>
             </div>
           </div>
@@ -774,11 +775,11 @@
       </section>
 
       <section id="view-sales-kpi-own" class="view" data-permission="SALES_KPI_OWN">
-        <div class="page-head"><div><div class="breadcrumb">Vendas / Painel de Indicadores</div><h1>Meus indicadores</h1><p>Acompanhe seu resultado, sua meta e o que falta para chegar lá.</p></div><span class="page-chip sales">VENDAS</span></div>
+        <div class="page-head"><div><div class="breadcrumb">Vendas / SPO</div><h1 data-sk-title tabindex="-1">Visão geral</h1><p data-sk-subtitle>Resultados, metas e evolução dos seus indicadores.</p></div><span class="page-chip sales">SPO</span></div>
         <div class="sk-panel" data-sk-root></div>
       </section>
       <section id="view-sales-kpi-manage" class="view" data-permission="SALES_KPI_MANAGE">
-        <div class="page-head"><div><div class="breadcrumb">Vendas / Painel de Indicadores</div><h1>Gerenciar indicadores</h1><p>Vincule os RNs e registre as metas e os resultados de cada mês.</p></div><span class="page-chip sales manager">GESTÃO</span></div>
+        <div class="page-head"><div><div class="breadcrumb">Vendas / SPO</div><h1>Gerenciar indicadores</h1><p>Vincule os RNs, cadastre indicadores e registre metas e resultados diários ou mensais.</p></div><span class="page-chip sales manager">GESTÃO</span></div>
         <div class="sk-panel" data-sk-root></div>
       </section>
 
@@ -1876,8 +1877,8 @@
 <script src="src/estoque/fefo-reports.js?v=1.8.1-fefo-reports"></script>
 <script src="src/puxada/pull-cycle-delete.js?v=1.7.110-pull-cycle-delete"></script>
 <script src="src/estoque/materials-workspace.js?v=1.8.1-materials-workspace"></script>
-<script src="src/vendas/sales-kpi-import.js?v=2"></script>
-<script src="src/vendas/sales-kpi.js?v=3"></script>
-<script src="app.js?v=1.8.1-sales-kpi-daily"></script>
+<script src="src/vendas/sales-kpi-import.js?v=3"></script>
+<script src="src/vendas/sales-kpi.js?v=4"></script>
+<script src="app.js?v=1.8.1-sales-spo"></script>
 </body>
 </html>
