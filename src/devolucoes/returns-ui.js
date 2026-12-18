@@ -223,7 +223,7 @@
    const statusBadge=audit?'<span class="rt-detail-badge rt-detail-badge-ok">● Auditada</span>':'<span class="rt-detail-badge rt-detail-badge-pending">● Pendente</span>';
    const updatedText=audit?`Atualizado por ${E(audit.updated_by_name||'Não informado')} · ${E(audit.updated_at?new Date(audit.updated_at).toLocaleString('pt-BR'):'')}`:'';
    adapter.modal({
-    title:`Detalhes da devolução ${statusBadge}`,
+    title:'Detalhes da devolução',
     subtitle:`PDV ${r.customer_code} · ${r.customer_name||'Não informado'} · ${date(r.operation_date)}`,
     html:`<div class="rt-workspace rt-return-detail">
      <div class="rt-detail-card">
@@ -238,8 +238,8 @@
       <div class="rt-detail-card"><small>Aviso do motorista</small>${monitor?`<strong>${E(monitor.driver_reason)}</strong><span>${E(monitor.driver_treatment||'Sem tratativa registrada')}</span>`:'<span class="rt-detail-warn">ⓘ Não informada no Monitoramento</span>'}</div>
      </div>
      <div class="rt-detail-audit">
-      <div class="rt-detail-audit-head"><strong>Auditoria da devolução</strong>${updatedText?`<small>${updatedText}</small>`:''}</div>
-      <div class="rt-detail-audit-body">${audit?`${auditSummary(audit)}<div class="rt-detail-audit-actions">${button('history','Consultar histórico',`data-id="${E(audit.id)}"`)}</div>`:'<span class="rt-pending-label">Pendente de auditoria</span>'}</div>
+      <div class="rt-detail-audit-head"><strong>Auditoria da devolução ${statusBadge}</strong>${updatedText?`<small>${updatedText}</small>`:''}</div>
+      <div class="rt-detail-audit-body">${audit?auditSummary(audit):'<span class="rt-pending-label">Pendente de auditoria</span>'}</div>
      </div>
     </div>`
    });
