@@ -262,8 +262,10 @@
     const fresh=rows.filter(r=>{const age=registrationAge(r);return age!==null&&age<=60;});
     return {rows,audits,totals:t,newCustomers:{rows:occurrences(fresh),clients:clientGroups(fresh),totals:totals(fresh),unknown:unique(rows.filter(r=>registrationAge(r)===null))},clients:clientGroups(rows),cities:grouped(rows,'city'),drivers:grouped(rows,'driver'),helpers:grouped(helperRows,'helper'),drop:grouped(rows.filter(r=>r.is_drop===true),'driver'),dropUnknown:rows.filter(r=>r.is_drop==null).length,sellers:grouped(rows,'seller'),reasons:grouped(reasons,'reason'),weekdays:grouped(rows,r=>['Domingo','Segunda-feira','Terça-feira','Quarta-feira','Quinta-feira','Sexta-feira','Sábado'][new Date(r.operation_date+'T12:00:00Z').getUTCDay()]),daily,recurrence,largest:occurrences(rows).sort((a,b)=>b.amount_cents-a.amount_cents).slice(0,10),counts,reversal_rate:ratio(counts.REVERTIDO,counts.REVERTIDO+counts.DEVOLVIDO+counts.PARCIAL),reversal_all:ratio(counts.REVERTIDO,audits.length),driverReasons:grouped(audits.map(r=>({...r,reason:r.driver_reason,amount_cents:r.order_amount_cents})),'reason'),clientReasons:grouped(audits.map(r=>({...r,reason:r.client_reason||'Sem auditoria do cliente',amount_cents:r.order_amount_cents})),'reason'),reasonMatrix:[...matrix.values()].sort((a,b)=>b.count-a.count),route:{days:routes.length,missingDates,scoped,planned_outlets:plannedOutlets,planned_hl:plannedHl,outlet_rate:scoped||missingDates.length||!routes.length?null:ratio(t.outlets,plannedOutlets),hl_rate:scoped||missingDates.length||!routes.length?null:ratio(t.volume_hl,plannedHl)}};
   }
-  function rlpAnalysis(snapshot,from,to,recurrenceCount=2){
+  function rlpAnalysis(snapshot,from,to,recurrenceCount=2,unit=''){
     if(!Number.isSafeInteger(recurrenceCount)||recurrenceCount<1)throw Error('A quantidade de devoluções deve ser um inteiro positivo.');
+    const isFilial=/\bfilial\b/i.test(String(unit||''));
+    const hlGoal=isFilial?0.0115:0.0177,outletGoal=isFilial?0.0191:0.0181;
     const analysis=analytics(snapshot,{from,to}),cases=(snapshot.cases||[]).filter(row=>(!from||row.operation_date>=from)&&(!to||row.operation_date<=to)),auditByOccurrence=new Map(cases.map(row=>[customerDay(row),row]));
     const events=occurrences(analysis.rows).map(row=>{const audit=auditByOccurrence.get(customerDay(row));return {...row,driver_treatment:text(row.driver_treatment)||text(audit?.driver_treatment),reason:reasonLabel(row.reason||audit?.driver_reason)};}),byOccurrence=new Map(events.map(row=>[customerDay(row),row]));
     const routes=(snapshot.routes||[]).filter(row=>(!from||row.operation_date>=from)&&(!to||row.operation_date<=to));
@@ -296,8 +298,8 @@
     }).filter(row=>row.count===recurrenceCount).sort((a,b)=>a.customer_name.localeCompare(b.customer_name,'pt-BR')||a.customer_code.localeCompare(b.customer_code,'pt-BR',{numeric:true}));
     return {
       summary:{
-        total_hl:totalHl,returned_hl:analysis.totals.volume_hl,hl_rate:analysis.route.hl_rate,hl_goal:0.0177,
-        total_outlets:totalOutlets,returned_outlets:analysis.totals.outlets,outlet_rate:analysis.route.outlet_rate,outlet_goal:0.0181,
+        total_hl:totalHl,returned_hl:analysis.totals.volume_hl,hl_rate:analysis.route.hl_rate,hl_goal:hlGoal,
+        total_outlets:totalOutlets,returned_outlets:analysis.totals.outlets,outlet_rate:analysis.route.outlet_rate,outlet_goal:outletGoal,
         missing_dates:analysis.route.missingDates
       },
       reasons:reasonRows,audited,recurring

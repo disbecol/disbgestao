@@ -153,7 +153,7 @@
    return `<form class="rt-filters rt-filter-card" data-rt-filter-form><div class="rt-filter-heading"><strong>Período da apresentação</strong><div class="rt-period-presets" aria-label="Períodos rápidos">${button('period','Esta semana','data-period="week"')}${button('period','Este mês','data-period="month"')}${button('period','Últimos 30 dias','data-period="30"')}</div></div><div class="rt-filter-main rt-rlp-period-main">${field('De','from',filter.from,'type="date" required')}${field('Até','to',filter.to,'type="date" required')}<div class="rt-filter-buttons"><button class="btn primary" type="submit" ${busy?'disabled':''}>Aplicar período</button>${button('clear-filter','Limpar')}</div></div><p class="rt-filter-applied">Consulta aplicada: <strong>${date(filter.from)} a ${date(filter.to)}</strong> · ${E(selectedRlpUnit()||'Unidade não disponível')}</p></form>`;
   }
   function rlpView(){
-   const result=snapshot?R.rlpAnalysis(snapshot,filter.from,filter.to,rlpCount):null,s=result?.summary;
+   const result=snapshot?R.rlpAnalysis(snapshot,filter.from,filter.to,rlpCount,selectedRlpUnit()):null,s=result?.summary;
    const recurrenceResult=rlpRecurrenceSnapshot?R.rlpAnalysis(rlpRecurrenceSnapshot,rlpRecurrence.from,rlpRecurrence.to,rlpCount):null;
    const recurrenceRows=(recurrenceResult?.recurring||[]).map(row=>{
     const history=table(['Data','Motivo','Tratativa','Valor','Início do bloqueio','Fim do bloqueio'],row.events.map(event=>[
@@ -173,7 +173,7 @@
    const audited=table(['Data','Mapa','Cód. cliente','Nome','Cidade','Valor','Volume','Motivo','Vendedor','Tratativa'],result.audited.map(row=>[
     date(row.operation_date),E(row.map_number||'—'),E(row.customer_code),E(row.customer_name||'Não informado'),E(row.city||'Não informada'),money(row.amount_cents),num(row.volume_hl),E(row.reason||'Não informado'),E(row.seller||'Não informado'),E(row.driver_treatment||'—')
    ]),{page,paginate:true,className:'rt-rlp-audited-table'});
-   const note=s.missing_dates.length?`Não foi possível calcular os percentuais porque faltam totais de rota em: ${s.missing_dates.map(date).join(', ')}.`:s.total_hl===null||s.total_outlets===null?'A base de totais da rota não está disponível para este período.':s.total_hl===0||s.total_outlets===0?'Os percentuais não são calculados quando o total da rota é zero.':'Percentuais calculados como devolvido ÷ total. Metas fixas da apresentação: HL 1,77% e PDV 1,81%.';
+   const note=s.missing_dates.length?`Não foi possível calcular os percentuais porque faltam totais de rota em: ${s.missing_dates.map(date).join(', ')}.`:s.total_hl===null||s.total_outlets===null?'A base de totais da rota não está disponível para este período.':s.total_hl===0||s.total_outlets===0?'Os percentuais não são calculados quando o total da rota é zero.':`Percentuais calculados como devolvido ÷ total. Metas fixas da apresentação: HL ${pct(s.hl_goal)} e PDV ${pct(s.outlet_goal)}.`;
    return `<div class="rt-rlp-dashboard"><div class="rt-rlp-overview">${panel('Resumo das devoluções',summary,note)}${panel('Devoluções por motivo',reasons,'Quantidade de ocorrências em cada motivo.')}</div>${panel('Devoluções auditadas e tratativas',audited,'Os valores e volumes são associados às devoluções importadas; a tratativa vem da auditoria.')}${recurrence}</div>`;
   }
   function overview(a,kpis){
