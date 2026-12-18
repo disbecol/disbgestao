@@ -64,7 +64,7 @@
   const ctx=()=>adapter.context(),can=p=>adapter.hasPermission(p),key=()=>`${ctx().user?.id}|${ctx().unit}`;
   let identity='',generation=0,sequence=0,clock=null,channel=null,view='',snapshot=null,error='',loading=false,busy=false,dirty=false,editor=null,matches=[],monitorDraft=null,monitorMatches=[],prioritySheet={operation_date:today(),selectedRoutes:new Map()},page=0,updated=false,dashboardTab='returns-summary',auditScope='all',monitorScope='all',syncing=false,syncState=null,rlpUnit='',rlpCount=2;
   let filter={from:today().slice(0,7)+'-01',to:today(),city:'',driver:'',reason:'',search:'',status:''};
-  let rlpRecurrence={from:filter.from,to:filter.to},rlpRecurrenceSnapshot=null,rlpRecurrenceError='',rlpRecurrenceLoading=false,rlpRecurrenceSequence=0,rlpRecurrencePage=0;
+  let rlpRecurrence={from:filter.from,to:filter.to},rlpRecurrenceSnapshot=null,rlpRecurrenceError='',rlpRecurrenceLoading=false,rlpRecurrenceSequence=0,rlpRecurrencePage=0,rlpExpanded=new Set();
   let goalMonth=today().slice(0,7),treatmentReport=null;
   let penaltyFilter={from:R.dateShift(today(),-60),to:today(),city:'',search:'',status:''},penaltyOperation=null,monitorStatusOperation=null,rulesDraft=null,reasonOwnerOperation=null,occurrenceModal=null,discardDraft=null,occurrenceRequest=0;
   const root=()=>$(`view-${view}`),notify=(m,t='success')=>adapter.toast(m,t);
@@ -73,7 +73,7 @@
   const rlpUnits=()=> (ctx().units||[]).filter(unit=>/\b(?:matriz|filial)\b/i.test(unit));
   function selectedRlpUnit(){const units=rlpUnits();if(!units.includes(rlpUnit))rlpUnit=units.includes(ctx().unit)?ctx().unit:units[0]||'';return rlpUnit;}
   const googleSources=G?.create({context:ctx,canSync:()=>can('RETURNS_IMPORT')&&can('RETURNS_VIEW'),imports:()=>snapshot?.imports||[],onStatus:state=>{syncState=state;if(snapshot)snapshot.google=state;if(view==='returns-import'&&!busy)render();else paintLive();}});
-  function stop(){auditScope='all';monitorScope='all';penaltyOperation=null;monitorStatusOperation=null;rulesDraft=null;reasonOwnerOperation=null;occurrenceModal=null;discardDraft=null;occurrenceRequest++;penaltyFilter={from:R.dateShift(today(),-60),to:today(),city:'',search:'',status:''};rlpUnit='';rlpCount=2;rlpRecurrence={from:today().slice(0,7)+'-01',to:today()};rlpRecurrenceSnapshot=null;rlpRecurrenceError='';rlpRecurrenceLoading=false;rlpRecurrenceSequence++;rlpRecurrencePage=0;googleSources?.stop();generation++;sequence++;clearInterval(clock);clock=null;if(channel){void ctx().client?.removeChannel(channel);channel=null;}identity='';snapshot=null;editor=null;monitorDraft=null;monitorMatches=[];prioritySheet={operation_date:today(),selectedRoutes:new Map()};dirty=false;busy=false;loading=false;error='';updated=false;syncing=false;syncState=null;for(const v of Object.keys(R.VIEWS)){const r=$('view-'+v);if(r)r.innerHTML='';}}
+  function stop(){auditScope='all';monitorScope='all';rlpExpanded.clear();penaltyOperation=null;monitorStatusOperation=null;rulesDraft=null;reasonOwnerOperation=null;occurrenceModal=null;discardDraft=null;occurrenceRequest++;penaltyFilter={from:R.dateShift(today(),-60),to:today(),city:'',search:'',status:''};rlpUnit='';rlpCount=2;rlpRecurrence={from:today().slice(0,7)+'-01',to:today()};rlpRecurrenceSnapshot=null;rlpRecurrenceError='';rlpRecurrenceLoading=false;rlpRecurrenceSequence++;rlpRecurrencePage=0;googleSources?.stop();generation++;sequence++;clearInterval(clock);clock=null;if(channel){void ctx().client?.removeChannel(channel);channel=null;}identity='';snapshot=null;editor=null;monitorDraft=null;monitorMatches=[];prioritySheet={operation_date:today(),selectedRoutes:new Map()};dirty=false;busy=false;loading=false;error='';updated=false;syncing=false;syncState=null;for(const v of Object.keys(R.VIEWS)){const r=$('view-'+v);if(r)r.innerHTML='';}}
   function activateDashboardTab(tab){if(!R.FOLLOWUP_VIEWS.includes(tab))return false;dashboardTab=tab;page=0;return true;}
   function canLeave(){if(busy){notify('Aguarde a conclusão da operação.','error');return false;}if((dirty||discardDraft?.justification&&document.querySelector('[data-rt-discard-form]'))&&!confirm('Há alterações que ainda não foram salvas. Deseja sair desta tela?'))return false;dirty=false;editor=null;monitorDraft=null;monitorMatches=[];rulesDraft=null;discardDraft=null;return true;}
   function canChangeUnit(){return canLeave();}
@@ -163,15 +163,20 @@
   function rlpView(){
    const result=snapshot?R.rlpAnalysis(snapshot,filter.from,filter.to,rlpCount,selectedRlpUnit()):null,s=result?.summary;
    const recurrenceResult=rlpRecurrenceSnapshot?R.rlpAnalysis(rlpRecurrenceSnapshot,rlpRecurrence.from,rlpRecurrence.to,rlpCount):null;
+   const recurrenceHistories=new Map();
    const recurrenceRows=(recurrenceResult?.recurring||[]).map(row=>{
-    const history=table(['Data','Motivo','Tratativa','Valor','Início do bloqueio','Fim do bloqueio'],row.events.map(event=>[
-     date(event.operation_date),E(event.reason||'Não informado'),E(event.driver_treatment||'—'),money(event.amount_cents),date(event.operation_date),date(R.dateShift(event.operation_date,7))
-    ]),{size:Math.max(100,row.events.length)});
-    return [`<strong>${E(row.customer_name)}</strong><small>Cód. ${E(row.customer_code)} · ${E(row.city||'Não informada')}</small>`,E(row.seller),num(row.count),date(row.events[0]?.operation_date),date(row.events[1]?.operation_date),`<details class="rt-rlp-history" data-rt-rlp-history="${E(row.customer_code)}"><summary>Ver histórico</summary>${history}</details>`];
+    if(rlpExpanded.has(row.customer_code)){
+     recurrenceHistories.set(row.customer_code,table(['Data','Motivo','Tratativa','Valor','Início do bloqueio','Fim do bloqueio'],row.events.map(event=>[
+      date(event.operation_date),E(event.reason||'Não informado'),E(event.driver_treatment||'—'),money(event.amount_cents),date(event.operation_date),date(R.dateShift(event.operation_date,7))
+     ]),{size:Math.max(100,row.events.length)}));
+    }
+    const open=rlpExpanded.has(row.customer_code);
+    return [`<strong>${E(row.customer_name)}</strong><small>Cód. ${E(row.customer_code)} · ${E(row.city||'Não informada')}</small>`,E(row.seller),num(row.count),date(row.events[0]?.operation_date),date(row.events[1]?.operation_date),`<button type="button" class="btn secondary" data-rt-action="rlp-history" data-code="${E(row.customer_code)}" aria-expanded="${open}">${open?'Ocultar histórico':'Ver histórico'}</button>`];
    });
+   const recurrenceTable=table(['Cliente','Vendedor','Devoluções','1ª devolução','2ª devolução','Histórico'],recurrenceRows,{page:rlpRecurrencePage,paginate:true,className:'rt-rlp-recurring-table'}).replace(/<tr>([\s\S]*?data-rt-action="rlp-history" data-code="([^"]+)"[\s\S]*?)<\/tr>/g,(m,inner,code)=>recurrenceHistories.has(code)?`<tr>${inner}</tr><tr class="rt-rlp-history-row"><td colspan="6"><div class="rt-rlp-history-box">${recurrenceHistories.get(code)}</div></td></tr>`:m);
    const recurrenceForm=`<form class="rt-rlp-recurrence-filter" data-rt-rlp-count-form>${field('De','from',rlpRecurrence.from,'type="date" required')}${field('Até','to',rlpRecurrence.to,'type="date" required')}${field('Quantidade exata','count',rlpCount,'type="number" min="1" step="1" required')}<button class="btn primary" type="submit">Aplicar</button></form>`;
    const recurrenceHead=`<div class="rt-monitor-head"><div><h3>Clientes reincidentes</h3><p>Período: <strong>${date(rlpRecurrence.from)} a ${date(rlpRecurrence.to)}</strong> · independente do resumo</p></div>${recurrenceForm}</div>`;
-   const recurrenceBody=rlpRecurrenceLoading?empty('Carregando reincidências…'):rlpRecurrenceError?`<div class="rt-empty rt-error" role="alert">${E(rlpRecurrenceError)}</div>`:table(['Cliente','Vendedor','Devoluções','1ª devolução','2ª devolução','Histórico'],recurrenceRows,{page:rlpRecurrencePage,paginate:true,className:'rt-rlp-recurring-table'});
+   const recurrenceBody=rlpRecurrenceLoading?empty('Carregando reincidências…'):rlpRecurrenceError?`<div class="rt-empty rt-error" role="alert">${E(rlpRecurrenceError)}</div>`:recurrenceTable;
    const recurrence=`<div data-rt-rlp-recurrence><section class="rt-panel">${recurrenceHead}${recurrenceBody}<p class="rt-note">Uma ocorrência por cliente, mapa e data. O bloqueio exibido é uma previsão de sete dias, não uma alteração do status do cliente.</p></section></div>`;
    if(!result)return `<div class="rt-rlp-dashboard">${loading?empty('Carregando resumo…'):empty(error||'Não foi possível consultar o resumo.')}${recurrence}</div>`;
    const summary=table(['Indicador','Total','Devolvido','%','Meta'],[
@@ -441,6 +446,7 @@
     });
    }
    if(action==='rlp-reason'){openRlpReason(b.dataset.reason);return;}
+   if(action==='rlp-history'){const code=b.dataset.code;if(rlpExpanded.has(code))rlpExpanded.delete(code);else rlpExpanded.add(code);render();return;}
    if(action==='rlp-unit'){if(!rlpUnits().includes(b.dataset.unit))return;rlpUnit=b.dataset.unit;snapshot=null;rlpRecurrenceSnapshot=null;error='';page=0;rlpRecurrencePage=0;render();await Promise.all([load(),loadRlpRecurrence()]);return;}
    if(action==='period'){
     const draft=root()?.querySelector('[data-rt-filter-form]'),values=draft?Object.fromEntries(new FormData(draft)):{};const to=today(),first=to.slice(0,7)+'-01',previous=R.dateShift(first,-1),weekday=new Date(to+'T12:00:00Z').getUTCDay(),weekStart=R.dateShift(to,-((weekday+6)%7));

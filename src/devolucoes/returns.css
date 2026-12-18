@@ -16,6 +16,8 @@
 .rt-monitor-dates summary::-webkit-details-marker{display:none}
 .rt-monitor-dates-pop{position:absolute;right:0;top:calc(100% + 6px);z-index:20;display:grid;gap:10px;min-width:240px;padding:12px;background:var(--surface,#fff);border:1px solid var(--border,#e5e7eb);border-radius:12px;box-shadow:0 10px 25px rgba(0,0,0,.1)}
 @media(max-width:700px){.rt-monitor-search{max-width:none;width:100%}.rt-monitor-controls{width:100%;justify-content:space-between}}
+.rt-rlp-history-row>td{padding:0 12px 12px;background:var(--bg,#f9fafb)}
+.rt-rlp-history-box{padding:10px 12px;border:1px solid var(--border,#e5e7eb);border-radius:10px;background:var(--surface,#fff)}
 .rt-monitor-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:12px}
 .rt-monitor-head h3{margin:0 0 2px;font-size:18px}
 .rt-monitor-head p{margin:0;font-size:13px;color:var(--muted,#6b7280)}
