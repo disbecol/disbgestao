@@ -51,7 +51,8 @@
 
   <link rel="stylesheet" href="src/escala/vacations.css?v=1.8.1-rest-admission-20261211">
   <link rel="stylesheet" href="src/avarias/damage-list.css?v=1.8.1-cards-v5">
-  <link rel="stylesheet" href="src/vendas/sales-kpi.css?v=4">
+  <link rel="stylesheet" href="src/vendas/sales-kpi.css?v=5">
+<link rel="stylesheet" href="src/vendas/sales-farol.css?v=1">
 </head>
 <body>
   <section id="loginScreen" class="login-screen">
@@ -193,7 +194,7 @@
         </div>
       </div>
 
-      <div class="nav-area" data-area="vendas" data-permission-any="SALES_DAMAGE_CREATE,SALES_DAMAGE_VIEW_OWN,SALES_DAMAGE_VIEW_ALL,SALES_DAMAGE_REVIEW,SALES_DAMAGE_OVERRIDE,SALES_DAMAGE_POST,SALES_STOCK_VALIDITY_VIEW,SALES_STOCK_VALIDITY_IMPORT,SALES_PRICING_VIEW,RATING_VIEW,RATING_EDIT,SALES_KPI_OWN,SALES_KPI_MANAGE">
+      <div class="nav-area" data-area="vendas" data-permission-any="SALES_DAMAGE_CREATE,SALES_DAMAGE_VIEW_OWN,SALES_DAMAGE_VIEW_ALL,SALES_DAMAGE_REVIEW,SALES_DAMAGE_OVERRIDE,SALES_DAMAGE_POST,SALES_STOCK_VALIDITY_VIEW,SALES_STOCK_VALIDITY_IMPORT,SALES_PRICING_VIEW,RATING_VIEW,RATING_EDIT,SALES_KPI_OWN,SALES_KPI_MANAGE,SALES_FAROL_COMMERCIAL,SALES_FAROL_PRICE,SALES_FAROL_MANAGE">
         <button type="button" class="nav-area-toggle" aria-expanded="false"><span class="area-icon">$</span><span class="area-name">Vendas</span><span class="area-chevron">⌄</span></button>
         <div class="nav-area-items">
           <div class="nav-module" data-module="sales-kpi" data-permission-any="SALES_KPI_OWN,SALES_KPI_MANAGE">
@@ -202,6 +203,13 @@
               <button class="nav-item" data-view="sales-kpi-own" data-permission="SALES_KPI_OWN"><span aria-hidden="true">◫</span>Visão geral</button>
               <div data-sk-nav aria-label="Indicadores do SPO"></div>
               <button class="nav-item" data-view="sales-kpi-manage" data-permission="SALES_KPI_MANAGE"><span aria-hidden="true">＋</span>Gerenciar indicadores</button>
+            </div>
+          </div>
+          <div class="nav-module" data-module="sales-farol" data-permission-any="SALES_FAROL_COMMERCIAL,SALES_FAROL_PRICE,SALES_FAROL_MANAGE">
+            <button type="button" class="nav-module-toggle" aria-expanded="false"><span class="module-icon" aria-hidden="true">◈</span><span class="module-name">Farol de Metas</span><span class="module-chevron">⌄</span></button>
+            <div class="nav-module-items">
+              <button class="nav-item" data-view="sales-farol-commercial" data-permission-any="SALES_FAROL_COMMERCIAL,SALES_FAROL_MANAGE">Gerente Comercial</button>
+              <button class="nav-item" data-view="sales-farol-price" data-permission-any="SALES_FAROL_PRICE,SALES_FAROL_MANAGE">Gerente de Preço</button>
             </div>
           </div>
           <div class="nav-module role-sales-damage" data-module="avarias-vendas" data-permission-any="SALES_DAMAGE_CREATE,SALES_DAMAGE_VIEW_OWN,SALES_DAMAGE_VIEW_ALL,SALES_DAMAGE_REVIEW,SALES_DAMAGE_OVERRIDE,SALES_DAMAGE_POST">
@@ -781,6 +789,15 @@
       <section id="view-sales-kpi-manage" class="view" data-permission="SALES_KPI_MANAGE">
         <div class="page-head"><div><div class="breadcrumb">Vendas / SPO</div><h1>Gerenciar indicadores</h1><p>Vincule os RNs, cadastre indicadores e registre metas e resultados diários ou mensais.</p></div><span class="page-chip sales manager">GESTÃO</span></div>
         <div class="sk-panel" data-sk-root></div>
+      </section>
+
+      <section id="view-sales-farol-commercial" class="view" data-permission-any="SALES_FAROL_COMMERCIAL,SALES_FAROL_MANAGE">
+        <div class="page-head"><div><div class="breadcrumb">Vendas / Farol de Metas</div><h1>Gerente Comercial</h1><p>Metas, resultados e pontos do mês e do acumulado no ano.</p></div><span class="page-chip sales">FAROL</span></div>
+        <div data-sf-root></div>
+      </section>
+      <section id="view-sales-farol-price" class="view" data-permission-any="SALES_FAROL_PRICE,SALES_FAROL_MANAGE">
+        <div class="page-head"><div><div class="breadcrumb">Vendas / Farol de Metas</div><h1>Gerente de Preço</h1><p>Metas, resultados e pontos do mês e do acumulado no ano.</p></div><span class="page-chip sales">FAROL</span></div>
+        <div data-sf-root></div>
       </section>
 
       <section id="view-sales-stock-validity" class="view" data-permission="SALES_STOCK_VALIDITY_VIEW">
@@ -1877,8 +1894,11 @@
 <script src="src/estoque/fefo-reports.js?v=1.8.1-fefo-reports"></script>
 <script src="src/puxada/pull-cycle-delete.js?v=1.7.110-pull-cycle-delete"></script>
 <script src="src/estoque/materials-workspace.js?v=1.8.1-materials-workspace"></script>
-<script src="src/vendas/sales-kpi-import.js?v=3"></script>
-<script src="src/vendas/sales-kpi.js?v=6"></script>
-<script src="app.js?v=1.8.1-sales-spo-daily-goal"></script>
+<script src="src/vendas/sales-kpi-import.js?v=4"></script>
+<script src="src/vendas/sales-spo-pc-import.js?v=1"></script>
+<script src="src/vendas/sales-spo-pc.js?v=1"></script>
+<script src="src/vendas/sales-kpi.js?v=7"></script>
+<script src="src/vendas/sales-farol.js?v=1"></script>
+<script src="app.js?v=1.8.1-sales-farol"></script>
 </body>
 </html>

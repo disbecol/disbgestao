@@ -45,10 +45,10 @@
       invalid('use um número sem separador de milhar, com até '+places+' casas decimais');
     return s.replace(',','.');
   }
-  function csvRows(input,delimiter){
+  function csvRows(input,delimiter,maxRows=5000){
     const rows=[];let row=[],field='',quoted=false,ended=false;
     function cell(){row.push(field);if(row.length>MAX_COLS)invalid('O arquivo tem colunas demais.');field='';ended=false;}
-    function line(){cell();rows.push(row);row=[];if(rows.length>5000)invalid('Use arquivos com até 5.000 linhas.');}
+    function line(){cell();rows.push(row);row=[];if(rows.length>maxRows)invalid('O CSV ultrapassa o limite de '+maxRows+' linhas.');}
     for(let i=0;i<input.length;i++){
       const c=input[i];
       if(quoted){if(c==='"'){if(input[i+1]==='"'){field+='"';i++;}else{quoted=false;ended=true;}}else field+=c;continue;}
@@ -73,13 +73,13 @@
     }
     invalid('CSV inválido. Salve como CSV UTF-8, com cabeçalhos RN e Data e separador ponto e vírgula ou vírgula.');
   }
-  function readWorkbook(buffer,{zip=globalThis.fflate,XML=globalThis.DOMParser}={}){
+  function readWorkbook(buffer,{zip=globalThis.fflate,XML=globalThis.DOMParser,maxRows=5000,maxXmlBytes=12*1024*1024}={}){
     if(!zip||!XML)invalid('Leitor Excel indisponível. Tente novamente.');
     const bytes=new Uint8Array(buffer);
     const decoder=new TextDecoder();
     const extract=(allowed)=>{let total=0;return zip.unzipSync(bytes,{filter:f=>{
       if(!allowed.includes(f.name))return false;
-      total+=f.originalSize;if(total>12*1024*1024)invalid('A planilha descompactada é grande demais. Divida o arquivo.');return true;
+      total+=f.originalSize;if(total>maxXmlBytes)invalid('A planilha descompactada é grande demais. Divida o arquivo.');return true;
     }});};
     const elements=(doc,name)=>Array.from(doc?.getElementsByTagNameNS('*',name)||[]);
     const parse=bytes=>{
@@ -120,7 +120,7 @@
           (styles[Number(cell.getAttribute('s')||'0')]?{type:'percent',value:v}:Number(v)):t==='b'?v==='1':v;
       }
       if(cells.some(v=>!blank(v)))rows.push({cells,line});
-      if(rows.length>5000)invalid('Use arquivos com até 5.000 linhas preenchidas.');
+      if(rows.length>maxRows)invalid('O Excel ultrapassa o limite de '+maxRows+' linhas.');
     }
     return {rows,date1904};
   }
@@ -203,5 +203,5 @@
     };
     return zip.zipSync(Object.fromEntries(Object.entries(files).map(([f,s])=>[f,zip.strToU8(s)])));
   }
-  globalThis.DISB_SALES_KPI_IMPORT={readCsv,readWorkbook,readFile,prepare,template,rowKey,month,number,MIME};
+  globalThis.DISB_SALES_KPI_IMPORT={csvRows,readCsv,readWorkbook,readFile,prepare,template,rowKey,month,number,MIME};
 })();

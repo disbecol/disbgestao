@@ -39,3 +39,13 @@ Em **Vendas → SPO → Gerenciar indicadores**, escolha a unidade e abra **Desv
 ### Meta diária padrão do mês
 
 Em **Gerenciar indicadores → Diário**, escolha uma data do mês e o RN. Abra **Meta diária padrão do mês**, selecione o indicador e use **Salvar para todo o mês**. A meta vale para cada dia do mês, inclusive dias ainda sem resultado. Uma meta específica já lançada para um dia tem prioridade. Para voltar ao padrão em um dia, deixe a meta específica em branco ao salvar seu resultado. Para retirar o padrão do mês, use **Remover meta padrão**. O valor realizado e a meta da visão Mensal não mudam.
+
+### Detalhamento de Aderência por cliente: dois relatórios originais
+
+1. Em **Vendas → SPO → Gerenciar indicadores → Dados por cliente · Aderência**, selecione o indicador cadastrado que receberá esse detalhe.
+2. Vincule, por unidade, cada setor do relatório ao login correto de um RN já vinculado ao SPO. Não reaproveite um perfil de outra pessoa. Sem vínculo válido os PDVs ficam fora da visão do RN.
+3. Envie o **Relatório BI por PDV (Coleta TTC e Execução)**, com a data da posição, e o **BEES Force**, com a Data Visita. Use arquivos completos, sem filtros de setor/PDV. Prefira CSV se a extração mensal em Excel ficar grande. Arquivos originais de BI, não a planilha gerencial com fórmulas.
+4. Use **Conferir arquivo**, veja unidade, data, linhas lidas e registros sem RN, e confirme a cobertura antes de **Liberar para os RNs**. Reenviar a mesma fonte, unidade e data substitui só aquele recorte; a prévia não altera dados. Exporte BEES Force diariamente e renove o BI por PDV quando sair uma nova posição.
+5. No indicador, o RN abre **Por cliente**. **Rota do dia** usa o dia habitual e o BEES Force na data selecionada, não confirma visita remarcada. **Minha carteira** usa só os PDVs do RN na posição publicada. O filtro não altera o placar do RN. Sem arquivo BEES Force não significa zero oportunidades.
+
+O cruzamento usa unidade, PDV e setor. “Execução não validada” exige PDV já aderido, ainda não executado e tarefa TTC aberta e não validada, na data escolhida. Tarefas de menu/cardápio TTC, faixa externa precificada e cardápio físico são separadas; um PDV com várias tarefas conta uma vez. Tarefa aberta e não validada não significa que falta tirar a foto: confira no BEES Force se ela já foi enviada. Somente Aderência recebe esta fonte; os outros indicadores mantêm a aba Por cliente com “Sem fonte de detalhe” até que haja um relatório próprio.

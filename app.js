@@ -212,6 +212,8 @@ const viewMeta = {
   'sales-avaria-cadastro':['Avarias de Vendas','Nova solicitação com foto por produto'],
   'sales-avaria-minhas':['Minhas avarias de vendas','Acompanhe suas solicitações'],
   'sales-avaria-gestao':['Gestão de avarias de vendas','Aprovação, reprovação e auditoria'],
+  'sales-farol-commercial':['Gerente Comercial','Farol de Metas'],
+  'sales-farol-price':['Gerente de Preço','Farol de Metas'],
   'sales-kpi-own':['SPO','Resultados, metas e evolução'],
   'sales-kpi-manage':['Gerenciar indicadores','RNs, metas e lançamentos'],
   'sales-stock-validity':['Consulta de validades','Vencimento dos produtos da unidade'],
@@ -491,6 +493,7 @@ async function init(){
 
           resetNriDriverCatalog();
           profile=null;
+          salesFarolModule?.stop();
           salesKpiModule?.stop();
           authUser=null;
 
@@ -1138,6 +1141,7 @@ async function logout(){
   staffDirectoryModule?.stop();
   formsModule?.stop();
   returnsModule?.stop();
+  salesFarolModule?.stop();
   salesKpiModule?.stop();
   ordersModule?.stop();
   deliveryDamageDashboard?.stop();
@@ -1420,6 +1424,7 @@ function openView(name,force=false,spoIndicator=''){
   if(activeView==='vacations-plan'&&activeView!==name&&!vacationsModule?.canChangeUnit())return;
   if(activeView==='staff-directory'&&activeView!==name&&!staffDirectoryModule?.canChangeUnit())return;
   if(activeView.startsWith('returns-')&&activeView!==name&&!returnsModule.canLeave())return;
+  if(activeView!==name&&activeView.startsWith('sales-farol-')&&!salesFarolModule?.canLeave())return;
   if(activeView!==name&&activeView.startsWith('sales-kpi-')&&!salesKpiModule?.canLeave())return;
   if(activeView.startsWith('orders-')&&activeView!==name&&!ordersModule.canLeave())return;
   if(activeView==='avaria-dashboard'&&activeView!==name)deliveryDamageDashboard?.leave();
@@ -1449,6 +1454,7 @@ function openView(name,force=false,spoIndicator=''){
   if(name==='sales-avaria-cadastro')prepareSalesDamageForm();
   if(name==='sales-avaria-minhas')loadSalesDamageMy();
   if(name==='sales-avaria-gestao')loadSalesDamageManage();
+  if(name.startsWith('sales-farol-'))void salesFarolModule?.enter(name);else salesFarolModule?.stop();
   if(name.startsWith('sales-kpi-'))void salesKpiModule?.enter(name,spoIndicator);else salesKpiModule?.stop(true);
   if(name==='sales-stock-validity')loadStockValidity(true);
   if(name==='sales-pricing')loadSalesPricing(true);
@@ -8626,10 +8632,12 @@ async function changeActiveUnit(next){
   if(vacationsModule&&!vacationsModule.canChangeUnit()){renderActiveUnitSelector();return;}
   if(formsModule&&!formsModule.canChangeUnit()){renderActiveUnitSelector();return;}
   if(returnsModule&&!returnsModule.canChangeUnit()){renderActiveUnitSelector();return;}
+  if(salesFarolModule&&!salesFarolModule.canLeave()){renderActiveUnitSelector();return;}
   if(salesKpiModule&&!salesKpiModule.canLeave()){renderActiveUnitSelector();return;}
   if(ordersModule&&!ordersModule.canChangeUnit()){renderActiveUnitSelector();return;}
   if(fdrModule&&!fdrModule.canChangeUnit()){renderActiveUnitSelector();return;}
   returnsModule?.stop();
+  salesFarolModule?.stop();
   salesKpiModule?.stop();
   ordersModule?.stop();
   deliveryDamageDashboard?.stop();
@@ -13068,6 +13076,7 @@ const deliveryDamageDashboard=window.DISB_DAMAGE_DASHBOARD_UI?.create({
     await showAvariaDetail(id);
   }
 });
+const salesFarolModule=window.DISB_SALES_FAROL?.create({context:()=>({client:sb,user:authUser,unit:activeUnit}),hasPermission:hasPerm,notify:toast});
 let salesKpiZipPromise=null;
 const salesKpiModule=window.DISB_SALES_KPI?.create({context:()=>({client:sb,user:authUser,unit:activeUnit}),hasPermission:hasPerm,openIndicator:(view,id)=>{if(salesKpiModule.canLeave())openView(view,false,id);},loadZip:async()=>{
   if(window.fflate)return;

@@ -45,6 +45,8 @@ before(async()=>{
  await db.exec(await readFile(new URL(unlink,files),'utf8'));
  const dailyGoal=(await readdir(files)).find(x=>x.endsWith('_sales_kpi_daily_target.sql'));
  await db.exec(await readFile(new URL(dailyGoal,files),'utf8'));
+ const pc=(await readdir(files)).find(x=>x.endsWith('_sales_spo_pc.sql'));
+ await db.exec(await readFile(new URL(pc,files),'utf8'));
  await q("insert into user_permissions values($1,'SALES_KPI_MANAGE',true)",[manager]);
  await identity(admin);
  await link(a);await link(b);await link(a,B);
@@ -223,6 +225,45 @@ test('meta padrão por mês é independente do realizado, da meta mensal e do ou
  assert.equal((await state(A,a,true,'2027-01-31','DAY')).daily_targets[0].revision,2);
  await identity(a);
  assert.deepEqual((await state(A,null,false,'2027-01-31','DAY')).daily_targets,[]);
+});
+
+test('upload e visão por cliente: unidade, RN, data, cobertura e revisão são isolados',async()=>{
+ const day='2026-12-18', next='2026-12-19';
+ const adminPC=(op,data={},unit=A)=>q('select public.sales_spo_pc_manage($1,$2,$3) as data',[unit,op,JSON.stringify(data)]).then(r=>r[0].data);
+ const viewPC=(unit=A,date=day,scope='route',metric=v)=>q('select public.sales_spo_pc_view($1,$2,$3,$4) as data',[unit,metric,date,scope]).then(r=>r[0].data);
+ await identity(a);await assert.rejects(()=>adminPC('CONFIG'),/FORBIDDEN/);
+ await identity(manager);await assert.rejects(()=>adminPC('CONFIG',{},B),/FORBIDDEN/);
+ await adminPC('METRIC',{metric_id:v});await adminPC('SECTOR',{sector:'130',profile_id:a});await adminPC('SECTOR',{sector:'131',profile_id:b});
+ const rows=[
+   {pdv:'1',sector:'130',name:'PDV A',days:[5],joined:false,adhered:true,executed:false},
+   {pdv:'2',sector:'131',name:'PDV B',days:[5],joined:false,adhered:true,executed:false},
+   {pdv:'3',sector:'130',name:'PDV C',days:[6],joined:true,adhered:true,executed:true},
+ ];
+ const detail={date:day,kind:'detail',coverage:3,rows};
+ const tasks={date:day,kind:'tasks',coverage:10,rows:[
+   {pdv:'1',sector:'130',reasons:['ttc','faixa']},{pdv:'2',sector:'131',reasons:['cardapio']},
+   {pdv:'3',sector:'131',reasons:['ttc']}
+ ]};
+ const p=await adminPC('PREVIEW',detail);assert.deepEqual(p,{revision:0,previous:null,rows:3,mapped:3,coverage:3});
+ await identity(a);assert.equal((await viewPC()).status,'no_detail');
+ await identity(manager);await assert.rejects(()=>adminPC('APPLY',{...detail,revision:0,full:false}),/PC_CONFLICT/);
+ await adminPC('APPLY',{...detail,revision:0,full:true});
+ await assert.rejects(()=>adminPC('APPLY',{...detail,revision:0,full:true}),/PC_CONFLICT/);
+ await adminPC('APPLY',{...tasks,revision:0,full:true});
+ await identity(a);
+ const actual=await viewPC();assert.equal(actual.tasks_date,day);
+ assert.deepEqual(actual.rows.map(x=>x.pdv),['1']);assert.equal(actual.rows[0].status,'op');
+ assert.deepEqual(actual.rows[0].reasons,['ttc','faixa']);
+ assert.deepEqual((await viewPC(A,day,'book')).rows.map(x=>x.pdv),['1','3']);
+ assert.equal((await viewPC(A,next)).tasks_date,null);
+ assert.equal((await viewPC(A,day,'book',w)).status,'no_source');
+ assert.equal((await viewPC(B)).status,'no_source');
+ await identity(b);assert.deepEqual((await viewPC()).rows.map(x=>x.pdv),['2']);
+ await assert.rejects(()=>q('select * from sales_kpi_private.pc_source'),/permission denied/);
+ await identity(null,'anon');await assert.rejects(()=>viewPC(),/permission denied/);
+ await identity(manager);await command('UNLINK',{profile_id:a});
+ await identity(a);await assert.rejects(()=>viewPC(),/FORBIDDEN/);
+ await identity(manager);await link(a);
 });
 
 test('revogação e inativação impedem novas leituras',async()=>{
