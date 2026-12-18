@@ -220,7 +220,29 @@
   function inspectAudit(keyValue){
    const entry=auditEntries(R.analytics(snapshot,{...filter,status:''})).find(r=>r.report.row_key===keyValue);if(!entry)return;
    const {report:r,audit,monitor}=entry,info=(label,value)=>`<div><small>${E(label)}</small><strong>${E(value||'Não informado')}</strong></div>`;
-   adapter.modal({title:'Detalhes da devolução',subtitle:`PDV ${r.customer_code} · ${date(r.operation_date)}`,html:`<div class="rt-workspace rt-return-detail">${panel(r.customer_name,`<div class="rt-detail-facts">${info('Cidade',R.cityLabel(r.city))}${info('Mapa',r.map_number)}${info('Revenda',r.branch||ctx().unit)}${info('Motorista',r.driver||monitor?.driver)}${info('Vendedor',r.seller)}${info('Valor devolvido',money(r.amount_cents))}${info('Volume',num(r.volume_hl)+' HL')}</div>`)}${panel('Motivo da planilha',`<p>${E(r.reason||'Não informado')}</p>`)}${panel('Aviso do motorista',monitor?`<p><strong>${E(monitor.driver_reason)}</strong></p><p>${E(monitor.driver_treatment||'Sem tratativa registrada')}</p>`:'<p>Devolução não informada no Monitoramento.</p>')}${panel('Auditoria da devolução',audit?`${auditSummary(audit)}<p class="rt-note">Atualizado por ${E(audit.updated_by_name||'Não informado')} · ${E(audit.updated_at?new Date(audit.updated_at).toLocaleString('pt-BR'):'')}</p>${button('history','Consultar histórico',`data-id="${E(audit.id)}"`)}`:'<p class="rt-pending-label">Pendente de auditoria</p>')}</div>`});
+   const statusBadge=audit?'<span class="rt-detail-badge rt-detail-badge-ok">● Auditada</span>':'<span class="rt-detail-badge rt-detail-badge-pending">● Pendente</span>';
+   const updatedText=audit?`Atualizado por ${E(audit.updated_by_name||'Não informado')} · ${E(audit.updated_at?new Date(audit.updated_at).toLocaleString('pt-BR'):'')}`:'';
+   adapter.modal({
+    title:`Detalhes da devolução ${statusBadge}`,
+    subtitle:`PDV ${r.customer_code} · ${r.customer_name||'Não informado'} · ${date(r.operation_date)}`,
+    html:`<div class="rt-workspace rt-return-detail">
+     <div class="rt-detail-card">
+      <div class="rt-detail-metrics">
+       <div><small>VALOR DEVOLVIDO</small><strong>${money(r.amount_cents)}</strong></div>
+       <div><small>VOLUME</small><strong>${num(r.volume_hl)} HL</strong></div>
+      </div>
+      <div class="rt-detail-facts">${info('Cidade',R.cityLabel(r.city))}${info('Mapa',r.map_number)}${info('Revenda',r.branch||ctx().unit)}${info('Motorista',r.driver||monitor?.driver)}${info('Vendedor',r.seller)}</div>
+     </div>
+     <div class="rt-detail-pair">
+      <div class="rt-detail-card"><small>Motivo da planilha</small><strong>${E(r.reason||'Não informado')}</strong></div>
+      <div class="rt-detail-card"><small>Aviso do motorista</small>${monitor?`<strong>${E(monitor.driver_reason)}</strong><span>${E(monitor.driver_treatment||'Sem tratativa registrada')}</span>`:'<span class="rt-detail-warn">ⓘ Não informada no Monitoramento</span>'}</div>
+     </div>
+     <div class="rt-detail-audit">
+      <div class="rt-detail-audit-head"><strong>Auditoria da devolução</strong>${updatedText?`<small>${updatedText}</small>`:''}</div>
+      <div class="rt-detail-audit-body">${audit?`${auditSummary(audit)}<div class="rt-detail-audit-actions">${button('history','Consultar histórico',`data-id="${E(audit.id)}"`)}</div>`:'<span class="rt-pending-label">Pendente de auditoria</span>'}</div>
+     </div>
+    </div>`
+   });
   }
   function importNotice(){const r=treatmentReport;if(!r)return '';const lines=r.errors.slice(0,20).map(E).join('; ')+(r.errors.length>20?` e mais ${r.errors.length-20}`:'');return `<p class="rt-note" role="status">Importação de ${E(r.file)}: ${num(r.saved)} auditorias criadas, ${num(r.existing)} já auditadas, ${num(r.missing)} sem devolução na planilha no período filtrado, ${num(r.failed)} com falha, ${num(r.skipped)} linhas ignoradas.${lines?' Conferir: '+lines+'.':''}</p>`;}
   async function readSheet(file){
