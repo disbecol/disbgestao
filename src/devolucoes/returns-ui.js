@@ -169,7 +169,7 @@
     ['<strong>HL</strong>',num(s.total_hl),num(s.returned_hl),goalPct(s.hl_rate,s.hl_goal),pct(s.hl_goal)],
     ['<strong>PDV</strong>',num(s.total_outlets),num(s.returned_outlets),goalPct(s.outlet_rate,s.outlet_goal),pct(s.outlet_goal)]
    ],{className:'rt-rlp-summary-table'});
-   const reasons=table(['Motivo','Quantidade'],result.reasons.map(row=>[E(row.label),`<strong>${num(row.count)}</strong>`]),{className:'rt-rlp-reasons-table',size:Math.max(100,result.reasons.length)});
+   const reasons=table(['Motivo','Quantidade'],result.reasons.map(row=>[E(row.label),`<button type="button" class="btn secondary" data-rt-action="rlp-reason" data-reason="${E(row.key)}" title="Ver devoluções deste motivo"><strong>${num(row.count)}</strong></button>`]),{className:'rt-rlp-reasons-table',size:Math.max(100,result.reasons.length)});
    const audited=table(['Data','Mapa','Cód. cliente','Nome','Cidade','Valor','Volume','Motivo','Vendedor','Tratativa'],result.audited.map(row=>[
     date(row.operation_date),E(row.map_number||'—'),E(row.customer_code),E(row.customer_name||'Não informado'),E(row.city||'Não informada'),money(row.amount_cents),num(row.volume_hl),E(row.reason||'Não informado'),E(row.seller||'Não informado'),E(row.driver_treatment||'—')
    ]),{page,paginate:true,className:'rt-rlp-audited-table'});
@@ -419,6 +419,19 @@
   document.addEventListener('click',async e=>{const b=e.target.closest('[data-rt-action]');if(!b||!b.closest('.rt-workspace')||busy||b.disabled)return;try{
    const action=b.dataset.rtAction;
    if(action==='tab'){if(activateDashboardTab(b.dataset.tab)){if(view!=='returns-followup'&&adapter.navigate){adapter.navigate('returns-followup');return;}render();root()?.querySelector(`[data-tab="${dashboardTab}"]`)?.focus();}return;}
+   function openRlpReason(reasonKey){
+    if(!snapshot)return;
+    const reason=R.rlpAnalysis(snapshot,filter.from,filter.to,rlpCount,selectedRlpUnit()).reasons.find(r=>r.key===reasonKey);
+    if(!reason)return;
+    adapter.modal({
+     title:reason.label,
+     subtitle:`${num(reason.count)} devolução(ões) · ${date(filter.from)} a ${date(filter.to)}`,
+     html:table(['Data','Mapa','Cód. cliente','Cliente','Cidade','Valor','HL','Vendedor','Tratativa'],reason.rows.map(r=>[
+      date(r.operation_date),E(r.map_number||'—'),E(r.customer_code),E(r.customer_name||'Não informado'),E(r.city||'Não informada'),money(r.amount_cents),num(r.volume_hl),E(r.seller||'Não informado'),E(r.driver_treatment||'—')
+     ]),{size:Math.max(100,reason.rows.length)})
+    });
+   }
+   if(action==='rlp-reason'){openRlpReason(b.dataset.reason);return;}
    if(action==='rlp-unit'){if(!rlpUnits().includes(b.dataset.unit))return;rlpUnit=b.dataset.unit;snapshot=null;rlpRecurrenceSnapshot=null;error='';page=0;rlpRecurrencePage=0;render();await Promise.all([load(),loadRlpRecurrence()]);return;}
    if(action==='period'){
     const draft=root()?.querySelector('[data-rt-filter-form]'),values=draft?Object.fromEntries(new FormData(draft)):{};const to=today(),first=to.slice(0,7)+'-01',previous=R.dateShift(first,-1),weekday=new Date(to+'T12:00:00Z').getUTCDay(),weekStart=R.dateShift(to,-((weekday+6)%7));

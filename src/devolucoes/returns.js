@@ -276,11 +276,16 @@
       for(const item of Array.isArray(row.reasons)&&row.reasons.length?row.reasons:[row]){
         const label=reasonLabel(item.reason),reason=reasonKey(label);
         if(!reason)continue;
-        if(!reasons.has(reason))reasons.set(reason,{label,counted:new Set()});
+        if(!reasons.has(reason))reasons.set(reason,{key:reason,label,counted:new Set()});
         reasons.get(reason).counted.add(customerDay(row));
       }
     }
-    const reasonRows=[...reasons.values()].map(item=>({label:item.label,count:item.counted.size})).sort((a,b)=>b.count-a.count||a.label.localeCompare(b.label,'pt-BR'));
+    const reasonRows=[...reasons.values()].map(item=>({
+      key:item.key,
+      label:item.label,
+      count:item.counted.size,
+      rows:[...item.counted].map(id=>byOccurrence.get(id)).filter(Boolean).sort((a,b)=>b.operation_date.localeCompare(a.operation_date)||String(a.customer_code).localeCompare(String(b.customer_code),'pt-BR',{numeric:true}))
+    })).sort((a,b)=>b.count-a.count||a.label.localeCompare(b.label,'pt-BR'));
     const audited=cases.map(row=>{
       const report=byOccurrence.get(customerDay(row));
       return {...row,report,customer_name:text(row.customer_name)||report?.customer_name||'',city:cityLabel(row.city)||cityLabel(report?.city),seller:text(row.seller)||report?.seller||'',amount_cents:report?.amount_cents??null,volume_hl:report?.volume_hl??null,reason:reasonLabel(report?.reason||row.driver_reason||row.client_reason),driver_treatment:text(row.driver_treatment)||text(report?.driver_treatment)};
