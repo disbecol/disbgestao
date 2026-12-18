@@ -51,10 +51,10 @@ test('ativação e navegação no módulo Vendas, cache apenas para assets',asyn
    assert.equal(document.getElementById('view-sales-kpi-'+view).dataset.permission,'SALES_KPI_'+perm);
  }
  assert.match(document.querySelector('[data-module=sales-kpi] .module-name').textContent,/^SPO$/);
- assert.ok(index.includes('src/vendas/sales-kpi.js?v=6')&&index.indexOf('src/vendas/sales-kpi.js?v=6')<index.indexOf('app.js?v=1.8.1-sales-spo-daily-goal'));
+ assert.ok(index.includes('src/vendas/sales-kpi.js?v=7')&&index.indexOf('src/vendas/sales-kpi.js?v=7')<index.indexOf('app.js?v=1.8.1-sales-spo-pc'));
  assert.match(app,/openViewBeforeMaterialsV171\(name,force,spoIndicator\)/);
  assert.match(app,/salesKpiModule\?\.enter\(name,spoIndicator\)/);
- assert.match(sw,/sales-kpi\.js\?v=6/);assert.match(sw,/e\.request\.method!=='GET'/);
+ assert.match(sw,/sales-kpi\.js\?v=7/);assert.match(sw,/e\.request\.method!=='GET'/);
  assert.doesNotMatch(source,/localStorage|indexedDB|sessionStorage/);
 });
 

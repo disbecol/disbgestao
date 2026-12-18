@@ -157,3 +157,12 @@
   .sk-detail .sk-key { margin-bottom:.7rem; }
 }
 @media(prefers-reduced-motion:reduce) { .sk-index button { transition:none; } }
+/* SPO customer detail and original-export intake. */
+.sk-panel .sk-pc{margin:.9rem 0}.sk-pc h2{margin:0 0 .8rem}.sk-pc-controls{display:flex;gap:.75rem;flex-wrap:wrap;align-items:end;margin:.65rem 0}
+.sk-pc button[aria-pressed=true]{color:var(--sk-accent);border-color:var(--sk-accent);font-weight:750}
+.sk-pc [data-pc-caption],.sk-pc [data-pc-sources]{color:var(--sk-muted);font-size:.88rem;margin:.8rem 0}
+.sk-pc [data-pc-rows]>details{border:1px solid var(--sk-border);border-radius:.65rem;margin:.5rem 0;padding:0 .75rem}
+.sk-pc [data-pc-rows] summary{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem;justify-content:space-between}
+.sk-pc [data-pc-rows] details p{margin:0 0 .65rem;color:var(--sk-muted)}
+.sk-pc .sk-pc-tag{border-radius:1rem;padding:.3rem .55rem;background:var(--sk-bg,#edf4fa);color:var(--sk-muted)}
+.sk-pc .sk-pc-tag.op{background:#fff1d1;color:#733b00}.sk-pc-review{border:1px solid var(--sk-border);border-radius:10px;padding:.75rem;margin:.65rem 0}.sk-pc-check{display:flex!important;align-items:center;gap:.6rem}.sk-pc-check input{min-height:0;width:auto}

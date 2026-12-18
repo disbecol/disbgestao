@@ -105,7 +105,7 @@
   }
   const option=(v,label,selected)=>'<option value="'+esc(v)+'" '+(v===selected?'selected':'')+'>'+esc(label)+'</option>';
   function create({context,hasPermission,loadZip,openIndicator}){
-    let root=null, view='', month='', profile='', metric='', data=null, seq=0, busy=null, notice='', batch=null, frequency='MONTH', day='', focused='', catalog=[], menuType='', menuKey='', menuSeq=0, menuPending=false;
+    let customer=false, root=null, view='', month='', profile='', metric='', data=null, seq=0, busy=null, notice='', batch=null, frequency='MONTH', day='', focused='', catalog=[], menuType='', menuKey='', menuSeq=0, menuPending=false;
     const daily=()=>frequency==='DAY';
     const period=()=>daily()?day:month+'-01';
     const selected=()=>daily()?day:month;
@@ -176,7 +176,7 @@
         if(picker){picker.value=id;resultFields();if(focus)picker.focus();}
         drawNav();
       }else{
-        focused=id;render();
+        focused=id;customer=false;render();
         if(focus)title()?.focus({preventScroll:true});
       }
     }
@@ -322,7 +322,8 @@
       const cards=data?.linked&&manage()?definitions.filter(m=>rows.some(r=>r.metric_id===m.id)):[];
       const ownResult=data&&(!data.linked?blank('SPO ainda não vinculado','Peça à gestão para vincular o seu login nesta unidade.'):
         !definitions.length?blank('Nenhum indicador cadastrado','Os indicadores da unidade aparecerão aqui assim que forem cadastrados.'):
-        definition?card(definition,rows,selected(),frequency,true):overview(definitions,rows,selected(),daily()));
+        definition?(globalThis.DISB_SPO_PC?'<div class="sk-segments" role="group" aria-label="Detalhamento"><button type="button" class="btn secondary" data-sk-pc="summary" aria-pressed="'+!customer+'">Visão geral</button><button type="button" class="btn secondary" data-sk-pc="client" aria-pressed="'+customer+'">Por cliente</button></div>':'')+
+          (customer?'<div data-sk-pc-own></div>':card(definition,rows,selected(),frequency,true)):overview(definitions,rows,selected(),daily()));
       root.innerHTML='<div class="sk-toolbar'+(manage()?'':' sk-surface')+'"><div class="sk-toolbar-head"><p class="sk-scope">'+esc(context().unit)+'</p>'+
         (!manage()&&definitions.length?'<label class="sk-mobile-selector">Indicador<select data-sk-picker>'+option('','Visão geral',focused)+definitions.map(m=>option(m.id,m.name,focused)).join('')+'</select></label>':'')+'</div>'+
         '<div class="sk-toolbar-fields"><div class="sk-segments" role="group" aria-label="Visualização">'+
@@ -332,9 +333,12 @@
         (manage()&&data?'<label>RN vinculado<select data-sk-person>'+option('','Selecione um RN',profile)+data.accounts.filter(a=>a.linked).map(a=>option(a.id,a.name+' ('+a.username+')',profile)).join('')+'</select></label>':'')+
         '<button class="btn secondary" type="button" data-sk-refresh>Atualizar</button></div></div></div>'+
         '<p data-sk-status role="status" aria-live="polite"></p>'+
-        (manage()?((data?management():'')+(cards.length?'<div class="sk-section-title"><h2>'+(daily()?'Resultado do dia':'Resultado do mês')+'</h2><span>'+esc(periodName)+'</span></div><div class="sk-results">'+cards.map(m=>card(m,rows,selected(),frequency)).join('')+'</div>':
+        (manage()?((data?management()+(globalThis.DISB_SPO_PC?'<div data-sk-pc-admin></div>':''):'')+(cards.length?'<div class="sk-section-title"><h2>'+(daily()?'Resultado do dia':'Resultado do mês')+'</h2><span>'+esc(periodName)+'</span></div><div class="sk-results">'+cards.map(m=>card(m,rows,selected(),frequency)).join('')+'</div>':
           data?(profile?blank('Sem lançamentos no período','Os resultados aparecem aqui depois que forem registrados.'):blank('Selecione um RN','Vincule um login se ele ainda não estiver na lista.')):'')):(ownResult||''));
       resultFields();drawNav();
+      const pcAdmin=root.querySelector('[data-sk-pc-admin]'), pcOwn=root.querySelector('[data-sk-pc-own]');
+      if(pcAdmin&&data)void globalThis.DISB_SPO_PC.admin(pcAdmin,{context,accounts:data.accounts,metrics:data.metrics,loadZip});
+      if(pcOwn&&definition)globalThis.DISB_SPO_PC.own(pcOwn,{context,metric:definition.id});
     }
     async function load(){
       const op=++seq,id=identity();data=null;batch=null;render();
@@ -395,6 +399,8 @@
       el.onsubmit=submit;
       el.onclick=e=>{
         if(busy)return;
+        const pc=e.target.closest('[data-sk-pc]')?.dataset.skPc;
+        if(pc){customer=pc==='client';render();return;}
         const mode=e.target.closest('[data-sk-frequency]')?.dataset.skFrequency;
         if(mode&&mode!==frequency){frequency=mode;void load();return;}
         const item=e.target.closest('[data-sk-open]');if(item){selectIndicator(item.dataset.skOpen,{focus:true});return;}
@@ -420,7 +426,7 @@
       };
     }
     function stop(keepMenu=false){
-      seq++;busy=null;notice='';data=null;batch=null;profile='';metric='';focused='';view='';
+      seq++;busy=null;customer=false;notice='';data=null;batch=null;profile='';metric='';focused='';view='';
       if(root){root.onsubmit=root.onchange=root.onclick=null;root.replaceChildren();}
       root=null;
       if(!keepMenu)clearMenu();else drawNav();
