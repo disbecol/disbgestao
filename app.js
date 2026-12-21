@@ -220,6 +220,7 @@ const viewMeta = {
   'sales-pricing':['Escalonada Digital','Preços TTC e TTV por segmento'],
   'rating-clients':['Rating de Clientes','Avaliações e tratativas dos clientes'],
   'queixas':['Queixas','Cadastro, acompanhamento e análise'],
+  'sales-return-matrix':['Matriz de punição de vendedores','Ocorrências de devoluções registradas manualmente'],
   'warehouse-calendar':['Escala · Armazém · Calendário','Turnos e folgas do armazém'],
   'warehouse-staff':['Escala · Armazém · Funcionários','Turnos e folgas do armazém'],
   'warehouse-settings':['Escala · Armazém · Configurações','Turnos e folgas do armazém'],
@@ -1133,6 +1134,7 @@ async function onModuleSettingsClick(event){
 
 async function logout(){
   if(submitAvaria._pending)return toast('Aguarde o registro da avaria ser salvo no aparelho.','');
+  if(activeView==='sales-return-matrix'&&!salesReturnMatrix?.canLeave())return;
   window.DISB_PULL_INTEGRATION?.suspend();
   clearAvariaRequest();
   escalaModule?.stop();
@@ -1141,6 +1143,7 @@ async function logout(){
   staffDirectoryModule?.stop();
   formsModule?.stop();
   returnsModule?.stop();
+  salesReturnMatrix?.stop();
   salesFarolModule?.stop();
   salesKpiModule?.stop();
   ordersModule?.stop();
@@ -1423,6 +1426,7 @@ function openView(name,force=false,spoIndicator=''){
   const v=$(`view-${name}`); if(!v||v.classList.contains('hidden'))return;
   if(activeView==='vacations-plan'&&activeView!==name&&!vacationsModule?.canChangeUnit())return;
   if(activeView==='staff-directory'&&activeView!==name&&!staffDirectoryModule?.canChangeUnit())return;
+  if(activeView==='sales-return-matrix'&&activeView!==name&&!salesReturnMatrix?.canLeave())return;
   if(activeView.startsWith('returns-')&&activeView!==name&&!returnsModule.canLeave())return;
   if(activeView!==name&&activeView.startsWith('sales-farol-')&&!salesFarolModule?.canLeave())return;
   if(activeView!==name&&activeView.startsWith('sales-kpi-')&&!salesKpiModule?.canLeave())return;
@@ -1460,6 +1464,7 @@ function openView(name,force=false,spoIndicator=''){
   if(name==='sales-pricing')loadSalesPricing(true);
   if(name==='rating-clients')ratingModule?.enter();
   if(name==='queixas')void complaintsModule?.enter();
+  if(name==='sales-return-matrix')void salesReturnMatrix?.enter();else salesReturnMatrix?.stop();
   if(name==='staff-directory')void staffDirectoryModule?.enter();else staffDirectoryModule?.stop();
   if(name.startsWith('escala-'))void escalaModule?.enter(name);else escalaModule?.stop();
   if(name.startsWith('warehouse-'))void warehouseModule?.enter(name);else warehouseModule?.stop();
@@ -13111,6 +13116,7 @@ const returnsModule=window.DISB_RETURNS_UI?.create({
     const url=URL.createObjectURL(blob),link=document.createElement('a');link.href=url;link.download=name;document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
   }
 });
+const salesReturnMatrix=window.DISB_SALES_MATRIX?.create({context:()=>({client:sb,user:authUser}),toast});
 const fdrModule=window.DISB_FDR_UI?.create({
   context:()=>({client:sb,user:authUser,profile,unit:activeUnit,units:[...myUnits]}),
   hasPermission:hasPerm,toast

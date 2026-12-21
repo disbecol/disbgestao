@@ -16,6 +16,7 @@
 - Tratativas importadas são exibidas como **Tratativa do motorista** na auditoria, separadas do motivo e do relato do cliente. Um campo de motivo vazio não oculta mais a tratativa registrada.
 - Em **Devoluções reincidentes**, o período escolhido filtra as ocorrências consultadas (até 366 dias); não altera a janela fixa de 60 dias usada para calcular penalidades. **Ver** exibe a tratativa atual e as anteriores; **Histórico** reúne as tratativas auditadas e o histórico de bloqueios.
 - O prazo de bloqueio começa no dia seguinte à última devolução válida, independentemente do momento da confirmação no sistema comercial. Exemplo: devolução dia 19, contagem de sete dias de 20 a 26 e liberação a partir do dia 27. A migração recalcula os bloqueios em andamento; os vencidos passam para **Liberar**, sem realizar a liberação no sistema comercial.
+- A **Matriz de punição de vendedores** é uma aba separada, acessível para consulta e edição por usuários autenticados ativos. Casos identificados são cadastrados manualmente, com opção de vincular uma devolução auditada acessível ao usuário. Cada devolução conta separadamente; após 45 dias sem nova ocorrência, a sequência reinicia, sem apagar o histórico. As etapas são calculadas pela ordem das ocorrências: mudar datas ou vendedor pode alterar as etapas exibidas. O sistema não aplica punições fora da matriz. Alterações são auditadas. O histórico real das imagens é importado separadamente da migração, sem dados pessoais no código.
 
 ## Prioridades da Matriz pelo Google Planilhas
 

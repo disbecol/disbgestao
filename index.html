@@ -171,6 +171,7 @@
               <button class="nav-item" data-view="returns-monitoring" data-permission="RETURNS_VIEW"><span>◉</span>Monitoramento</button>
               <button class="nav-item" data-view="returns-audited" data-permission="RETURNS_VIEW"><span>✓</span>Devoluções auditadas</button>
               <button class="nav-item" data-view="returns-penalties" data-permission="RETURNS_VIEW"><span>◷</span>Devoluções reincidentes</button>
+              <button class="nav-item" data-view="sales-return-matrix"><span>▤</span>Matriz de punição de vendedores</button>
               <div class="nav-group-label" role="heading" aria-level="3">Análises</div>
               <button class="nav-item" data-view="returns-rlp" data-permission="RETURNS_VIEW"><span>▤</span>RLP</button>
               <button class="nav-item" data-view="returns-followup" data-permission="RETURNS_VIEW"><span>◫</span>Acompanhamentos</button>
@@ -373,6 +374,7 @@
       <section id="view-returns-city" class="view" data-permission="RETURNS_VIEW"></section>
       <section id="view-returns-team" class="view" data-permission="RETURNS_VIEW"></section>
       <section id="view-returns-penalties" class="view" data-permission="RETURNS_VIEW"></section>
+      <section id="view-sales-return-matrix" class="view"></section>
       <section id="view-returns-reasons" class="view" data-permission="RETURNS_VIEW"></section>
       <section id="view-returns-monitoring" class="view" data-permission="RETURNS_VIEW"></section>
       <section id="view-returns-audited" class="view" data-permission="RETURNS_VIEW"></section>
@@ -1874,6 +1876,7 @@
   <script src="src/devolucoes/returns-google.js?v=1.8.1"></script>
   <script src="src/devolucoes/returns-file.js?v=1.8.1"></script>
   <script src="src/devolucoes/returns-ui.js?v=1.8.2-penalty-next-day"></script>
+  <script src="src/devolucoes/sales-matrix.js?v=1"></script>
   <script src="src/fdr/fdr.js?v=1.8.1"></script>
   <script src="src/fdr/fdr-ui.js?v=1.8.1-seller-base"></script>
   <script src="src/shared/receipt-validation.js?v=1.8.1"></script>
@@ -1899,6 +1902,6 @@
 <script src="src/vendas/sales-spo-pc.js?v=1"></script>
 <script src="src/vendas/sales-kpi.js?v=7"></script>
 <script src="src/vendas/sales-farol.js?v=1"></script>
-<script src="app.js?v=1.8.1-sales-farol"></script>
+<script src="app.js?v=1.8.2-sales-return-matrix"></script>
 </body>
 </html>
