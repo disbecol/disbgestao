@@ -17,6 +17,7 @@
  const card=(label,value,detail='',extra='')=>`<div class="rt-kpi ${E(extra)}">${kpiIcon(label)}<div class="rt-kpi-copy"><span>${E(label)}</span><strong>${E(value)}</strong>${detail?`<small>${E(detail)}</small>`:''}</div></div>`;
  const goalCard=(label,value,goal)=>{const known=value!=null&&goal!=null,ok=known&&value<=goal+Number.EPSILON*8;return card(label,pct(value),goal==null?'Meta não definida':'Meta '+pct(goal)+(known?' · '+(ok?'Dentro da meta':'Acima da meta'):''),known?(ok?'rt-goal-ok':'rt-goal-over'):'');};
  const responsibleLabels={MERCADO:'Mercado',LOGISTICA:'Logística',VENDAS:'Vendas',SEM_RESPONSAVEL:'Sem responsável'};
+ const correctionCodes=new Set(['23','34','37','38','39','40','41','42','43','50','52','53','55','60','61','62','63','64','65','68','70','71','72','73','74','76','80','81','82','83','85','86','87','89','92','93','99','45','33','58','88']);
  function table(headers,rows,{page=0,size=100,paginate=false,className=''}={}){
   if(!rows.length)return empty('Nenhum registro para este filtro.');
   const start=paginate?page*size:0,selected=rows.slice(start,start+size);
@@ -36,6 +37,10 @@
  const detailHeaders=['Data','Mapa','PDV','Cliente','Cidade','Valor','HL','Motivo','Vendedor','Tratativa'];
  const messages=e=>{
   const s=String(e?.message||e||'Falha na operação.');
+  if(/REASON_CORRECTION_CONFLICT/.test(s))return 'O motivo foi corrigido por outra pessoa. Feche os detalhes, atualize a tela e confira antes de tentar novamente.';
+  if(/INVALID_CORRECTED_REASON/.test(s))return 'Selecione um código de motivo válido.';
+  if(/RETURN_AUDIT_NOT_FOUND|OCCURRENCE_NOT_FOUND/.test(s))return 'A auditoria ou a devolução não está mais disponível. Atualize a tela.';
+  if(/Could not find.*returns_correct_reason|PGRST202.*returns_correct_reason/i.test(s))return 'A correção de motivos aguarda a atualização do banco de dados.';
   if(/RETURN_VERSION_CONFLICT/.test(s))return 'Outra pessoa alterou esta devolução. Seus textos foram preservados. Abra o histórico e recarregue o registro antes de salvar.';
   if(/PENALTY_VERSION_CONFLICT/.test(s))return 'Este controle foi atualizado por outra pessoa ou pelo sistema. Confira os dados atualizados antes de tentar novamente.';
   if(/INVALID_PENALTY_TRANSITION/.test(s))return 'Essa mudança de status não está disponível. A liberação fica disponível quando o prazo terminar.';
@@ -66,7 +71,7 @@
   let filter={from:today().slice(0,7)+'-01',to:today(),city:'',driver:'',reason:'',search:'',status:''};
   let rlpRecurrence={from:filter.from,to:filter.to},rlpRecurrenceSnapshot=null,rlpRecurrenceError='',rlpRecurrenceLoading=false,rlpRecurrenceSequence=0,rlpRecurrencePage=0,rlpExpanded=new Set();
   let goalMonth=today().slice(0,7),treatmentReport=null;
-  let penaltyFilter={from:R.dateShift(today(),-60),to:today(),city:'',search:'',status:''},penaltyOperation=null,monitorStatusOperation=null,rulesDraft=null,reasonOwnerOperation=null,occurrenceModal=null,discardDraft=null,occurrenceRequest=0;
+  let penaltyFilter={from:R.dateShift(today(),-60),to:today(),city:'',search:'',status:''},penaltyOperation=null,monitorStatusOperation=null,rulesDraft=null,reasonOwnerOperation=null,occurrenceModal=null,discardDraft=null,correctionOperation=null,occurrenceRequest=0;
   const root=()=>$(`view-${view}`),notify=(m,t='success')=>adapter.toast(m,t);
   async function rpc(name,args){const {data,error}=await ctx().client.rpc(name,args);if(error)throw error;return data;}
   const args=()=>({p_unit:ctx().unit});
@@ -202,7 +207,7 @@
   function monthGoal(day,field){return (snapshot?.goals||[]).find(g=>String(g.month).slice(0,7)===day.slice(0,7))?.[field]??null;}
   function periodGoal(a,field,denominator){let weight=0,total=0;for(const day of a.daily){const n=Number(day[denominator]||0);if(n<=0)continue;const goal=monthGoal(day.date,field);if(goal==null)return null;weight+=n;total+=n*goal;}return weight?total/weight:null;}
   function auditMatches(audit){return auditScope==='pending'?!audit:auditScope==='audited'?!!audit:true;}
-  function auditEntries(a){const reports=R.occurrences(a.rows),cases=new Map(a.audits.map(r=>[R.customerDay(r),r])),monitoring=new Map((snapshot.monitoring||[]).map(r=>[R.customerDay(r),r]));return reports.map(report=>({report,audit:cases.get(R.customerDay(report)),monitor:monitoring.get(R.customerDay(report))}));}
+  function auditEntries(a){const reports=R.occurrences(a.rows),cases=new Map(R.filterRows(snapshot.cases||[],{...filter,reason:''}).map(r=>[R.customerDay(r),r])),monitoring=new Map((snapshot.monitoring||[]).map(r=>[R.customerDay(r),r]));return reports.map(report=>({report,audit:cases.get(R.customerDay(report)),monitor:monitoring.get(R.customerDay(report))}));}
   function auditSummary(audit){const reason=R.text(audit.client_reason),statement=R.text(audit.client_statement),treatment=R.text(audit.driver_treatment),items=[];if(reason)items.push(`<span><strong>Motivo do cliente:</strong> ${E(reason)}</span>`);if(statement)items.push(`<small><strong>Relato da auditoria:</strong> ${E(statement)}</small>`);if(treatment)items.push(`<small><strong>Tratativa do motorista:</strong> ${E(treatment)}</small>`);if(!items.length)items.push('<span>Motivo não informado</span><small>Sem relato registrado</small>');return `<div class="rt-audit-excerpt">${items.join('')}</div>`;}
   function auditView(a){
    if(editor)return editorView();
@@ -222,6 +227,9 @@
   function inspectAudit(keyValue){
    const entry=auditEntries(R.analytics(snapshot,{...filter,status:''})).find(r=>r.report.row_key===keyValue);if(!entry)return;
    const {report:r,audit,monitor}=entry,info=(label,value)=>`<div><small>${E(label)}</small><strong>${E(value||'Não informado')}</strong></div>`;
+   const original=[...new Set((snapshot.reports||[]).filter(row=>R.customerDay(row)===R.customerDay(r)).flatMap(row=>{const parts=row.original_reasons||row.reasons;return Array.isArray(parts)&&parts.length?parts.map(part=>[part.reason_code,part.reason].filter(Boolean).join(' · ')):[[row.original_reason_code||row.reason_code,row.original_reason||row.reason].filter(Boolean).join(' · ')];}).map(R.text).filter(Boolean))].join(' / ');
+   const correction=r.reason_correction,catalog=(snapshot.reason_catalog||[]).filter(item=>correctionCodes.has(item.reason_code)&&item.reason_key==='C:'+item.reason_code).sort((a,b)=>Number(a.reason_code)-Number(b.reason_code));
+   const correctionForm=audit&&can('RETURNS_EDIT')?`<form data-rt-correction-form data-case="${E(audit.id)}" data-revision="${correction?.revision||0}"><label class="rt-field"><span>Corrigir código e motivo</span><select name="reason_code" required><option value="">Selecione o motivo</option>${catalog.map(item=>`<option value="${E(item.reason_code)}" ${item.reason_code===correction?.reason_code?'selected':''}>${E(item.reason_code)} · ${E(item.description)} · ${E(responsibleLabels[item.responsible]||'Sem responsável')}</option>`).join('')}</select></label><p class="rt-note">A correção vale para todas as notas desta devolução. O responsável e a contagem de recorrências podem mudar.</p><p class="rt-error" data-rt-correction-error role="alert"></p><button class="btn primary" type="submit">Salvar motivo corrigido</button></form>`:'';
    const statusBadge=audit?'<span class="rt-detail-badge rt-detail-badge-ok">● Auditada</span>':'<span class="rt-detail-badge rt-detail-badge-pending">● Pendente</span>';
    const updatedText=audit?`Atualizado por ${E(audit.updated_by_name||'Não informado')} · ${E(audit.updated_at?new Date(audit.updated_at).toLocaleString('pt-BR'):'')}`:'';
    adapter.modal({
@@ -236,15 +244,29 @@
       <div class="rt-detail-facts">${info('Cidade',R.cityLabel(r.city))}${info('Mapa',r.map_number)}${info('Revenda',r.branch||ctx().unit)}${info('Motorista',r.driver||monitor?.driver)}${info('Vendedor',r.seller)}</div>
      </div>
      <div class="rt-detail-pair">
-      <div class="rt-detail-card"><small>Motivo da planilha</small><strong>${E(r.reason||'Não informado')}</strong></div>
+      <div class="rt-detail-card"><small>Motivo da planilha</small><strong>${E(original||'Não informado')}</strong>${correction?`<small>Motivo corrigido · ${E(correction.reason_code)}</small><strong>${E(correction.description)}</strong><small>Responsável: ${E(responsibleLabels[correction.responsible]||'Sem responsável')}</small>`:''}</div>
       <div class="rt-detail-card"><small>Aviso do motorista</small>${monitor?`<strong>${E(monitor.driver_reason)}</strong><span>${E(monitor.driver_treatment||'Sem tratativa registrada')}</span>`:'<span class="rt-detail-warn">ⓘ Não informada no Monitoramento</span>'}</div>
      </div>
      <div class="rt-detail-audit">
       <div class="rt-detail-audit-head"><strong>Auditoria da devolução ${statusBadge}</strong>${updatedText?`<small>${updatedText}</small>`:''}</div>
       <div class="rt-detail-audit-body">${audit?auditSummary(audit):'<span class="rt-pending-label">Pendente de auditoria</span>'}</div>
      </div>
+     ${correctionForm}
     </div>`
    });
+  }
+  async function saveCorrection(form){
+   if(!can('RETURNS_EDIT'))throw Error('Você não tem permissão para corrigir o motivo.');
+   const code=R.text(Object.fromEntries(new FormData(form)).reason_code),caseId=form.dataset.case,revision=Number(form.dataset.revision),unitKey=key(),token=generation;
+   if(!correctionCodes.has(code)||!caseId||!Number.isSafeInteger(revision)||revision<0)throw Error('Selecione um motivo válido.');
+   const fingerprint=[unitKey,caseId,revision,code].join('|');
+   if(correctionOperation?.fingerprint!==fingerprint)correctionOperation={fingerprint,id:crypto.randomUUID()};
+   busy=true;
+   try{
+    await rpc('returns_correct_reason',{...args(),p_case_id:caseId,p_revision:revision,p_code:code,p_operation:correctionOperation.id});
+    if(token!==generation||unitKey!==key())return;
+    correctionOperation=null;adapter.closeModal();notify('Motivo corrigido. As recorrências foram recalculadas.');await load(true);
+   }finally{if(token===generation){busy=false;render();}}
   }
   function importNotice(){const r=treatmentReport;if(!r)return '';const lines=r.errors.slice(0,20).map(E).join('; ')+(r.errors.length>20?` e mais ${r.errors.length-20}`:'');return `<p class="rt-note" role="status">Importação de ${E(r.file)}: ${num(r.saved)} auditorias criadas, ${num(r.existing)} já auditadas, ${num(r.missing)} sem devolução na planilha no período filtrado, ${num(r.failed)} com falha, ${num(r.skipped)} linhas ignoradas.${lines?' Conferir: '+lines+'.':''}</p>`;}
   async function readSheet(file){
@@ -513,8 +535,9 @@
   document.addEventListener('keydown',e=>{const b=e.target.closest('.rt-tabs [role="tab"]');if(!b||!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;e.preventDefault();const tabs=R.FOLLOWUP_VIEWS,at=tabs.indexOf(b.dataset.tab),next=e.key==='Home'?0:e.key==='End'?tabs.length-1:(at+(e.key==='ArrowRight'?1:-1)+tabs.length)%tabs.length;activateDashboardTab(tabs[next]);render();root()?.querySelector(`[data-tab="${dashboardTab}"]`)?.focus();});
   document.addEventListener('change',async e=>{if(e.target.matches('[data-rt-monitor-status]')){await changeMonitoringStatus(e.target.dataset.rtMonitorStatus,e.target.value);return;}if(e.target.matches('[data-rt-monitor-form] [name=status]')&&monitorDraft){collectMonitoring(e.target.closest('form'));dirty=true;e.target.className='rt-monitor-status rt-monitor-'+(Object.hasOwn(R.MONITORING_STATUS,e.target.value)?e.target.value:'UNSET');return;}if(e.target.matches('[data-rt-monitor-reason]')){const form=e.target.closest('[data-rt-monitor-form]'),reason=R.text(e.target.value),treatment=form?.querySelector('[name=driver_treatment]'),existing=R.text(treatment?.value);if(form&&monitorDraft){if(reason&&treatment&&confirm(`Adicionar justificativa padrão para “${reason}”?${existing?' Isso substituirá o texto atual.':''}`))treatment.value=defaultTreatment(reason);collectMonitoring(form);dirty=true;}return;}if(e.target.matches('[data-rt-treatment-file]')){const input=e.target,file=input.files?.[0];input.value='';if(file&&!busy)try{await importTreatments(file);}catch(error){notify(messages(error),'error');}return;}if(e.target.matches('[data-rt-priority-route]')){const code=e.target.dataset.code;if(e.target.value==='')prioritySheet.selectedRoutes.delete(code);else prioritySheet.selectedRoutes.set(code,e.target.value);render();return;}if(e.target.matches('[data-rt-reason-owner]')){await changeReasonOwner(e.target.dataset.rtReasonOwner,e.target.value);return;}if(e.target.matches('[data-rt-penalty-status]')){await changePenaltyStatus(e.target.dataset.rtPenaltyStatus,e.target.value);return;}if(e.target.matches('[data-rt-goal-month]')){if(!/^\d{4}-\d{2}$/.test(e.target.value)||!R.day(e.target.value+'-01'))return;goalMonth=e.target.value;await load();return;}if(e.target.matches('[data-rt-match]')&&e.target.value!==''){const selected=matches[Number(e.target.value)];matches=[];applyMatch(selected);return;}if(e.target.matches('[data-rt-monitor-match]')&&e.target.value!==''){const selected=monitorMatches[Number(e.target.value)];monitorMatches=[];applyMonitoringMatch(selected);render();}});
   document.addEventListener('submit',async e=>{
-   const form=e.target;if(!form.matches('[data-rt-filter-form],[data-rt-rlp-count-form],[data-rt-case-form],[data-rt-monitor-form],[data-rt-priority-sheet-form],[data-rt-goal-form],[data-rt-penalty-rules-form],[data-rt-discard-form]'))return;e.preventDefault();if(busy)return;try{
-    if(form.matches('[data-rt-discard-form]'))await saveDiscard(form);
+   const form=e.target;if(!form.matches('[data-rt-filter-form],[data-rt-rlp-count-form],[data-rt-case-form],[data-rt-monitor-form],[data-rt-priority-sheet-form],[data-rt-goal-form],[data-rt-penalty-rules-form],[data-rt-discard-form],[data-rt-correction-form]'))return;e.preventDefault();if(busy)return;try{
+    if(form.matches('[data-rt-correction-form]'))await saveCorrection(form);
+    else if(form.matches('[data-rt-discard-form]'))await saveDiscard(form);
     else if(form.matches('[data-rt-rlp-count-form]')){const values=Object.fromEntries(new FormData(form)),count=Number(values.count);if(!Number.isSafeInteger(count)||count<1)throw Error('Informe uma quantidade inteira maior que zero.');if(!R.day(values.from)||!R.day(values.to)||values.to<values.from)throw Error('Confira as datas das reincidências.');rlpCount=count;rlpRecurrence={from:values.from,to:values.to};rlpRecurrencePage=0;await loadRlpRecurrence();}
     else if(form.matches('[data-rt-penalty-rules-form]'))await savePenaltyRules(form);
     else if(form.matches('[data-rt-priority-sheet-form]'))await loadPrioritySheet(form);
@@ -522,7 +545,7 @@
     else if(form.matches('[data-rt-case-form]'))await saveCase(form);
     else if(form.matches('[data-rt-monitor-form]'))await saveMonitoring(form);
     else{const values=Object.fromEntries(new FormData(form)),parse=v=>v===''?null:R.number(v);const outlet=parse(values.outlet),hl=parse(values.hl);if(!R.day(values.month+'-01'))throw Error('Confira o mês da meta.');if([outlet,hl].some(n=>n!=null&&(n<0||n>100))||values.outlet!==''&&outlet===null||values.hl!==''&&hl===null)throw Error('As metas devem estar entre 0 e 100%.');await rpc('returns_save_goal',{...args(),p_month:values.month+'-01',p_outlet:outlet==null?null:outlet/100,p_hl:hl==null?null:hl/100});adapter.closeModal();notify('Metas atualizadas.');await load();}
-   }catch(e){const message=messages(e),el=document.querySelector('[data-rt-discard-error],[data-rt-case-error],[data-rt-priority-error],[data-rt-goal-error],[data-rt-rules-error]');if(el)el.textContent=message;notify(message,'error');}
+   }catch(e){const message=messages(e),el=document.querySelector('[data-rt-correction-error],[data-rt-discard-error],[data-rt-case-error],[data-rt-priority-error],[data-rt-goal-error],[data-rt-rules-error]');if(el)el.textContent=message;notify(message,'error');}
   });
   window.addEventListener('focus',()=>{if(root()?.classList.contains('active')&&!busy){void load(true);if(view==='returns-rlp')void loadRlpRecurrence(true);void updateGoogle(false);}});
   window.addEventListener('online',()=>{if(root()?.classList.contains('active')&&!busy){void load(true);if(view==='returns-rlp')void loadRlpRecurrence(true);void updateGoogle(false);}});

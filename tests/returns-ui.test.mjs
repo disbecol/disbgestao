@@ -27,6 +27,18 @@ test('as visões, auditoria e importação renderizam sem HTML de dados ou objet
  const h=harness();for(const v of Object.keys(R.VIEWS)){await h.module.enter(v);const root=h.document.getElementById('view-'+v);assert.ok(root.querySelector('h1'));assert.ok(!root.innerHTML.includes('[object Object]'),v);assert.equal(root.querySelectorAll('script').length,0);}
  assert.equal(h.document.querySelectorAll('#view-returns-import .rt-source').length,6);assert.equal(h.document.querySelectorAll('#view-returns-import input[type=file]').length,0);
 });
+test('detalhes de uma devolução auditada permitem corrigir o motivo agrupado',async()=>{
+ const h=harness(),report={...sample.reports[0],reason_code:'50',reason:'CARGA ERRADA ARMAZEM',original_reason:'Cliente cancelou',original_reason_code:'70',reason_correction:{revision:1,reason_code:'50',description:'CARGA ERRADA ARMAZEM',responsible:'LOGISTICA'}};
+ h.setData({...sample,reports:[report],cases:[{id:'case-1',operation_date:today,customer_code:'42',map_number:'1',client_reason:'Conferido'}],monitoring:[],reason_catalog:[{reason_key:'C:50',reason_code:'50',description:'CARGA ERRADA ARMAZEM',responsible:'LOGISTICA'},{reason_key:'C:70',reason_code:'70',description:'CLIENTE CANCELOU',responsible:'MERCADO'}]});
+ await h.module.enter('returns-audited');
+ await h.click(h.document.querySelector('#view-returns-audited [data-rt-action=inspect-audit]'));
+ const modal=h.document.getElementById('test-modal'),form=modal.querySelector('[data-rt-correction-form]');
+ assert.ok(form);assert.match(modal.textContent,/70 · Cliente cancelou/);assert.match(modal.textContent,/Motivo corrigido · 50/);assert.match(modal.textContent,/Logística/);
+ for(const option of form.querySelectorAll('option'))option.selected=option.value==='70';
+ h.setData({...sample,reports:[{...report,reason:'CLIENTE CANCELOU',reason_code:'70',reason_correction:{revision:2,reason_code:'70',description:'CLIENTE CANCELOU',responsible:'MERCADO'}}],cases:[{id:'case-1',operation_date:today,customer_code:'42',map_number:'1',client_reason:'Conferido'}],monitoring:[]});
+ for(const fn of h.events.submit)await fn({target:form,preventDefault(){}});
+ const call=h.calls.find(c=>c.name==='returns_correct_reason');assert.equal(call.args.p_case_id,'case-1');assert.equal(call.args.p_revision,1);assert.equal(call.args.p_code,'70');assert.match(h.document.querySelector('#view-returns-audited .rt-audit-table').textContent,/Cliente cancelou/i);h.module.stop();
+});
 test('nomes da Base aparecem nos rankings, CSV e preenchimento automático da Filial',async()=>{
  const S=require('../src/shared/sellers.js');S.install(S.parse([['Matriz','','','Filial'],[130,'Nome matriz','',301,'Nome filial']]));S.setCustomers([{code:'42',branch:'Pau dos Ferros',seller_code:'301'}]);
  const h=harness({sellers:S,rpc:async name=>({data:name==='returns_lookup'?[{...sample.reports[0],seller:'999'}]:name==='returns_priority_lookup'?null:structuredClone(sample),error:null})});h.setUnit('Filial Pau dos Ferros');

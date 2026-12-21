@@ -2,7 +2,9 @@ import test,{before,after} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {randomUUID} from 'node:crypto';
+import {createRequire} from 'node:module';
 import {PGlite} from '@electric-sql/pglite';
+const R=createRequire(import.meta.url)('../src/devolucoes/returns.js');
 const db=new PGlite(),A='Matriz Caicó',B='Filial Pau dos Ferros',editor=randomUUID(),viewer=randomUUID();
 const q=async(s,a=[])=>(await db.query(s,a)).rows;
 const rpc=async(n,a)=>(await q(`select public.${n}(${a.map((_,i)=>'$'+(i+1)).join(',')}) v`,a))[0].v;
@@ -37,6 +39,7 @@ before(async()=>{
  await db.exec(await readFile(new URL('../supabase/migrations/20261118115342_returns_recurrence_penalties.sql',import.meta.url),'utf8'));
  await db.exec(await readFile(new URL('../supabase/migrations/20261118130424_returns_reason_owners_and_exclusions.sql',import.meta.url),'utf8'));
  await db.exec(await readFile(new URL('../supabase/migrations/20261208112457_returns_penalty_period_snapshot.sql',import.meta.url),'utf8'));
+ await db.exec(await readFile(new URL('../supabase/migrations/20261221133000_returns_corrected_reason.sql',import.meta.url),'utf8'));
  today=(await q("select (now() at time zone 'America/Sao_Paulo')::date::text d"))[0].d;
 });
 after(()=>db.close());
@@ -52,6 +55,52 @@ async function seed(code,occurrences,{notes=1,start=today,unit=A,reasonCode='70'
 const snapshot=()=>rpc('returns_penalty_snapshot',[A]);
 const row=async code=>(await snapshot()).penalties.find(r=>r.customer_code===code);
 const set=(r,status,op=randomUUID())=>rpc('returns_set_penalty_status',[A,r.id,r.revision,op,status]);
+test('correção vale para a ocorrência auditada, preserva a base e recalcula a responsabilidade',async()=>{
+ await seed('correcao',2,{notes:2});
+ const id=randomUUID(),operation=randomUUID();
+ await db.exec('reset role');
+ await q(`insert into delivery_return_cases(id,unit,operation_date,customer_code,map_number,data,status,created_by,updated_by,updated_by_name)
+  values($1,$2,$3,'correcao','map-0','{}','DEVOLVIDO',$4,$4,'Analista')`,[id,A,today,editor]);
+ await as();
+ const before=await row('correcao');assert.equal(before.occurrence_count,2);
+ const first=await rpc('returns_correct_reason',[A,id,0,'50',operation]);
+ assert.equal(first.reason_code,'50');assert.equal(first.revision,1);
+ assert.deepEqual(await rpc('returns_correct_reason',[A,id,0,'50',operation]),first);
+ await assert.rejects(()=>rpc('returns_correct_reason',[A,id,0,'60',randomUUID()]),/REASON_CORRECTION_CONFLICT/);
+ const period=await rpc('returns_penalty_period_snapshot',[A,shift(today,-1),today]);
+ const notes=period.rows.filter(r=>r.customer_code==='correcao'&&r.map_number==='map-0');
+ assert.equal(notes.length,2);
+ for(const note of notes){assert.equal(note.original_reason,'Cliente cancelou');assert.equal(note.original_reason_code,'70');assert.equal(note.reason_code,'50');assert.equal(note.reason,'CARGA ERRADA ARMAZEM');assert.deepEqual(note.responsibles,['LOGISTICA']);assert.equal(note.penalty_eligible,false);}
+ const other=period.rows.find(r=>r.customer_code==='correcao'&&r.map_number==='map-1');assert.equal(other.reason_code,'70');assert.equal(other.penalty_eligible,true);
+ const reports=await rpc('returns_snapshot',[A,shift(today,-1),today]);
+ const analysis=R.analytics(reports,{from:shift(today,-1),to:today,reason:'CARGA ERRADA ARMAZEM'});
+ assert.equal(analysis.rows.filter(r=>r.customer_code==='correcao').length,2);
+ assert.equal(analysis.audits.filter(r=>r.customer_code==='correcao').length,1);
+ const rlp=R.rlpAnalysis(reports,shift(today,-1),today);
+ const corrected=rlp.reasons.find(r=>r.label==='CARGA ERRADA ARMAZEM');
+ assert.equal(corrected.rows.filter(r=>r.customer_code==='correcao').length,1);
+ assert.equal(corrected.rows.find(r=>r.customer_code==='correcao').note_count,2);
+ const details=await rpc('returns_customer_occurrences',[A,before.id]);
+ assert.ok(details.rows.filter(r=>r.customer_code==='correcao'&&r.map_number==='map-0').every(r=>r.reason_code==='50'));
+ assert.equal(await row('correcao'),undefined);
+ assert.equal((await q("select occurrence_count from delivery_return_penalties where customer_code='correcao'"))[0].occurrence_count,1);
+ assert.equal((await q("select count(*)::int n from delivery_return_correction_audit where customer_code='correcao'"))[0].n,1);
+ await db.exec('reset role');
+ assert.equal((await q("select count(*)::int n from delivery_return_records where data->>'customer_code'='correcao' and data->>'reason_code'='70'"))[0].n,4);
+ await as(viewer);await assert.rejects(()=>rpc('returns_correct_reason',[A,id,1,'60',randomUUID()]),/FORBIDDEN/);
+ await as();await assert.rejects(()=>rpc('returns_correct_reason',[A,id,1,'999',randomUUID()]),/INVALID_CORRECTED_REASON/);
+ await rpc('returns_correct_reason',[A,id,1,'70',randomUUID()]);assert.equal((await row('correcao')).occurrence_count,2);
+});
+test('correção de motivo reavalia bloqueio já confirmado sem apagar seu histórico',async()=>{
+ await seed('correcao-bloqueada',2);
+ const penalty=await set(await row('correcao-bloqueada'),'BLOQUEADO'),id=randomUUID();
+ await db.exec('reset role');
+ await q(`insert into delivery_return_cases(id,unit,operation_date,customer_code,map_number,data,status,created_by,updated_by,updated_by_name)
+  values($1,$2,$3,'correcao-bloqueada','map-0','{}','DEVOLVIDO',$4,$4,'Analista')`,[id,A,today,editor]);
+ await as();await rpc('returns_correct_reason',[A,id,0,'50',randomUUID()]);
+ const updated=await row('correcao-bloqueada');assert.equal(updated.status,'LIBERAR');assert.equal(updated.eligible_occurrence_count,1);
+ assert.ok((await q('select count(*)::int n from delivery_return_penalty_audit where penalty_id=$1',[penalty.id]))[0].n>0);
+});
 test('dez notas no mesmo mapa e dia contam como uma ocorrência; outras rotas contam separadamente',async()=>{
  await seed('10-notas',1,{notes:10});assert.equal(await row('10-notas'),undefined);
  await seed('duas',2,{notes:10});const r=await row('duas');assert.equal(r.occurrence_count,2);assert.equal(r.penalty_days,7);assert.equal(r.status,'BLOQUEAR');assert.equal(r.basis.length,20);

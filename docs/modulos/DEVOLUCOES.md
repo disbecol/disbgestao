@@ -1,5 +1,12 @@
 # Devoluções
 
+## Correção do motivo após a auditoria
+
+- Em **Devoluções auditadas**, abra **Detalhes** de uma devolução auditada e selecione o código e o motivo corrigidos. A correção vale para todas as notas da mesma unidade, cliente, mapa e dia; outras devoluções do cliente não mudam.
+- O código e o motivo do 03.02.24 permanecem preservados e visíveis. O motivo corrigido e o responsável cadastrado para seu código passam a valer nos indicadores e nas recorrências. A correção pode alterar a elegibilidade para penalidade; o sistema recalcula as ocorrências seguindo as regras existentes.
+- A alteração exige `RETURNS_EDIT`, registra autoria e histórico e protege contra edições concorrentes. Também é possível corrigir auditorias antigas cujas notas ainda estejam disponíveis.
+- Antes de usar, aplique no Supabase a migração incremental `supabase/migrations/20261221133000_returns_corrected_reason.sql`. Ela não altera a planilha nem os registros fiscais importados.
+
 ## Organização e conferência do Monitoramento
 
 - A navegação está agrupada em Operação (Monitoramento, Devoluções auditadas e reincidentes), Análises (Acompanhamentos), Apoio diário (Prioridades por motorista), Dados e metas e Outros.
