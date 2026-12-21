@@ -1,5 +1,11 @@
 # Devoluções
 
+## Tempo insuficiente
+
+- A aba **Tempo insuficiente** lista as devoluções dos códigos 45 e 87, incluindo registros antigos identificados apenas pelo texto e o motivo corrigido após auditoria. Selecione uma unidade autorizada e um período de até 366 dias.
+- Cada linha representa cliente, mapa e dia. Abra o histórico para consultar outras devoluções pelo mesmo motivo na unidade, inclusive antes do período escolhido, em páginas de 50. Outras ocorrências no mesmo dia aparecem sem presumir sua ordem. O histórico contém apenas o que ainda está disponível na base importada.
+- É necessário aplicar no Supabase a migração `supabase/migrations/20261221160000_returns_insufficient_time.sql` depois da migração de correção de motivos. A consulta exige `RETURNS_VIEW` e acesso à unidade.
+
 ## Correção do motivo após a auditoria
 
 - Em **Devoluções auditadas**, abra **Detalhes** de uma devolução auditada e selecione o código e o motivo corrigidos. A correção vale para todas as notas da mesma unidade, cliente, mapa e dia; outras devoluções do cliente não mudam.

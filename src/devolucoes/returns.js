@@ -8,6 +8,7 @@
   const VIEWS={
     'returns-followup':['Acompanhamentos','Indicadores e análises das devoluções por período.'],
     'returns-rlp':['RLP','Resumo semanal das devoluções da Matriz e da Filial.'],
+    'returns-insufficient':['Tempo insuficiente','Devoluções por tempo insuficiente e histórico de cada cliente.'],
     'returns-summary':['Resumo','Totais, metas e evolução das devoluções.'],
     'returns-panel':['Painel de devoluções','Notas devolvidas, motivos e tratativas por período.'],
     'returns-city':['Análise por cidade','Participação e detalhes das cidades.'],

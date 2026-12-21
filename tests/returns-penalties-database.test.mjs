@@ -40,6 +40,7 @@ before(async()=>{
  await db.exec(await readFile(new URL('../supabase/migrations/20261118130424_returns_reason_owners_and_exclusions.sql',import.meta.url),'utf8'));
  await db.exec(await readFile(new URL('../supabase/migrations/20261208112457_returns_penalty_period_snapshot.sql',import.meta.url),'utf8'));
  await db.exec(await readFile(new URL('../supabase/migrations/20261221133000_returns_corrected_reason.sql',import.meta.url),'utf8'));
+ await db.exec(await readFile(new URL('../supabase/migrations/20261221160000_returns_insufficient_time.sql',import.meta.url),'utf8'));
  today=(await q("select (now() at time zone 'America/Sao_Paulo')::date::text d"))[0].d;
  await seed('legado-ativo',2,{start:shift(today,-3)});await set(await row('legado-ativo'),'BLOQUEADO');
  await seed('legado-vencido',2,{start:shift(today,-15)});await set(await row('legado-vencido'),'BLOQUEADO');
@@ -60,6 +61,46 @@ async function seed(code,occurrences,{notes=1,start=today,unit=A,reasonCode='70'
 const snapshot=()=>rpc('returns_penalty_snapshot',[A]);
 const row=async code=>(await snapshot()).penalties.find(r=>r.customer_code===code);
 const set=(r,status,op=randomUUID())=>rpc('returns_set_penalty_status',[A,r.id,r.revision,op,status]);
+test('tempo insuficiente agrupa notas e consulta todo o histórico disponível da mesma unidade',async()=>{
+ await seed('tempo-historico',1,{notes:2,reasonCode:'45',reason:'Tempo Insuficiente.'});
+ await seed('tempo-historico',1,{start:shift(today,-800),notes:2,reasonCode:'87',reason:'TEMPO INSUFICIENTE'});
+ await seed('tempo-historico',1,{start:shift(today,-900),unit:B,reasonCode:'87',reason:'TEMPO INSUFICIENTE'});
+ await seed('tempo-primeira',1,{reasonCode:'87',reason:'TEMPO INSUFICIENTE'});
+ await seed('tempo-legado',1,{reasonCode:'',reason:'Tempo Insuficiente.'});
+ await db.exec('reset role');
+ await q(`insert into delivery_return_records(unit,kind,row_key,operation_date,data,import_id)
+  select unit,kind,gen_random_uuid()::text,operation_date,jsonb_set(data,'{map_number}','"outro-mapa"'),import_id
+  from delivery_return_records where unit=$1 and data->>'customer_code'='tempo-historico' and operation_date=$2 limit 1`,[A,today]);
+ await as();
+ const page=await rpc('returns_insufficient_page',[A,today,today,0,50]);
+ const row=page.rows.find(r=>r.customer_code==='tempo-historico'&&r.map_number==='map-0');
+ assert.equal(page.rows.filter(r=>r.customer_code==='tempo-historico').length,2);assert.equal(Number(row.previous_count),2);
+ assert.equal(Number(page.rows.find(r=>r.customer_code==='tempo-primeira').previous_count),0);
+ assert.ok(page.rows.some(r=>r.customer_code==='tempo-legado'));
+ const history=await rpc('returns_insufficient_history',[A,'tempo-historico',today,'map-0',0,50]);
+ assert.equal(history.rows.length,2);assert.equal(history.rows[0].operation_date,today);assert.equal(history.rows[1].operation_date,shift(today,-800));assert.equal(history.has_more,false);
+ const first=await rpc('returns_insufficient_page',[A,today,today,0,1]),second=await rpc('returns_insufficient_page',[A,today,today,1,1]);
+ assert.equal(first.rows.length,1);assert.equal(first.has_more,true);assert.notDeepEqual(first.rows[0],second.rows[0]);
+ await assert.rejects(()=>rpc('returns_insufficient_page',[B,today,today,0,50]),/FORBIDDEN/);
+ await assert.rejects(()=>rpc('returns_insufficient_history',[B,'tempo-historico',today,'map-0',0,50]),/FORBIDDEN/);
+ await db.exec('reset role;set role anon');await assert.rejects(()=>rpc('returns_insufficient_page',[A,today,today,0,50]),/permission denied/);await as();
+});
+test('tempo insuficiente acompanha correções de motivo e pagina o histórico sem limite de datas',async()=>{
+ await seed('tempo-corrigido',1,{reasonCode:'70',reason:'Cliente cancelou'});
+ await seed('tempo-removido',1,{reasonCode:'87',reason:'Tempo insuficiente'});
+ await seed('tempo-paginas',1,{reasonCode:'45',reason:'Tempo insuficiente'});
+ await seed('tempo-paginas',53,{start:shift(today,-500),reasonCode:'87',reason:'Tempo insuficiente'});
+ const ids=[randomUUID(),randomUUID()];await db.exec('reset role');
+ for(const [id,code] of [[ids[0],'tempo-corrigido'],[ids[1],'tempo-removido']])await q(`insert into delivery_return_cases(id,unit,operation_date,customer_code,map_number,data,status,created_by,updated_by,updated_by_name)
+  values($1,$2,$3,$4,'map-0','{}','DEVOLVIDO',$5,$5,'Analista')`,[id,A,today,code,editor]);
+ await as();await rpc('returns_correct_reason',[A,ids[0],0,'87',randomUUID()]);await rpc('returns_correct_reason',[A,ids[1],0,'70',randomUUID()]);
+ const page=await rpc('returns_insufficient_page',[A,today,today,0,50]);
+ assert.ok(page.rows.some(r=>r.customer_code==='tempo-corrigido'));assert.ok(!page.rows.some(r=>r.customer_code==='tempo-removido'));
+ assert.equal(Number(page.rows.find(r=>r.customer_code==='tempo-paginas').previous_count),53);
+ const first=await rpc('returns_insufficient_history',[A,'tempo-paginas',today,'map-0',0,50]),second=await rpc('returns_insufficient_history',[A,'tempo-paginas',today,'map-0',50,50]);
+ assert.equal(first.rows.length,50);assert.equal(first.has_more,true);assert.equal(second.rows.length,3);assert.equal(second.has_more,false);
+ assert.equal(new Set([...first.rows,...second.rows].map(r=>r.operation_date+'|'+r.map_number)).size,53);
+});
 test('correção vale para a ocorrência auditada, preserva a base e recalcula a responsabilidade',async()=>{
  await seed('correcao',2,{notes:2});
  const id=randomUUID(),operation=randomUUID();

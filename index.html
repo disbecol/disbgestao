@@ -171,6 +171,7 @@
               <button class="nav-item" data-view="returns-monitoring" data-permission="RETURNS_VIEW"><span>◉</span>Monitoramento</button>
               <button class="nav-item" data-view="returns-audited" data-permission="RETURNS_VIEW"><span>✓</span>Devoluções auditadas</button>
               <button class="nav-item" data-view="returns-penalties" data-permission="RETURNS_VIEW"><span>◷</span>Devoluções reincidentes</button>
+              <button class="nav-item" data-view="returns-insufficient" data-permission="RETURNS_VIEW"><span>◷</span>Tempo insuficiente</button>
               <button class="nav-item" data-view="sales-return-matrix"><span>▤</span>Matriz de punição de vendedores</button>
               <div class="nav-group-label" role="heading" aria-level="3">Análises</div>
               <button class="nav-item" data-view="returns-rlp" data-permission="RETURNS_VIEW"><span>▤</span>RLP</button>
@@ -366,6 +367,7 @@
       <section id="view-forms-manage" class="view" data-permission="FORMS_MANAGE"></section>
       <section id="view-returns-summary" class="view" data-permission="RETURNS_VIEW"></section>
       <section id="view-returns-rlp" class="view" data-permission="RETURNS_VIEW"></section>
+      <section id="view-returns-insufficient" class="view" data-permission="RETURNS_VIEW"></section>
       <section id="view-returns-followup" class="view" data-permission="RETURNS_VIEW"></section>
       <section id="view-returns-panel" class="view" data-permission="RETURNS_VIEW"></section>
       <section id="view-returns-new-clients" class="view" data-permission="RETURNS_VIEW"></section>
@@ -1872,10 +1874,10 @@
   <script src="vendor/pdf-lib.min.js"></script>
   <script src="src/gestao-app/forms-react.js?v=1.8.1-3a5886ac8f60"></script>
   <script src="src/shared/sellers.js?v=1.8.1-seller-base"></script>
-  <script src="src/devolucoes/returns.js?v=1.8.2-reason-correction"></script>
+  <script src="src/devolucoes/returns.js?v=1.8.2-insufficient-time"></script>
   <script src="src/devolucoes/returns-google.js?v=1.8.1"></script>
   <script src="src/devolucoes/returns-file.js?v=1.8.1"></script>
-  <script src="src/devolucoes/returns-ui.js?v=1.8.2-penalty-next-day"></script>
+  <script src="src/devolucoes/returns-ui.js?v=1.8.2-insufficient-time"></script>
   <script src="src/devolucoes/sales-matrix.js?v=1"></script>
   <script src="src/fdr/fdr.js?v=1.8.1"></script>
   <script src="src/fdr/fdr-ui.js?v=1.8.1-seller-base"></script>

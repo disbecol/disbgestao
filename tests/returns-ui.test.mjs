@@ -13,17 +13,36 @@ const sample={reports:[{operation_date:today,customer_code:'42',customer_name:'L
 const reasonCatalog=[...readFileSync(new URL('../supabase/migrations/20261118130424_returns_reason_owners_and_exclusions.sql',import.meta.url),'utf8').matchAll(/\('(\d+)','([^']+)','(MERCADO|LOGISTICA|VENDAS)'\)/g)].map(([,reason_code,description,responsible])=>({reason_key:'C:'+reason_code,reason_code,description,responsible}));
 function harness({rpc,permissions=['RETURNS_VIEW','RETURNS_EDIT','RETURNS_IMPORT'],confirm=()=>true,sellers,omitSnapshotCatalog=false}={}){
  const {document}=parseHTML(`<html><body><main id="appShell">${Object.keys(R.VIEWS).map(v=>`<section id="view-${v}" class="view active"></section>`).join('')}</main></body></html>`),window={},events={},wevents={},calls=[],timers=[],toasts=[],downloads=[],navigations=[];let printCalls=0;window.print=()=>{printCalls++;};
- let unit='Matriz Caicó',data=structuredClone(sample);
+ let unit='Matriz Caicó',units=['Matriz Caicó','Filial Pau dos Ferros'],data=structuredClone(sample);
  const client={rpc:async(name,args)=>{calls.push({name,args});if(rpc)return rpc(name,args);const value=structuredClone(name==='returns_penalty_rules'?data.penalty_rules:name==='returns_reason_catalog'?(data.reason_catalog||[]):name==='returns_penalty_period_snapshot'?{rows:data.period_rows||data.reports||[]}:data);if(name==='returns_snapshot'&&omitSnapshotCatalog)delete value.reason_catalog;return {data:value,error:null};},from:table=>{const filters={};return {select(){return this;},eq(name,value){filters[name]=value;return this;},order(){return this;},limit(){return this;},then(resolve,reject){calls.push({name:'select:'+table,args:filters});return Promise.resolve({data:structuredClone(table==='delivery_return_penalty_audit'?data.penalty_history||[]:(data.goals||[]).filter(g=>g.month===filters.month)),error:null}).then(resolve,reject);}};},channel:()=>({on(){return this;},subscribe(){return this;}}),removeChannel:()=>{}};
  document.addEventListener=(name,fn)=>{(events[name]||=[]).push(fn);};window.addEventListener=(name,fn)=>{wevents[name]=fn;};window.DISB_RETURNS=R;window.DISB_RETURNS_GOOGLE={...G,create:()=>({sync:async()=>({skipped:true}),stop(){},pending:()=>false})};
  class FormData {constructor(form){this.items=[...form.querySelectorAll('input,select,textarea')].filter(e=>e.name&&!e.disabled).map(e=>[e.name,e.value||'']);} [Symbol.iterator](){return this.items[Symbol.iterator]();}}
  const ctx=vm.createContext({window,document,console,Intl,Date,Blob,TextEncoder,TextDecoder,crypto:webcrypto,FormData,structuredClone,confirm,setInterval:fn=>{timers.push(fn);return timers.length;},clearInterval:()=>{},fetch:async()=>({ok:true,text:async()=>''})});
  if(sellers)window.DISB_SELLERS=sellers;
  vm.runInContext(code,ctx);
- const module=window.DISB_RETURNS_UI.create({context:()=>({client,user:{id:'u1'},unit}),hasPermission:p=>permissions.includes(p),toast:(...x)=>toasts.push(x),modal:options=>{document.getElementById('test-modal')?.remove();const box=document.createElement('div');box.id='test-modal';box.innerHTML=options.html;document.body.append(box);},closeModal:()=>document.getElementById('test-modal')?.remove(),loadScript:()=>{},navigate:destination=>navigations.push(destination),download:(name,blob)=>downloads.push({name,blob})});
+ const module=window.DISB_RETURNS_UI.create({context:()=>({client,user:{id:'u1'},unit,units}),hasPermission:p=>permissions.includes(p),toast:(...x)=>toasts.push(x),modal:options=>{document.getElementById('test-modal')?.remove();const box=document.createElement('div');box.id='test-modal';box.innerHTML=options.html;document.body.append(box);},closeModal:()=>document.getElementById('test-modal')?.remove(),loadScript:()=>{},navigate:destination=>navigations.push(destination),download:(name,blob)=>downloads.push({name,blob})});
  const click=async(el)=>{for(const fn of events.click||[])await fn({target:el});};
- return {module,document,window,events,wevents,calls,timers,toasts,downloads,navigations,click,setUnit:u=>unit=u,setData:d=>data=d,get printCalls(){return printCalls;}};
+ return {module,document,window,events,wevents,calls,timers,toasts,downloads,navigations,click,setUnit:u=>unit=u,setUnits:u=>units=u,setData:d=>data=d,get printCalls(){return printCalls;}};
 }
+test('tempo insuficiente consulta a unidade autorizada e abre histórico anterior fora do filtro',async()=>{
+ const h=harness({permissions:['RETURNS_VIEW'],rpc:async(name,args)=>({data:name==='returns_insufficient_page'?{rows:[{operation_date:today,customer_code:'42',customer_name:'Cliente',map_number:'1',previous_count:1}],has_more:true}:name==='returns_insufficient_history'?{rows:[{operation_date:'2020-01-01',map_number:'2'}],has_more:false}:sample,error:null})});
+ await h.module.enter('returns-insufficient');const root=h.document.querySelector('#view-returns-insufficient');assert.match(root.textContent,/1 anterior/);
+ await h.click(root.querySelector('[data-rt-action=insufficient-history]'));assert.match(h.document.querySelector('#test-modal').textContent,/01\/01\/2020/);
+ const history=h.calls.find(c=>c.name==='returns_insufficient_history');assert.equal(history.args.p_unit,'Matriz Caicó');assert.equal(history.args.p_customer,'42');assert.equal(history.args.p_date,today);
+ await h.click(root.querySelector('[data-rt-action=insufficient-next]'));assert.equal(h.calls.filter(c=>c.name==='returns_insufficient_page').at(-1).args.p_offset,50);
+ h.setUnits(['Matriz Caicó']);await h.module.enter('returns-insufficient');assert.equal(root.querySelectorAll('[data-rt-action=insufficient-unit]').length,1);h.module.stop();
+});
+test('tempo insuficiente descarta respostas atrasadas ao trocar de unidade',async()=>{
+ let resolveOld;const h=harness({permissions:['RETURNS_VIEW'],rpc:async(name,args)=>{
+  if(name!=='returns_insufficient_page')return {data:sample,error:null};
+  if(args.p_unit==='Matriz Caicó')return new Promise(resolve=>{resolveOld=resolve;});
+  return {data:{rows:[{operation_date:today,customer_code:'filial',customer_name:'Cliente filial',map_number:'1',previous_count:0}],has_more:false},error:null};
+ }});
+ const pending=h.module.enter('returns-insufficient');await flush();const root=h.document.querySelector('#view-returns-insufficient');
+ await h.click([...root.querySelectorAll('[data-rt-action=insufficient-unit]')].find(b=>b.dataset.unit==='Filial Pau dos Ferros'));
+ resolveOld({data:{rows:[{operation_date:today,customer_code:'matriz',customer_name:'Cliente matriz',map_number:'1',previous_count:0}],has_more:false},error:null});await pending;
+ assert.match(root.textContent,/Cliente filial/);assert.doesNotMatch(root.textContent,/Cliente matriz/);h.module.stop();
+});
 test('as visões, auditoria e importação renderizam sem HTML de dados ou objetos acidentais',async()=>{
  const h=harness();for(const v of Object.keys(R.VIEWS)){await h.module.enter(v);const root=h.document.getElementById('view-'+v);assert.ok(root.querySelector('h1'));assert.ok(!root.innerHTML.includes('[object Object]'),v);assert.equal(root.querySelectorAll('script').length,0);}
  assert.equal(h.document.querySelectorAll('#view-returns-import .rt-source').length,6);assert.equal(h.document.querySelectorAll('#view-returns-import input[type=file]').length,0);
@@ -188,7 +207,7 @@ for(const theme of ['light','dark'])test(`os cinco status do Monitoramento têm 
 test('menu de Devoluções organiza as telas por tarefa',()=>{
  const html=readFileSync(new URL('../index.html',import.meta.url),'utf8'),nav=parseHTML(html).document.querySelector('[data-module="devolucoes"] .nav-module-items');
  assert.deepEqual([...nav.querySelectorAll('.nav-group-label')].map(label=>label.textContent),['Operação','Análises','Apoio diário','Dados e metas','Outros']);
- assert.deepEqual([...nav.querySelectorAll('.nav-item')].map(item=>item.dataset.view),['returns-monitoring','returns-audited','returns-penalties','returns-rlp','returns-followup','returns-priority-sheet','returns-goals','returns-import','rating-clients','queixas']);
+ assert.deepEqual([...nav.querySelectorAll('.nav-item')].map(item=>item.dataset.view),['returns-monitoring','returns-audited','returns-penalties','returns-insufficient','sales-return-matrix','returns-rlp','returns-followup','returns-priority-sheet','returns-goals','returns-import','rating-clients','queixas']);
 });
 test('Monitoramento oferece um modelo para cada motivo e permite recusá-lo sem perder o texto',async()=>{
  const reasons=['Horário de entrega','Não fez pedido','Cliente cancelou','PDV fechado (horário comercial)','Produto / quantidade errada','Sem dinheiro / cheque','NF errada','Endereço não encontrado','Forma de pagamento errada','Tempo insuficiente','Sem vasilhame','Pedido duplicado','Difícil acesso','Motivo operacional novo'],prompts=[];
