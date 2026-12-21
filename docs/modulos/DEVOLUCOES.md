@@ -15,6 +15,7 @@
 - Ao abrir uma auditoria, se a tratativa do motorista estiver vazia, o formulário reaproveita a tratativa salva no Monitoramento para a mesma devolução (unidade, data, cliente e mapa). Uma tratativa já registrada na auditoria tem prioridade e não é substituída; a cópia pode ser editada antes de salvar.
 - Tratativas importadas são exibidas como **Tratativa do motorista** na auditoria, separadas do motivo e do relato do cliente. Um campo de motivo vazio não oculta mais a tratativa registrada.
 - Em **Devoluções reincidentes**, o período escolhido filtra as ocorrências consultadas (até 366 dias); não altera a janela fixa de 60 dias usada para calcular penalidades. **Ver** exibe a tratativa atual e as anteriores; **Histórico** reúne as tratativas auditadas e o histórico de bloqueios.
+- O prazo de bloqueio começa no dia seguinte à última devolução válida, independentemente do momento da confirmação no sistema comercial. Exemplo: devolução dia 19, contagem de sete dias de 20 a 26 e liberação a partir do dia 27. A migração recalcula os bloqueios em andamento; os vencidos passam para **Liberar**, sem realizar a liberação no sistema comercial.
 
 ## Prioridades da Matriz pelo Google Planilhas
 
