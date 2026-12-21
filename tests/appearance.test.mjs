@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
-import {cascade,contrast} from './helpers/css-cascade.mjs';
+import {cascade,contrast,luminance} from './helpers/css-cascade.mjs';
 const read=name=>fs.readFileSync(new URL('../'+name,import.meta.url),'utf8');
 
 function controller({saved=null,dark=false,blocked=false}={}) {
@@ -62,6 +62,14 @@ test('signature stays on white and dark screen colors do not recolor printed doc
   const screen=cascade({theme:'dark',markup});assert.equal(screen.background(screen.document.querySelector('canvas')),'#fff');
   const printLight=cascade({theme:'light',media:'print',markup}),printDark=cascade({theme:'dark',media:'print',markup});
   for(const prop of ['color','background-color'])assert.equal(printLight.value(printLight.document.querySelector('.card'),prop),printDark.value(printDark.document.querySelector('.card'),prop));
+});
+for(const theme of ['light','dark'])test(`return filter and detail surfaces follow the theme (${theme})`,()=>{
+  const c=cascade({theme,markup:'<html><body><main id="appShell"><section id="view-returns-rlp" class="view screen-workspace rt-workspace"><div class="rt-monitor-bar">Período</div><div class="rt-monitor-dates-pop">Datas</div><div class="rt-rlp-history-box">Histórico</div></section></main><div id="modal"><div class="rt-detail-card">Detalhes</div></div></body></html>'});
+  for(const el of c.document.querySelectorAll('.rt-monitor-bar,.rt-monitor-dates-pop,.rt-rlp-history-box,.rt-detail-card')){
+    const bg=c.background(el);
+    assert.ok(theme==='dark'?luminance(bg)<.12:luminance(bg)>.8,`${el.className}: ${bg}`);
+    assert.ok(contrast(c.value(el,'color'),bg)>=4.5,el.className);
+  }
 });
 test('appearance controller loads before styles and is packaged for offline and Android',()=>{
   const html=read('index.html'),sw=read('sw.js'),copier=read('scripts/copy-web.mjs');

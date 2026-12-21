@@ -61,6 +61,10 @@ test('RLP keeps recurrence dates independent across filters, units and CSV expor
     assert.deepEqual(requests.map(request => request.p_unit), ['Matriz Caicó', 'Matriz Caicó']);
     assert.match(document.getElementById('view-returns-rlp').innerHTML, /Resumo das devoluções/);
     assert.match(document.getElementById('view-returns-rlp').innerHTML, /Clientes reincidentes/);
+    const filterBar = document.querySelector('[data-rt-filter-form] .rt-monitor-bar');
+    assert.equal(document.querySelectorAll('#view-returns-rlp .rt-monitor-bar').length, 1);
+    assert.equal(filterBar.querySelectorAll('[data-rt-action="rlp-unit"]').length, 2);
+    assert.equal(filterBar.querySelector('[data-unit="Matriz Caicó"]').getAttribute('aria-pressed'), 'true');
 
     document.querySelector('[data-rt-action="rlp-unit"][data-unit="Filial Pau dos Ferros"]')
       .dispatchEvent(new window.Event('click', { bubbles: true }));
@@ -68,7 +72,7 @@ test('RLP keeps recurrence dates independent across filters, units and CSV expor
 
     assert.deepEqual(requests.map(request => request.p_unit), ['Matriz Caicó', 'Matriz Caicó', 'Filial Pau dos Ferros', 'Filial Pau dos Ferros']);
     assert.equal(
-      document.querySelector('[data-rt-action="rlp-unit"][data-unit="Filial Pau dos Ferros"]').getAttribute('aria-selected'),
+      document.querySelector('[data-rt-action="rlp-unit"][data-unit="Filial Pau dos Ferros"]').getAttribute('aria-pressed'),
       'true',
     );
 
