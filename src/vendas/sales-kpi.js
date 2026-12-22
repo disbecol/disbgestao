@@ -211,11 +211,7 @@
           '<form data-sk-form="UNLINK"><label>RN vinculado<select name="profile_id" required>'+option('','Selecione o RN','')+
           linked.map(a=>option(a.id,a.name+' ('+a.username+')',profile)).join('')+'</select></label>'+
           '<button class="btn secondary" type="submit">Desvincular RN</button></form></details>':'')+
-        '<details class="sk-setup" '+(!data.metrics.length?'open':'')+'><summary>Cadastrar indicador</summary><form data-sk-form="CREATE_METRIC">'+
-        '<label>Nome<input name="name" maxlength="100" required placeholder="Ex.: Volume vendido"></label>'+
-        '<label>Formato<select name="format"><option value="NUMBER">Número</option><option value="PERCENT">Percentual</option><option value="BRL">Reais (R$)</option></select></label>'+
-        '<label>Como atingir a meta<select name="direction"><option value="HIGHER">Quanto maior, melhor</option><option value="LOWER">Quanto menor, melhor</option></select></label>'+
-        '<button class="btn primary">Cadastrar indicador</button></form></details></div>'+
+        '</div>'+
         (data.metrics.length&&data.accounts.some(a=>a.linked)?bulkSection():'')+
         (chosen&&data.metrics.length&&daily()?'<details class="sk-setup" open><summary>Meta diária padrão do mês</summary>'+
           '<p>Vale para todos os dias de '+esc(monthLabel(day.slice(0,7)))+' para '+esc(chosen.name)+
@@ -381,7 +377,7 @@
           const places=def?.format==='NUMBER'?4:2;
           payload.target=payload.target.trim()?cleanNumber(payload.target,places):null;payload.actual=cleanNumber(payload.actual,places);
           Object.assign(payload,{profile_id:profile,period:period(),frequency,revision:row?.revision??0,metric_id:metric});
-        }else if(action==='CREATE_METRIC'){payload.name=payload.name.trim();if(!payload.name)throw Error('KPI_INVALID');}
+        }
       }catch(e){message(statusText(e),'error');return;}
       const id=identity(),op=++seq;busy=op;setDisabled(true);message('Salvando…');
       try{
@@ -390,7 +386,7 @@
         if(op!==seq||id!==identity())return;
         if(action==='LINK')profile=payload.profile_id;
         if(action==='UNLINK'&&profile===payload.profile_id)profile='';
-        notice={SET_DAILY_TARGET:clearGoal?'Meta diária padrão removida.':'Meta diária padrão salva para todo o mês.',LINK:'RN vinculado nesta unidade.',UNLINK:'RN desvinculado nesta unidade. O histórico foi preservado.',CREATE_METRIC:'Indicador cadastrado.',SAVE_RESULT:'Resultado salvo.'}[action];
+        notice={SET_DAILY_TARGET:clearGoal?'Meta diária padrão removida.':'Meta diária padrão salva para todo o mês.',LINK:'RN vinculado nesta unidade.',UNLINK:'RN desvinculado nesta unidade. O histórico foi preservado.',SAVE_RESULT:'Resultado salvo.'}[action];
         await load();
       }catch(e){if(op===seq&&id===identity())message(statusText(e),'error');}
       finally{if(busy===op&&id===identity()){busy=null;setDisabled(false);}}
