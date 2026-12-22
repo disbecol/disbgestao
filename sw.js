@@ -1,5 +1,5 @@
 // Áreas dinâmicas e resultados privados por colaborador.
-const CACHE='disb-gestao-v1.8.2-spo-rns-catalogo';
+const CACHE='disb-gestao-v1.8.2-spo-sem-upload-aderencia';
 const IMAGE_CACHE=`${CACHE}-images`;
 const IMAGE_CACHE_LIMIT=200;
 const RETURNS_WORKSPACE_ASSET='src/devolucoes/returns-workspace.css?v=1.8.2-rlp-period';
@@ -56,7 +56,7 @@ STATIC.push(...[
   "src/gestao-app/forms-react.js?v=1.8.1-3a5886ac8f60"
 ]);
 // END GENERATED FRONTEND ASSETS
-STATIC.push('src/vendas/sales-spo-pc-import.js?v=1','src/vendas/sales-spo-pc.js?v=1','src/vendas/sales-kpi-import.js?v=4','src/vendas/sales-kpi.js?v=9','src/vendas/sales-kpi.css?v=5');
+STATIC.push('src/vendas/sales-spo-pc-import.js?v=1','src/vendas/sales-spo-pc.js?v=1','src/vendas/sales-kpi-import.js?v=4','src/vendas/sales-kpi.js?v=10','src/vendas/sales-kpi.css?v=5');
 STATIC.push('src/vendas/sales-farol.css?v=1','src/vendas/sales-farol.js?v=1');
 const STATIC_URLS=new Set(STATIC.map(path=>new URL(path,self.registration.scope).href));
 const EXTERNAL_STATIC_URLS=new Set();

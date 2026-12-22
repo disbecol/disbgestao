@@ -336,11 +336,10 @@
         (manage()&&data?'<label>RN vinculado<select data-sk-person>'+option('','Selecione um RN',profile)+data.accounts.filter(a=>a.linked).map(a=>option(a.id,a.name+' ('+a.username+')',profile)).join('')+'</select></label>':'')+
         '<button class="btn secondary" type="button" data-sk-refresh>Atualizar</button></div></div></div>'+
         '<p data-sk-status role="status" aria-live="polite"></p>'+
-        (manage()?((data?management()+(globalThis.DISB_SPO_PC?'<div data-sk-pc-admin></div>':''):'')+(cards.length?'<div class="sk-section-title"><h2>'+(daily()?'Resultado do dia':'Resultado do mês')+'</h2><span>'+esc(periodName)+'</span></div><div class="sk-results">'+cards.map(m=>card(m,rows,selected(),frequency)).join('')+'</div>':
+        (manage()?((data?management():'')+(cards.length?'<div class="sk-section-title"><h2>'+(daily()?'Resultado do dia':'Resultado do mês')+'</h2><span>'+esc(periodName)+'</span></div><div class="sk-results">'+cards.map(m=>card(m,rows,selected(),frequency)).join('')+'</div>':
           data?(profile?blank('Sem lançamentos no período','Os resultados aparecem aqui depois que forem registrados.'):blank('Selecione um RN','Vincule um login se ele ainda não estiver na lista.')):'')):(ownResult||''));
       resultFields();drawNav();
-      const pcAdmin=root.querySelector('[data-sk-pc-admin]'), pcOwn=root.querySelector('[data-sk-pc-own]');
-      if(pcAdmin&&data)void globalThis.DISB_SPO_PC.admin(pcAdmin,{context,accounts:data.accounts,metrics:data.metrics,loadZip});
+      const pcOwn=root.querySelector('[data-sk-pc-own]');
       if(pcOwn&&definition)globalThis.DISB_SPO_PC.own(pcOwn,{context,metric:definition.id});
     }
     async function load(){

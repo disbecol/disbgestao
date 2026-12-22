@@ -195,3 +195,16 @@ test('gerenciamento separa cadastro dos RNs e catálogo arquivável',async()=>{
  assert.doesNotMatch(document.querySelector('[data-sk-nav]').textContent,/Cobertura/);
  assert.equal(root.querySelector('[data-sk-form=CREATE_METRIC]'),null);
 });
+
+test('gestão não monta o bloco de Aderência e preserva o restante do SPO',async()=>{
+ const {S,document}=kit({DISB_SPO_PC:{admin(){throw Error('O bloco de Aderência não deve ser montado.');}}});
+ const session={unit:'Matriz',user:{id:'admin'},client:{rpc:async()=>({data:{linked:false,accounts:[{id:'r',name:'RN Piloto',username:'piloto',linked:true}],metrics:[metric],results:[]}})}};
+ const app=S.create({context:()=>session,hasPermission:p=>p==='SALES_KPI_MANAGE'});
+ await app.enter('sales-kpi-manage');
+ const root=document.querySelector('#view-sales-kpi-manage [data-sk-root]');
+ assert.equal(root.querySelector('[data-sk-pc-admin]'),null);
+ assert.match(root.textContent,/RNs do SPO/);
+ assert.match(root.textContent,/Catálogo da unidade/);
+ assert.match(root.textContent,/Importar resultados em lote/);
+ assert.ok(document.querySelector('[data-sk-nav] [data-sk-link=x]'));
+});
