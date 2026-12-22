@@ -52,11 +52,11 @@ test('ativação e navegação no módulo Vendas, cache apenas para assets',asyn
  }
  assert.match(document.querySelector('[data-module=sales-kpi] .module-name').textContent,/^SPO$/);
  const scripts=[...document.querySelectorAll('script[src]')].map(e=>e.getAttribute('src'));
- const moduleIndex=scripts.indexOf('src/vendas/sales-kpi.js?v=7'), appIndex=scripts.findIndex(s=>s.startsWith('app.js?v='));
+ const moduleIndex=scripts.findIndex(s=>/^src\/vendas\/sales-kpi\.js\?v=[\w.-]+$/.test(s)), appIndex=scripts.findIndex(s=>s.startsWith('app.js?v='));
  assert.ok(moduleIndex>=0&&appIndex>moduleIndex);
  assert.match(app,/openViewBeforeMaterialsV171\(name,force,spoIndicator\)/);
  assert.match(app,/salesKpiModule\?\.enter\(name,spoIndicator\)/);
- assert.match(sw,/sales-kpi\.js\?v=7/);assert.match(sw,/e\.request\.method!=='GET'/);
+ assert.ok(sw.includes("'"+scripts[moduleIndex]+"'"));assert.match(sw,/e\.request\.method!=='GET'/);
  assert.doesNotMatch(source,/localStorage|indexedDB|sessionStorage/);
 });
 
@@ -164,6 +164,9 @@ test('gestor salva uma única meta diária no mês da data selecionada',async()=
  person.querySelector('option[value=rn-1]').selected=true;
  root.onchange({target:person});
  await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(root.querySelector('[data-sk-form=CREATE_METRIC]'),null);
+ assert.ok(root.querySelector('[data-sk-form=SAVE_RESULT]'));
+ assert.ok(root.querySelector('[data-sk-model]'));
  const form=root.querySelector('[data-sk-form=SET_DAILY_TARGET]');
  assert.match(form.textContent,/Salvar para todo o mês/);
  form.reportValidity=()=>true;
