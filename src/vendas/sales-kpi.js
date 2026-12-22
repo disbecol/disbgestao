@@ -30,6 +30,8 @@
     if(/unique|duplicate/i.test(m)||e?.code==='23505')return 'Já existe um indicador com esse nome na unidade.';
     if(/KPI_PROFILE_UNAVAILABLE/.test(m))return 'O login selecionado não está disponível para o painel nesta unidade.';
     if(/KPI_NUMBER/.test(m))return 'Digite os valores sem separador de milhar. Use até duas casas decimais para R$ ou % e até quatro para número.';
+    if(/KPI_METRIC_HAS_SOURCE/.test(m))return 'Este indicador está ligado ao upload de Aderência. Troque o indicador de destino antes de arquivar.';
+    if(/KPI_INVALID_METRIC/.test(m))return 'Indicador não disponível nesta unidade. Atualize o painel.';
     if(/KPI_INVALID_BATCH/.test(m))return 'Confira os indicadores e as competências no arquivo.';
     if(/KPI_INVALID|23514|23502|22P02|22003/.test(m))return 'Confira a competência e os valores informados.';
     if(e?.code==='PGRST202'||/sales_kpi_(state|command|import_actuals)/i.test(m))return 'O painel ainda não está disponível no servidor.';
@@ -203,15 +205,20 @@
       const chosen=data.accounts.find(a=>a.id===profile&&a.linked);
       const candidates=data.accounts.filter(a=>!a.linked);
       const linked=data.accounts.filter(a=>a.linked);
-      return '<div class="sk-admin"><details class="sk-setup" '+(!data.accounts.some(a=>a.linked)?'open':'')+'><summary>Vincular um RN</summary>'+
-        '<p>Use um login ativo da unidade com a permissão “Meus indicadores”. Se ainda não existir, crie o login em Admin → Usuários.</p>'+
-        (candidates.length?'<form data-sk-form="LINK"><label>Login do RN<select name="profile_id" required>'+option('','Selecione o login','')+candidates.map(a=>option(a.id,a.name+' ('+a.username+')')).join('')+'</select></label><button class="btn primary">Vincular RN</button></form>':'<p>Nenhum login novo disponível na unidade.</p>')+'</details>'+
-        (linked.length?'<details class="sk-setup"><summary>Desvincular um RN</summary>'+
-          '<p>Remove o acesso ao SPO somente nesta unidade. O login, as metas e o histórico ficam preservados.</p>'+
-          '<form data-sk-form="UNLINK"><label>RN vinculado<select name="profile_id" required>'+option('','Selecione o RN','')+
-          linked.map(a=>option(a.id,a.name+' ('+a.username+')',profile)).join('')+'</select></label>'+
-          '<button class="btn secondary" type="submit">Desvincular RN</button></form></details>':'')+
-        '</div>'+
+      const archived=data.archived_metrics??[];
+      return '<div class="sk-admin"><details class="sk-setup" '+(!linked.length?'open':'')+'><summary>RNs do SPO ('+linked.length+')</summary>'+
+        '<p>Vincule cada RN uma única vez nesta unidade. Ele verá todos os indicadores ativos do SPO, com acesso apenas aos próprios resultados.</p>'+
+        (candidates.length?'<form data-sk-form="LINK"><label>Login do RN<select name="profile_id" required>'+option('','Selecione o login','')+candidates.map(a=>option(a.id,a.name+' ('+a.username+')')).join('')+'</select></label><button class="btn primary">Vincular RN</button></form>':'<p>Nenhum login novo disponível. O login precisa estar ativo na unidade e ter a permissão “Meus indicadores”.</p>')+
+        (linked.length?'<form data-sk-form="UNLINK"><label>RN vinculado<select name="profile_id" required>'+option('','Selecione o RN','')+
+          linked.map(a=>option(a.id,a.name+' ('+a.username+')')).join('')+'</select></label>'+
+          '<button class="btn secondary" type="submit">Desvincular RN</button></form><p>Desvincular remove o acesso ao SPO desta unidade, sem apagar o login ou o histórico.</p>':'')+
+        '</details>'+
+        '<details class="sk-setup"><summary>Catálogo da unidade</summary><p>Arquivar retira o indicador do SPO e dos novos lançamentos. Metas e resultados ficam guardados.</p>'+
+        (data.metrics.length?'<form data-sk-form="ARCHIVE_METRIC"><label>Indicador ativo<select name="metric_id" required>'+option('','Selecione o indicador','')+
+          data.metrics.map(m=>option(m.id,m.name)).join('')+'</select></label><button class="btn secondary" type="submit">Arquivar indicador</button></form>':'<p>Nenhum indicador ativo nesta unidade.</p>')+
+        (archived.length?'<form data-sk-form="RESTORE_METRIC"><label>Indicador arquivado<select name="metric_id" required>'+option('','Selecione o indicador','')+
+          archived.map(m=>option(m.id,m.name)).join('')+'</select></label><button class="btn secondary" type="submit">Reativar indicador</button></form>':'')+
+        '</details></div>'+
         (data.metrics.length&&data.accounts.some(a=>a.linked)?bulkSection():'')+
         (chosen&&data.metrics.length&&daily()?'<details class="sk-setup" open><summary>Meta diária padrão do mês</summary>'+
           '<p>Vale para todos os dias de '+esc(monthLabel(day.slice(0,7)))+' para '+esc(chosen.name)+
@@ -363,6 +370,11 @@
           const person=data.accounts.find(a=>a.linked&&a.id===payload.profile_id);
           if(!person)throw Error('KPI_PROFILE_UNAVAILABLE');
           if(!confirm('Desvincular '+person.name+' ('+person.username+') do SPO em '+context().unit+'? As metas e os resultados ficam preservados.'))return;
+        }else if(action==='ARCHIVE_METRIC'||action==='RESTORE_METRIC'){
+          const archive=action==='ARCHIVE_METRIC';
+          const def=(archive?data.metrics:data.archived_metrics??[]).find(m=>m.id===payload.metric_id);
+          if(!def)throw Error('KPI_INVALID_METRIC');
+          if(!confirm((archive?'Arquivar ':'Reativar ')+def.name+' no SPO de '+context().unit+'? '+(archive?'Metas e resultados serão preservados.':'Ele voltará a aparecer para todos os RNs vinculados.')))return;
         }else if(action==='SET_DAILY_TARGET'){
           const def=data.metrics.find(m=>m.id===payload.metric_id);
           const person=data.accounts.find(a=>a.id===profile&&a.linked);
@@ -386,7 +398,7 @@
         if(op!==seq||id!==identity())return;
         if(action==='LINK')profile=payload.profile_id;
         if(action==='UNLINK'&&profile===payload.profile_id)profile='';
-        notice={SET_DAILY_TARGET:clearGoal?'Meta diária padrão removida.':'Meta diária padrão salva para todo o mês.',LINK:'RN vinculado nesta unidade.',UNLINK:'RN desvinculado nesta unidade. O histórico foi preservado.',SAVE_RESULT:'Resultado salvo.'}[action];
+        notice={SET_DAILY_TARGET:clearGoal?'Meta diária padrão removida.':'Meta diária padrão salva para todo o mês.',ARCHIVE_METRIC:'Indicador arquivado. O histórico foi preservado.',RESTORE_METRIC:'Indicador reativado.',LINK:'RN vinculado ao SPO de toda a unidade.',UNLINK:'RN desvinculado nesta unidade. O histórico foi preservado.',SAVE_RESULT:'Resultado salvo.'}[action];
         await load();
       }catch(e){if(op===seq&&id===identity())message(statusText(e),'error');}
       finally{if(busy===op&&id===identity()){busy=null;setDisabled(false);}}

@@ -180,3 +180,18 @@ test('gestor salva uma única meta diária no mês da data selecionada',async()=
  assert.equal(p_data.target,'42.5');
  assert.ok(!Object.hasOwn(p_data,'actual'));
 });
+
+test('gerenciamento separa cadastro dos RNs e catálogo arquivável',async()=>{
+ const {S,document}=kit();
+ const session={unit:'Matriz',user:{id:'admin'},client:{rpc:async()=>({data:{linked:false,accounts:[{id:'r',name:'RN Piloto',username:'piloto',linked:false}],metrics:[metric],archived_metrics:[{id:'c',name:'Cobertura'}],results:[]}})}};
+ const app=S.create({context:()=>session,hasPermission:p=>p==='SALES_KPI_MANAGE'});
+ await app.enter('sales-kpi-manage');
+ const root=document.querySelector('#view-sales-kpi-manage [data-sk-root]');
+ const link=root.querySelector('[data-sk-form=LINK]');
+ assert.match(link.closest('details').textContent,/todos os indicadores ativos/);
+ assert.equal(link.querySelector('[name=metric_id]'),null);
+ assert.match(root.querySelector('[data-sk-form=RESTORE_METRIC]').textContent,/Cobertura/);
+ assert.ok(root.querySelector('[data-sk-form=ARCHIVE_METRIC]'));
+ assert.doesNotMatch(document.querySelector('[data-sk-nav]').textContent,/Cobertura/);
+ assert.equal(root.querySelector('[data-sk-form=CREATE_METRIC]'),null);
+});

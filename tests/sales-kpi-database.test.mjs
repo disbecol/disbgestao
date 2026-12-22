@@ -47,6 +47,7 @@ before(async()=>{
  await db.exec(await readFile(new URL(dailyGoal,files),'utf8'));
  const pc=(await readdir(files)).find(x=>x.endsWith('_sales_spo_pc.sql'));
  await db.exec(await readFile(new URL(pc,files),'utf8'));
+ await db.exec(await readFile(new URL('20261222203000_sales_spo_metric_archive.sql',files),'utf8'));
  await q("insert into user_permissions values($1,'SALES_KPI_MANAGE',true)",[manager]);
  await identity(admin);
  await link(a);await link(b);await link(a,B);
@@ -273,4 +274,39 @@ test('revogação e inativação impedem novas leituras',async()=>{
  await identity(b);await assert.rejects(()=>state(),/FORBIDDEN/);
  await identity(manager);const s=await state(A,a,true);
  assert.equal(s.results.length,0);assert.equal(s.accounts.some(p=>p.id===a||p.id===b),false);
+});
+
+test('arquivamento por unidade preserva histórico e vínculo global do RN',async()=>{
+ await db.exec('reset role');await q("delete from user_permissions where user_id=$1 and permission_code='SALES_KPI_OWN'",[a]);
+ await identity(admin);
+ await metric('Cobertura','PERCENT','HIGHER');
+ const coverage=(await state(A,null,true)).metrics.find(m=>m.name==='Cobertura').id;
+ await link(a);
+ await save(a,coverage,'72.5',{target:'80'});
+ await identity(a);
+ assert.ok((await state()).metrics.some(m=>m.id===coverage));
+ await assert.rejects(()=>command('ARCHIVE_METRIC',{metric_id:coverage}),/FORBIDDEN/);
+ await identity(admin);
+ await assert.rejects(()=>command('ARCHIVE_METRIC',{metric_id:coverage},B),/KPI_INVALID_METRIC/);
+ await command('ARCHIVE_METRIC',{metric_id:coverage});
+ const adminData=await state(A,a,true);
+ assert.ok(adminData.archived_metrics.some(m=>m.id===coverage));
+ assert.ok(!adminData.metrics.some(m=>m.id===coverage));
+ assert.ok(!adminData.results.some(r=>r.metric_id===coverage));
+ await assert.rejects(()=>save(a,coverage,'88',{revision:1}),/KPI_INVALID_METRIC/);
+ await assert.rejects(()=>command('SET_DAILY_TARGET',{metric_id:coverage,profile_id:a,period:P,target:72,revision:0}),/KPI_INVALID_METRIC/);
+ await assert.rejects(()=>q('select public.sales_kpi_import_actuals($1,$2,$3,$4)',[A,JSON.stringify([{profile_id:a,metric_id:coverage,period:P,actual:75}]),false,'MONTH']),/KPI_INVALID_METRIC/);
+ await identity(a);
+ const own=await state();
+ assert.equal(own.linked,true);
+ assert.ok(!own.metrics.some(m=>m.id===coverage));
+ assert.equal(own.archived_metrics,undefined);
+ assert.ok((await state(B)).metrics.some(m=>m.id===z));
+ await identity(admin);
+ await command('RESTORE_METRIC',{metric_id:coverage});
+ const restored=await state(A,a,true);
+ assert.equal(restored.results.find(r=>r.metric_id===coverage).actual,72.5);
+ assert.ok(!restored.archived_metrics.some(m=>m.id===coverage));
+ await q('select public.sales_spo_pc_manage($1,$2,$3)',[A,'METRIC',JSON.stringify({metric_id:coverage})]);
+ await assert.rejects(()=>command('ARCHIVE_METRIC',{metric_id:coverage}),/KPI_METRIC_HAS_SOURCE/);
 });
