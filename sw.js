@@ -1,9 +1,9 @@
 // Áreas dinâmicas e resultados privados por colaborador.
-const CACHE='disb-gestao-v1.8.2-spo-catalogo';
+const CACHE='disb-gestao-v1.8.2-sales-pnr';
 const IMAGE_CACHE=`${CACHE}-images`;
 const IMAGE_CACHE_LIMIT=200;
 const RETURNS_WORKSPACE_ASSET='src/devolucoes/returns-workspace.css?v=1.8.2-rlp-period';
-const STATIC=['src/estoque/refugo.js?v=1.8.1-refugo-workspace','src/estoque/fefo-completed-edits.js?v=1.7.110-fefo-edits','src/puxada/pull-cycle-delete.js?v=1.7.110-pull-cycle-delete','./','index.html','styles.css?v=1.8.1-invoice-lots','src/conferencia/conference.css?v=1.7.60','src/shared/visual-refresh.css?v=1.7.1-visual','src/puxada/pull-dashboard.css?v=1.7.1-pull-dashboard','src/avarias/damage-geofence.css?v=2','src/estoque/refugo.css?v=1.7.16','src/vendas/sales-pricing.css?v=1.7.52','src/vendas/sales-pricing.js?v=1.7.52','src/ratings/rating.css?v=1.8.1-rating-filters','src/ratings/rating.js?v=1.8.1-rating-filters','src/shared/share-reports.js?v=1.7.60','src/puxada/pull-report.js?v=2','src/puxada/invoice-note.js?v=1.7.31-keg-liters','src/puxada/pull-camera.js?v=1.7.32-pull-camera','src/shared/asset-conversion.js?v=1.8.1-clear600-20261208','src/conferencia/conference.js?v=1.8.1-clear600-20261208','vendor/supabase.js','vendor/leaflet.js','vendor/leaflet.css','vendor/images/layers.png','vendor/images/layers-2x.png','vendor/images/marker-icon.png','vendor/images/marker-icon-2x.png','vendor/images/marker-shadow.png','vendor/pdf-lib.min.js','vendor/pdfjs.min.js','vendor/pdfjs.worker.min.js','src/shared/receipt-validation.js?v=1.8.1','src/shared/table-scroll-dock.js?v=1.8.1','app.js?v=1.8.1-sales-farol','config.js?v=1.7.0','manifest.webmanifest','assets/icon-192.png','assets/icon-512.png'];
+const STATIC=['src/estoque/refugo.js?v=1.8.1-refugo-workspace','src/estoque/fefo-completed-edits.js?v=1.7.110-fefo-edits','src/puxada/pull-cycle-delete.js?v=1.7.110-pull-cycle-delete','./','index.html','styles.css?v=1.8.1-invoice-lots','src/conferencia/conference.css?v=1.7.60','src/shared/visual-refresh.css?v=1.7.1-visual','src/puxada/pull-dashboard.css?v=1.7.1-pull-dashboard','src/avarias/damage-geofence.css?v=2','src/estoque/refugo.css?v=1.7.16','src/vendas/sales-pricing.css?v=1.7.52','src/vendas/sales-pricing.js?v=1.7.52','src/ratings/rating.css?v=1.8.1-rating-filters','src/ratings/rating.js?v=1.8.1-rating-filters','src/shared/share-reports.js?v=1.7.60','src/puxada/pull-report.js?v=2','src/puxada/invoice-note.js?v=1.7.31-keg-liters','src/puxada/pull-camera.js?v=1.7.32-pull-camera','src/shared/asset-conversion.js?v=1.8.1-clear600-20261208','src/conferencia/conference.js?v=1.8.1-clear600-20261208','vendor/supabase.js','vendor/leaflet.js','vendor/leaflet.css','vendor/images/layers.png','vendor/images/layers-2x.png','vendor/images/marker-icon.png','vendor/images/marker-icon-2x.png','vendor/images/marker-shadow.png','vendor/pdf-lib.min.js','vendor/pdfjs.min.js','vendor/pdfjs.worker.min.js','src/shared/receipt-validation.js?v=1.8.1','src/shared/table-scroll-dock.js?v=1.8.1','app.js?v=1.8.2-sales-pnr','config.js?v=1.7.0','manifest.webmanifest','assets/icon-192.png','assets/icon-512.png'];
 
 STATIC.push('src/forms/form-results.css?v=1.8.1-process-cards');
 STATIC.push(RETURNS_WORKSPACE_ASSET);
@@ -136,3 +136,5 @@ self.addEventListener('notificationclick',event=>{
     if(self.clients.openWindow)return self.clients.openWindow(url);
   }));
 });
+
+STATIC.push('src/vendas/sales-pnr.js?v=1','src/vendas/sales-pnr.css?v=1');

@@ -1,0 +1,22 @@
+#salesPnrRoot{display:grid;gap:12px;min-width:0}
+.pnr-tools,.pnr-tabs,.pnr-fields,.pnr-actions{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.pnr-tools,.pnr-form,.pnr-overview,.pnr-block,.pnr-table{padding:14px;border:1px solid var(--line,#d9e1ea);border-radius:12px;background:var(--panel,#fff)}
+.pnr-tools label,.pnr-select,.pnr-fields label{display:grid;gap:4px;font-weight:650}
+.pnr-tools input{width:8rem}.pnr-unit{font-weight:650;margin-right:auto}
+.pnr-tabs button[aria-pressed=true]{background:#145e71;color:#fff;border-color:#145e71}
+.pnr-overview{display:flex;gap:16px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
+.pnr-overview>div{display:grid;gap:2px}.pnr-overview strong{font-size:2rem;font-variant-numeric:tabular-nums}
+.pnr-overview p{margin:0;max-width:520px}.pnr-overview small,.pnr-value small{font-size:.8em}
+.pnr-block{margin-bottom:12px}.pnr-block h2,.pnr-form h2{font-size:1.12rem;margin:0 0 8px}
+.pnr-block h2{display:flex;justify-content:space-between;gap:10px}.pnr-block ul{margin:0;padding:0;list-style:none}
+.pnr-block li{display:flex;align-items:center;gap:10px;padding:6px 0;border-top:1px solid var(--line,#d9e1ea)}
+.pnr-indicator{border:0;background:none;text-align:left;color:inherit;padding:6px 0;flex:1;min-width:0;cursor:pointer;text-decoration:underline;text-underline-offset:3px;min-height:44px}
+.pnr-value{font-variant-numeric:tabular-nums;white-space:nowrap}.pnr-edit-btn{min-height:44px}
+.pnr-select{max-width:420px}.pnr-select select{min-width:0;width:100%}
+.pnr-table{overflow:auto;padding:4px 10px}.pnr-table table{width:100%;border-collapse:collapse}
+.pnr-table th,.pnr-table td{padding:8px 6px;text-align:right;border-bottom:1px solid var(--line,#d9e1ea);font-variant-numeric:tabular-nums}
+.pnr-table th:first-child{text-align:left}.pnr-table thead th{font-size:.87rem}.pnr-table tr:last-child>*{border:0}
+.pnr-fields label{flex:1 1 130px}.pnr-actions{margin-top:12px}
+#salesPnrRoot [data-pnr-status]:empty,#salesPnrRoot [data-pnr-edit]:empty{display:none}
+#salesPnrRoot [data-pnr-status]{margin:0}
+@media(max-width:480px){.pnr-table th,.pnr-table td{padding-inline:3px;font-size:.85rem}.pnr-table .pnr-edit-btn{padding-inline:7px}.pnr-tools,.pnr-block,.pnr-form,.pnr-overview{padding:10px}}
