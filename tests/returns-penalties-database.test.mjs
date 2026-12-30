@@ -45,8 +45,12 @@ before(async()=>{
  today=(await q("select (now() at time zone 'America/Sao_Paulo')::date::text d"))[0].d;
  await seed('legado-ativo',2,{start:shift(today,-3)});await set(await row('legado-ativo'),'BLOQUEADO');
  await seed('legado-vencido',2,{start:shift(today,-15)});await set(await row('legado-vencido'),'BLOQUEADO');
+ await seed('legado-reabre',2,{start:shift(today,-15)});await set(await row('legado-reabre'),'BLOQUEADO');
  await db.exec('reset role');
  await db.exec(await readFile(new URL('../supabase/migrations/20261221140000_returns_penalty_next_day.sql',import.meta.url),'utf8'));
+ await seed('legado-reabre',1,{start:shift(today,-1)});
+ await db.exec('reset role');
+ await db.exec(await readFile(new URL('../supabase/migrations/20261230103000_returns_penalty_rolling_window.sql',import.meta.url),'utf8'));
  await as();
 });
 after(()=>db.close());
@@ -156,7 +160,8 @@ test('corrigir a devolução mais recente recalcula a data de início quando ain
   values($1,$2,$3,'correcao-data','map-0','{}','DEVOLVIDO',$4,$4,'Analista')`,[id,A,today,editor]);
  await as();await rpc('returns_correct_reason',[A,id,0,'50',randomUUID()]);
  const updated=await row('correcao-data');assert.equal(updated.status,'BLOQUEADO');assert.equal(updated.eligible_occurrence_count,2);assert.equal(updated.penalty_start_date,today);
- assert.equal((await q("select (release_at at time zone 'America/Sao_Paulo')::date::text d from delivery_return_penalties where id=$1",[penalty.id]))[0].d,shift(today,10));
+ assert.equal(updated.penalty_days,7);
+ assert.equal((await q("select (release_at at time zone 'America/Sao_Paulo')::date::text d from delivery_return_penalties where id=$1",[penalty.id]))[0].d,shift(today,7));
  assert.equal((await q("select count(*)::int n from delivery_return_penalty_audit where penalty_id=$1 and event='RECALCULO_PRAZO'",[penalty.id]))[0].n,1);
 });
 test('dez notas no mesmo mapa e dia contam como uma ocorrência; outras rotas contam separadamente',async()=>{
@@ -195,6 +200,60 @@ test('prazos existentes são recalculados e vencidos aguardam liberação',async
  assert.equal((await q("select (release_at at time zone 'America/Sao_Paulo')::date::text d from delivery_return_penalties where id=$1",[active.id]))[0].d,shift(today,5));
  assert.equal(expired.penalty_start_date,shift(today,-14));assert.equal(expired.status,'LIBERAR');
  assert.equal((await q("select count(*)::int n from delivery_return_penalty_audit where penalty_id=$1 and event='RECALCULO_PRAZO'",[expired.id]))[0].n,1);
+ const reopened=await row('legado-reabre');assert.equal(reopened.status,'BLOQUEADO');assert.equal(reopened.occurrence_count,3);assert.equal(reopened.penalty_days,10);assert.equal(reopened.penalty_start_date,today);
+ assert.equal((await q("select (release_at at time zone 'America/Sao_Paulo')::date::text d from delivery_return_penalties where id=$1",[reopened.id]))[0].d,shift(today,10));
+});
+test('novas devoluções e saída da janela recalculam bloqueio, prazo e histórico',async()=>{
+ await seed('janela-movel',2,{start:shift(today,-2)});let p=await set(await row('janela-movel'),'BLOQUEADO');
+ await seed('janela-movel',1);p=await row('janela-movel');
+ assert.equal(p.status,'BLOQUEADO');assert.equal(p.occurrence_count,3);assert.equal(p.penalty_days,10);assert.equal(p.penalty_start_date,shift(today,1));
+ assert.equal((await q("select (release_at at time zone 'America/Sao_Paulo')::date::text d from delivery_return_penalties where id=$1",[p.id]))[0].d,shift(today,11));
+ await db.exec('reset role');
+ await q("update delivery_return_records set operation_date=$1::date,data=jsonb_set(data,'{operation_date}',to_jsonb($1::text)) where data->>'customer_code'='janela-movel' and operation_date=$2::date",[shift(today,-61),shift(today,-3)]);await as();
+ p=await row('janela-movel');assert.equal(p.occurrence_count,2);assert.equal(p.penalty_days,7);assert.equal(p.status,'BLOQUEADO');
+ assert.equal((await q("select (release_at at time zone 'America/Sao_Paulo')::date::text d from delivery_return_penalties where id=$1",[p.id]))[0].d,shift(today,8));
+ await db.exec('reset role');
+ await q("update delivery_return_records set operation_date=$1::date,data=jsonb_set(data,'{operation_date}',to_jsonb($1::text)) where data->>'customer_code'='janela-movel' and operation_date=$2::date",[shift(today,-61),shift(today,-2)]);await as();
+ p=await row('janela-movel');assert.equal(p.status,'LIBERAR');assert.equal(p.occurrence_count,1);assert.equal(p.penalty_days,null);
+ const history=await q("select event,next from delivery_return_penalty_audit where penalty_id=$1 order by id",[p.id]);
+ assert.ok(history.some(h=>h.event==='RECALCULO_PRAZO'&&h.next.occurrence_count===3));assert.ok(history.some(h=>h.event==='RECALCULO_PRAZO'&&h.next.occurrence_count===2));assert.equal(history.at(-1).event,'LIBERAR');
+ const revision=p.revision;assert.equal((await row('janela-movel')).revision,revision);
+});
+test('devolução nova antes da confirmação de liberação reativa o bloqueio',async()=>{
+ await seed('volta-bloqueado',2,{start:shift(today,-15)});let p=await set(await row('volta-bloqueado'),'BLOQUEADO');
+ p=await row('volta-bloqueado');assert.equal(p.status,'LIBERAR');
+ await seed('volta-bloqueado',1);p=await row('volta-bloqueado');
+ assert.equal(p.status,'BLOQUEADO');assert.equal(p.occurrence_count,3);assert.equal(p.penalty_days,10);assert.equal(p.penalty_start_date,shift(today,1));
+ assert.equal((await q("select event from delivery_return_penalty_audit where penalty_id=$1 order by id desc limit 1",[p.id]))[0].event,'BLOQUEADO');
+});
+test('exemplo de três devoluções recalcula dez dias desde a última devolução',async()=>{
+ await seed('exemplo-pdv',1,{start:shift(today,-42)});await seed('exemplo-pdv',1,{start:shift(today,-11)});
+ let p=await set(await row('exemplo-pdv'),'BLOQUEADO');assert.equal((await row('exemplo-pdv')).status,'LIBERAR');
+ await seed('exemplo-pdv',1,{start:shift(today,-4)});p=await row('exemplo-pdv');
+ assert.equal(p.status,'BLOQUEADO');assert.equal(p.occurrence_count,3);assert.equal(p.penalty_days,10);assert.equal(p.penalty_start_date,shift(today,-3));
+ assert.equal((await q("select (release_at at time zone 'America/Sao_Paulo')::date::text d from delivery_return_penalties where id=$1",[p.id]))[0].d,shift(today,7));
+});
+test('saída de ocorrência da janela libera quando o novo prazo já venceu',async()=>{
+ await seed('janela-encurta',3,{start:shift(today,-8)});let p=await set(await row('janela-encurta'),'BLOQUEADO');
+ assert.equal((await row('janela-encurta')).status,'BLOQUEADO');
+ await db.exec('reset role');
+ await q("update delivery_return_records set operation_date=$1::date,data=jsonb_set(data,'{operation_date}',to_jsonb($1::text)) where data->>'customer_code'='janela-encurta' and operation_date=$2::date",[shift(today,-61),shift(today,-10)]);await as();
+ p=await row('janela-encurta');assert.equal(p.occurrence_count,2);assert.equal(p.penalty_days,7);assert.equal(p.status,'LIBERAR');
+ assert.equal((await q("select (release_at at time zone 'America/Sao_Paulo')::date::text d from delivery_return_penalties where id=$1",[p.id]))[0].d,today);
+});
+test('após liberação confirmada, devolução posterior inicia novo ciclo com toda a janela',async()=>{
+ await seed('novo-ciclo',2,{start:shift(today,-15)});let p=await set(await row('novo-ciclo'),'BLOQUEADO');
+ p=await row('novo-ciclo');assert.equal(p.status,'LIBERAR');p=await set(p,'LIBERADO');
+ assert.equal((await row('novo-ciclo')).status,'LIBERADO');
+ await db.exec('reset role');await q("update delivery_return_penalties set released_at=now()-interval '1 day' where id=$1",[p.id]);await as();
+ await seed('novo-ciclo',1);p=await row('novo-ciclo');
+ assert.equal(p.status,'BLOQUEAR');assert.equal(p.occurrence_count,3);assert.equal(p.penalty_days,10);assert.equal(p.blocked_at,null);
+});
+test('sem ocorrências válidas na janela o bloqueio permanece disponível para confirmar a liberação',async()=>{
+ await seed('sem-ocorrencias',2);let p=await set(await row('sem-ocorrencias'),'BLOQUEADO');
+ await db.exec('reset role');await q("update delivery_return_records set operation_date=operation_date-61,data=jsonb_set(data,'{operation_date}',to_jsonb((operation_date-61)::text)) where data->>'customer_code'='sem-ocorrencias'");await as();
+ p=await row('sem-ocorrencias');assert.equal(p.status,'LIBERAR');assert.equal(p.occurrence_count,0);assert.equal(p.penalty_days,null);assert.equal(p.penalty_start_date,null);
+ p=await set(p,'LIBERADO');assert.equal(p.status,'LIBERADO');
 });
 test('o prazo começa no dia seguinte à devolução, não permite liberar antes e retry é idempotente',async()=>{
  let r=await row('duas');const op=randomUUID(),before=Date.now();r=await set(r,'BLOQUEADO',op);assert.equal(r.status,'BLOQUEADO');assert.ok(Math.abs(Date.parse(r.blocked_at)-before)<15000);assert.equal(r.penalty_start_date,shift(today,1));
@@ -210,18 +269,18 @@ test('confirmação tardia não reinicia o prazo e prazo vencido passa a liberar
  await seed('confirmacao-vencida',2,{start:shift(today,-15)});p=await set(await row('confirmacao-vencida'),'BLOQUEADO');assert.ok(Date.parse(p.release_at)<Date.parse(p.blocked_at));assert.equal((await row('confirmacao-vencida')).status,'LIBERAR');
 });
 test('o servidor muda para Liberar ao vencer o prazo e preserva o histórico até a confirmação final',async()=>{
- await db.exec('reset role');await q("update delivery_return_penalties set blocked_at=now()-interval '8 days',release_at=now()-interval '1 day' where customer_code='duas'");await as();
+ await db.exec('reset role');await q("update delivery_return_records set operation_date=operation_date-15,data=jsonb_set(data,'{operation_date}',to_jsonb((operation_date-15)::text)) where data->>'customer_code'='duas'");await as();
  let r=await row('duas');assert.equal(r.status,'LIBERAR');const count=(await q('select count(*)::int n from delivery_return_penalty_audit where penalty_id=$1',[r.id]))[0].n;
  await snapshot();assert.equal((await q('select count(*)::int n from delivery_return_penalty_audit where penalty_id=$1',[r.id]))[0].n,count);
  r=await set(r,'LIBERADO');assert.equal(r.status,'LIBERADO');assert.ok(r.released_at);
  assert.equal((await row('duas')).status,'LIBERADO');
  const history=await q('select event,actor_name from delivery_return_penalty_audit where penalty_id=$1 order by id',[r.id]);assert.deepEqual(history.map(x=>x.event),['BLOQUEAR','BLOQUEADO','LIBERAR','LIBERADO']);assert.equal(history[2].actor_name,'Sistema');
 });
-test('editar as regras altera apenas os próximos bloqueios e protege contra edição concorrente',async()=>{
+test('editar as regras recalcula bloqueios existentes e protege contra edição concorrente',async()=>{
  let active=await row('faixa-3');active=await set(active,'BLOQUEADO');const deadline=active.release_at;
  let rules=await rpc('returns_penalty_rules',[A]);assert.deepEqual(rules.rules,baseRules);assert.equal(rules.revision,0);
  const changed={...baseRules,'2':9,'3':12,'7':42};rules=await rpc('returns_save_penalty_rules',[A,0,JSON.stringify(changed)]);assert.equal(rules.revision,1);
- assert.equal((await row('faixa-3')).release_at,deadline);assert.equal((await row('faixa-3')).penalty_days,10);assert.equal((await row('faixa-9')).penalty_days,42);
+ assert.notEqual((await row('faixa-3')).release_at,deadline);assert.equal((await row('faixa-3')).penalty_days,12);assert.equal((await row('faixa-9')).penalty_days,42);
  await assert.rejects(()=>rpc('returns_save_penalty_rules',[A,0,JSON.stringify(changed)]),/PENALTY_VERSION_CONFLICT/);
  for(const invalid of [{...baseRules,'2':0},{...baseRules,'7':3651},{...baseRules,'3':2.5},{'2':7}, {...baseRules,'9':12}])await assert.rejects(()=>rpc('returns_save_penalty_rules',[A,1,JSON.stringify(invalid)]),/INVALID_PENALTY_RULES/);
 });
@@ -284,7 +343,7 @@ test('descartar exige justificativa, exclui todas as notas da ocorrência e mant
 });
 test('perder a reincidência válida coloca bloqueio em Liberar sem apagar o histórico',async()=>{
  await seed('bloqueado-descartado',2);let p=await row('bloqueado-descartado');p=await set(p,'BLOQUEADO');const deadline=p.release_at;
- await rpc('returns_discard_occurrence',[A,today,'bloqueado-descartado','map-0','Reclassificação confirmada pela auditoria',randomUUID()]);p=await row('bloqueado-descartado');assert.equal(p.status,'LIBERAR');assert.equal(p.eligible_occurrence_count,1);assert.match(p.eligibility_note,/Menos de duas/);assert.ok(Date.parse(p.release_at)<Date.parse(deadline));assert.equal(p.occurrence_count,2);
+ await rpc('returns_discard_occurrence',[A,today,'bloqueado-descartado','map-0','Reclassificação confirmada pela auditoria',randomUUID()]);p=await row('bloqueado-descartado');assert.equal(p.status,'LIBERAR');assert.equal(p.eligible_occurrence_count,1);assert.match(p.eligibility_note,/Menos de duas/);assert.ok(Date.parse(p.release_at)<Date.parse(deadline));assert.equal(p.occurrence_count,1);
  const events=await q('select event from delivery_return_penalty_audit where penalty_id=$1 order by id',[p.id]);assert.deepEqual(events.map(x=>x.event),['BLOQUEAR','BLOQUEADO','LIBERAR']);
 });
 test('responsáveis e descartes respeitam perfil, unidade e vedam escrita direta',async()=>{

@@ -9,7 +9,7 @@ import {cascade,contrast} from './helpers/css-cascade.mjs';
 const require=createRequire(import.meta.url),R=require('../src/devolucoes/returns.js'),G=require('../src/devolucoes/returns-google.js'),code=readFileSync(new URL('../src/devolucoes/returns-ui.js',import.meta.url),'utf8');
 const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Fortaleza'}).format(new Date());
 const flush=()=>new Promise(resolve=>setImmediate(resolve));
-const sample={reports:[{operation_date:today,customer_code:'42',customer_name:'Loja <script>',map_number:'1',city:'Caicó',driver:'Pessoa',helper1:'A',amount_cents:123400,volume_hl:3.5,reason:'Recusa',seller:'Vendedor'}],cases:[],routes:[{operation_date:today,planned_outlets:100,planned_hl:300}],goals:[],penalties:[],penalty_rules:{rules:{'2':7,'3':10,'4':20,'5':30,'6':35,'7':40},revision:0},window_from:R.dateShift(today,-59),window_to:today,imports:[],at:new Date().toISOString()};
+const sample={reports:[{operation_date:today,customer_code:'42',customer_name:'Loja <script>',map_number:'1',city:'Caicó',driver:'Pessoa',helper1:'A',amount_cents:123400,volume_hl:3.5,reason:'Recusa',seller:'Vendedor'}],cases:[],routes:[{operation_date:today,planned_outlets:100,planned_hl:300}],goals:[],penalties:[],penalty_rules:{rules:{'2':7,'3':10,'4':20,'5':30,'6':35,'7':40},revision:0,calculation:'rolling_60_v1'},window_from:R.dateShift(today,-59),window_to:today,imports:[],at:new Date().toISOString()};
 const reasonCatalog=[...readFileSync(new URL('../supabase/migrations/20261118130424_returns_reason_owners_and_exclusions.sql',import.meta.url),'utf8').matchAll(/\('(\d+)','([^']+)','(MERCADO|LOGISTICA|VENDAS)'\)/g)].map(([,reason_code,description,responsible])=>({reason_key:'C:'+reason_code,reason_code,description,responsible}));
 function harness({rpc,permissions=['RETURNS_VIEW','RETURNS_EDIT','RETURNS_IMPORT'],confirm=()=>true,sellers,omitSnapshotCatalog=false}={}){
  const {document}=parseHTML(`<html><body><main id="appShell">${Object.keys(R.VIEWS).map(v=>`<section id="view-${v}" class="view active"></section>`).join('')}</main></body></html>`),window={},events={},wevents={},calls=[],timers=[],toasts=[],downloads=[],navigations=[];let printCalls=0;window.print=()=>{printCalls++;};
@@ -324,6 +324,27 @@ for(const theme of ['light','dark'])test(`avisos de prioridade têm contraste le
 });
 
 const penaltyFixture=(over={})=>({id:'penalty-1',customer_code:'42',customer_name:'Cliente penalizado',city:'Caicó',seller:'Vendedor',status:'BLOQUEAR',occurrence_count:2,penalty_days:7,revision:3,window_from:R.dateShift(today,-59),window_to:today,basis:[{...sample.reports[0],invoice_number:'11'},{...sample.reports[0],invoice_number:'12'},{...sample.reports[0],operation_date:R.dateShift(today,-1),invoice_number:'13'}],...over});
+test('a interface não anuncia a regra nova antes de o banco ser atualizado',async()=>{
+ const h=harness();h.setData({...sample,penalty_rules:{...sample.penalty_rules,calculation:undefined},penalties:[penaltyFixture()]});
+ await h.module.enter('returns-penalties');let root=h.document.querySelector('#view-returns-penalties');
+ assert.match(root.textContent,/recálculo de reincidências aguarda a atualização do banco/);assert.equal(root.querySelector('[data-rt-penalty-status]'),null);
+ await h.module.enter('returns-goals');root=h.document.querySelector('#view-returns-goals');
+ assert.match(root.textContent,/recálculo de reincidências aguarda a atualização do banco/);assert.equal(root.querySelector('[data-rt-penalty-rules-form]'),null);h.module.stop();
+});
+test('liberação pendente permanece visível sem ocorrências no período e mostra a contagem válida',async()=>{
+ const h=harness();h.setData({...sample,period_rows:[],penalties:[penaltyFixture({status:'LIBERAR',occurrence_count:0,eligible_occurrence_count:0,penalty_days:null})],penalty_history:[{event:'RECALCULO_PRAZO',actor_name:'Sistema',created_at:new Date().toISOString(),previous:{status:'BLOQUEADO'},next:{status:'BLOQUEADO',occurrence_count:3,penalty_days:10}}]});
+ await h.module.enter('returns-penalties');const root=h.document.querySelector('#view-returns-penalties');
+ assert.match(root.textContent,/Cliente penalizado/);assert.match(root.textContent,/Sem penalidade vigente/);assert.match(root.textContent,/0 válida\(s\) nos 60 dias/);
+ assert.equal(root.querySelector('[data-rt-penalty-status]').value,'LIBERAR');
+ await h.click(root.querySelector('[data-rt-action=penalty-details]'));assert.match(h.document.getElementById('test-modal').textContent,/Prazo recalculado · Bloqueado/);
+ await h.click(root.querySelector('[data-rt-action=export]'));const csv=await h.downloads[0].blob.text();assert.match(csv,/Ocorrências consideradas na penalidade/);assert.match(csv,/Cliente penalizado/);h.module.stop();
+});
+test('a lista distingue ocorrências do período da contagem válida da penalidade',async()=>{
+ const h=harness();h.setData({...sample,period_rows:[sample.reports[0],{...sample.reports[0],map_number:'2'}],penalties:[penaltyFixture({status:'BLOQUEADO',occurrence_count:3,eligible_occurrence_count:3,penalty_days:10,penalty_start_date:today,release_at:R.dateShift(today,10)+'T00:00:00-03:00'})]});
+ await h.module.enter('returns-penalties');const root=h.document.querySelector('#view-returns-penalties');
+ assert.match(root.querySelector('[data-label="Ocorrências no período"]').textContent,/^2/);assert.match(root.querySelector('[data-label="Penalidade / Prazo"]').textContent,/10 dias.*3 válida\(s\) nos 60 dias/);
+ h.module.stop();
+});
 test('reincidências mostram a contagem separada da confirmação e exportam o início',async()=>{
  const h=harness(),start=R.dateShift(today,1),release=R.dateShift(today,8);
  h.setData({...sample,at:today+'T12:00:00-03:00',period_rows:[sample.reports[0],{...sample.reports[0],operation_date:R.dateShift(today,-1),map_number:'2'}],penalties:[penaltyFixture({status:'BLOQUEADO',penalty_start_date:start,blocked_at:today+'T11:00:00-03:00',release_at:release+'T00:00:00-03:00'})]});
@@ -346,7 +367,7 @@ test('cancelar uma confirmação não envia o bloqueio e conflito atualiza a sit
  const h=harness({rpc:async(name)=>name==='returns_set_penalty_status'?{error:{message:'PENALTY_VERSION_CONFLICT'}}:name==='returns_penalty_period_snapshot'?{data:{rows:periodRows},error:null}:{data:{...sample,penalties:[penaltyFixture({status:'LIBERAR'})]},error:null}});await h.module.enter('returns-penalties');const control=h.document.querySelector('[data-rt-penalty-status]');for(const o of control.querySelectorAll('option'))o.selected=o.value==='LIBERADO';for(const fn of h.events.change)await fn({target:control});assert.ok(h.toasts.some(([text,type])=>type==='error'&&text.includes('atualizado')));assert.equal(h.document.querySelector('[data-rt-penalty-status]').value,'LIBERAR');
 });
 test('penalidades em Metas preservam edição durante atualização e enviam a revisão original',async()=>{
- const h=harness();await h.module.enter('returns-goals');let form=h.document.querySelector('[data-rt-penalty-rules-form]');assert.equal(form.querySelector('[name=days_2]').value,'7');const input=form.querySelector('[name=days_2]');input.value='9';for(const fn of h.events.input)fn({target:input});h.setData({...sample,penalty_rules:{rules:{...sample.penalty_rules.rules,'2':10},revision:1}});await h.timers[0]();await new Promise(resolve=>setImmediate(resolve));assert.equal(h.document.querySelector('[name=days_2]').value,'9');
+ const h=harness();await h.module.enter('returns-goals');let form=h.document.querySelector('[data-rt-penalty-rules-form]');assert.equal(form.querySelector('[name=days_2]').value,'7');const input=form.querySelector('[name=days_2]');input.value='9';for(const fn of h.events.input)fn({target:input});h.setData({...sample,penalty_rules:{rules:{...sample.penalty_rules.rules,'2':10},revision:1,calculation:'rolling_60_v1'}});await h.timers[0]();await new Promise(resolve=>setImmediate(resolve));assert.equal(h.document.querySelector('[name=days_2]').value,'9');
  for(const fn of h.events.submit)await fn({target:form,preventDefault(){}});const saved=h.calls.find(c=>c.name==='returns_save_penalty_rules');assert.equal(saved.args.p_rules['2'],9);assert.equal(saved.args.p_revision,0);
  const view=harness({permissions:['RETURNS_VIEW']});await view.module.enter('returns-goals');assert.ok(view.document.querySelector('[name=days_2]').disabled);assert.ok(!view.document.querySelector('[data-rt-penalty-rules-form] button[type=submit]'));
 });
