@@ -41,6 +41,7 @@ before(async()=>{
  await db.exec(await readFile(new URL('../supabase/migrations/20261208112457_returns_penalty_period_snapshot.sql',import.meta.url),'utf8'));
  await db.exec(await readFile(new URL('../supabase/migrations/20261221133000_returns_corrected_reason.sql',import.meta.url),'utf8'));
  await db.exec(await readFile(new URL('../supabase/migrations/20261221160000_returns_insufficient_time.sql',import.meta.url),'utf8'));
+ await db.exec(await readFile(new URL('../supabase/migrations/20261230100000_returns_penalty_text_reason_mapping.sql',import.meta.url),'utf8'));
  today=(await q("select (now() at time zone 'America/Sao_Paulo')::date::text d"))[0].d;
  await seed('legado-ativo',2,{start:shift(today,-3)});await set(await row('legado-ativo'),'BLOQUEADO');
  await seed('legado-vencido',2,{start:shift(today,-15)});await set(await row('legado-vencido'),'BLOQUEADO');
@@ -254,6 +255,17 @@ test('catálogo mantém códigos de mesmo nome com responsáveis diferentes e de
  await seed('motivo-novo',2,{reasonCode:'999',reason:'CLIENTE CANCELOU'});assert.equal(await row('motivo-novo'),undefined);const unknown=await owner('999');assert.equal(unknown.responsible,'SEM_RESPONSAVEL');assert.equal(unknown.description,'CLIENTE CANCELOU');
  await seed('nao-pediu-vendas',2,{reasonCode:'33',reason:'Nao Fez Pedido'});assert.equal(await row('nao-pediu-vendas'),undefined);
  await seed('nao-pediu-mercado',2,{reasonCode:'65',reason:'NÃO FEZ PEDIDO'});assert.equal((await row('nao-pediu-mercado')).occurrence_count,2);
+});
+test('Sem Vasilhame sem código conta mesmo quando já existe um rótulo legado sem responsável',async()=>{
+ await db.exec('reset role');
+ await q("insert into delivery_return_reason_owners(unit,reason_key,description,responsible) values($1,'T:sem vasilhame','Sem Vasilhame','SEM_RESPONSAVEL')",[A]);
+ await as();
+ await seed('sem-vasilhame-legado',2,{reasonCode:'',reason:'Sem Vasilhame.'});
+ assert.equal((await row('sem-vasilhame-legado')).occurrence_count,2);
+ const period=await rpc('returns_penalty_period_snapshot',[A,today,today]);
+ const rows=period.rows.filter(r=>r.customer_code==='sem-vasilhame-legado');
+ assert.equal(rows.length,2);
+ assert.ok(rows.every(r=>r.penalty_eligible&&r.responsibles.includes('MERCADO')));
 });
 test('só Mercado penaliza; reclassificação tem histórico, revisão e retry sem duplicar',async()=>{
  await seed('responsavel-editavel',2,{reasonCode:'88',reason:'Refugo de vasilhame'});let r=await owner('88');assert.ok(await row('responsavel-editavel'));const op=randomUUID(),saved=await changeOwner(r,'LOGISTICA',op);assert.equal(saved.responsible,'LOGISTICA');assert.equal(await row('responsavel-editavel'),undefined);
