@@ -207,7 +207,7 @@ for(const theme of ['light','dark'])test(`os cinco status do Monitoramento têm 
 test('menu de Devoluções organiza as telas por tarefa',()=>{
  const html=readFileSync(new URL('../index.html',import.meta.url),'utf8'),nav=parseHTML(html).document.querySelector('[data-module="devolucoes"] .nav-module-items');
  assert.deepEqual([...nav.querySelectorAll('.nav-group-label')].map(label=>label.textContent),['Operação','Análises','Apoio diário','Dados e metas','Outros']);
- assert.deepEqual([...nav.querySelectorAll('.nav-item')].map(item=>item.dataset.view),['returns-monitoring','returns-audited','returns-penalties','returns-insufficient','sales-return-matrix','returns-rlp','returns-followup','returns-priority-sheet','returns-goals','returns-import','rating-clients','queixas']);
+ assert.deepEqual([...nav.querySelectorAll('.nav-item')].map(item=>item.dataset.view),['returns-monitoring','returns-audited','returns-penalties','returns-insufficient','returns-rlp','returns-followup','returns-priority-sheet','returns-goals','returns-import','rating-clients','queixas']);
 });
 test('Monitoramento oferece um modelo para cada motivo e permite recusá-lo sem perder o texto',async()=>{
  const reasons=['Horário de entrega','Não fez pedido','Cliente cancelou','PDV fechado (horário comercial)','Produto / quantidade errada','Sem dinheiro / cheque','NF errada','Endereço não encontrado','Forma de pagamento errada','Tempo insuficiente','Sem vasilhame','Pedido duplicado','Difícil acesso','Motivo operacional novo'],prompts=[];

@@ -1,5 +1,5 @@
 // Áreas dinâmicas e resultados privados por colaborador.
-const CACHE='disb-gestao-v1.8.2-spo-sem-upload-aderencia';
+const CACHE='disb-gestao-v1.8.2-sales-matrix-hidden';
 const IMAGE_CACHE=`${CACHE}-images`;
 const IMAGE_CACHE_LIMIT=200;
 const RETURNS_WORKSPACE_ASSET='src/devolucoes/returns-workspace.css?v=1.8.2-rlp-period';
